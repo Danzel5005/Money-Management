@@ -33,4 +33,3 @@ file, siapkan versi ukuran layar Android lalu ganti resource berikut:
 
 Resource Android harus tetap memakai format PNG dan nama file yang sama.
 Sesudah semua resource diganti, sinkronkan/build proyek Android agar perubahan
-masuk ke aplikasi. Folder `android/` saat ini diabaikan Git pada proyek ini.

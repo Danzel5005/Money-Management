@@ -8,16 +8,26 @@ memantau pengeluaran, dan memperkirakan berapa lama saldo akan bertahan.
 - Mengelola beberapa dompet, saldo awal, dan jatah harian masing-masing.
 - Mencatat pemasukan dan pengeluaran, termasuk kategori dan catatan opsional.
   Tanggal dan waktu transaksi otomatis mengikuti saat transaksi disimpan.
+  Pengeluaran ditolak bila membuat saldo dompet menjadi negatif.
 - Melihat sisa saldo, jatah, status pemakaian, dan perkiraan tanggal saldo habis.
+  Status "Habis" (biru) muncul saat saldo dompet lebih kecil dari sisa jatah.
+- Memilih dompet pada Beranda dan Laporan, atau melihat gabungan semua dompet.
 - Melihat pengeluaran harian di kalender. Warna menunjukkan status jatah;
   bingkai menandai periode saldo diperkirakan masih bertahan.
+- Berpindah Beranda, Kalender, dan Laporan dengan geser horizontal (mode portrait).
 - Melihat laporan pengeluaran harian, bulanan, dan tahunan, grafik mingguan,
-  rincian kategori, serta daftar transaksi.
+  rincian kategori, jatah per dompet, serta daftar transaksi.
 - Membuat event pengingat pada tanggal saldo diperkirakan habis di kalender
   perangkat.
-- Menerima pengingat jatah harian pada pukul 10.00, 15.00, 19.00, dan 23.00.
+- Menerima pengingat jatah harian pada jam yang dapat diubah di halaman Atur,
+  lengkap dengan sisa tiap dompet. Jadwal tetap berjalan setelah perangkat
+  dinyalakan ulang.
 - Mengelola kategori pemasukan dan pengeluaran, serta mengekspor laporan PDF
-  untuk rentang tanggal yang dipilih.
+  untuk rentang "Hari ini", "Bulan ini", atau tanggal khusus.
+- Menandai kategori pengeluaran sebagai kategori khusus: transaksi tetap
+  mengurangi saldo dan estimasi hari saldo bertahan, tetapi tidak mengurangi
+  pemakaian jatah harian.
+- Mengubah teks sambutan Beranda dan menyimpannya di perangkat.
 - Mengedit atau menghapus dompet dan transaksi tanpa menghilangkan catatan
   transaksi saat dompet dipindahkan.
 - Menyimpan data di perangkat menggunakan penyimpanan lokal; tidak memerlukan

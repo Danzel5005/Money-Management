@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateBudget, calculateRemainingDays, calculateWalletsBudget, getDailyAllowance, getExpectedExhaustionDate, getMonthlyAllowance, getPeriodDates, getStatus, migrateLegacyState } from "./budget.js";
+import { buildNotificationSnapshot, calculateBudget, calculateRemainingDays, calculateWalletsBudget, getDailyAllowance, getExpectedExhaustionDate, getMonthlyAllowance, getPeriodDates, getStatus, getWalletDisplay, getWorstStatus, migrateLegacyState, scopeWalletBudget } from "./budget.js";
 
 test("daily budget keeps the allowance fixed and recalculates remaining coverage", () => {
   const wallet = { amount: 3_000_000, periods: 30, mode: "daily" };
@@ -110,4 +110,75 @@ test("multiple wallets add balances and daily allowances before estimating remai
   assert.equal(result.totalBalance, 90_000);
   assert.equal(result.remainingDays, 3);
   assert.equal(result.expectedExhaustionDate.toDateString(), new Date(2026, 10, 10).toDateString());
+});
+
+test("special-category spending reduces wallet balance but not daily quota usage", () => {
+  const wallets = [
+    { id: "cash", amount: 100_000, dailyAllowance: 10_000 },
+    { id: "bank", amount: 100_000, dailyAllowance: 20_000 },
+  ];
+  const expenses = [
+    { walletId: "cash", amount: 20_000, type: "expense", category: "Khusus", date: "2026-11-07" },
+    { walletId: "cash", amount: 5_000, type: "expense", category: "Makanan", date: "2026-11-07" },
+    { walletId: "bank", amount: 5_000, type: "expense", category: "Khusus", date: "2026-11-07" },
+  ];
+  const result = calculateWalletsBudget(wallets, expenses, new Date(2026, 10, 7), ["Khusus"]);
+
+  assert.equal(result.totalSpent, 30_000);
+  assert.equal(result.totalBalance, 170_000);
+  assert.equal(result.spentToday, 5_000);
+  assert.equal(result.wallets[0].balance, 75_000);
+  assert.equal(result.wallets[0].spentToday, 5_000);
+  assert.equal(result.wallets[1].balance, 95_000);
+  assert.equal(result.wallets[1].spentToday, 0);
+});
+
+test("wallet status falls back to the balance when it is lower than the remaining allowance", () => {
+  const wallets = [
+    { id: "tight", name: "Tight", amount: 5_000, dailyAllowance: 20_000 },
+    { id: "roomy", name: "Roomy", amount: 500_000, dailyAllowance: 20_000 },
+  ];
+  const result = calculateWalletsBudget(wallets, [], new Date(2026, 10, 7));
+  assert.equal(result.wallets[0].status, "empty");
+  assert.equal(result.wallets[0].remainingToday, 20_000);
+  assert.equal(result.wallets[1].status, "safe");
+
+  // Aturan berlaku walau jatah belum terpakai sama sekali.
+  const display = getWalletDisplay(result.wallets[0]);
+  assert.equal(display.isBalanceLimited, true);
+  assert.equal(display.amount, 5_000);
+  assert.equal(display.status, "empty");
+  assert.equal(getWalletDisplay(result.wallets[1]).amount, 20_000);
+});
+
+test("worst status prioritises over > empty > near > safe", () => {
+  assert.equal(getWorstStatus(["safe", "near"]), "near");
+  assert.equal(getWorstStatus(["empty", "near", "safe"]), "empty");
+  assert.equal(getWorstStatus(["empty", "over"]), "over");
+  assert.equal(getWorstStatus([]), "safe");
+});
+
+test("scoped wallet budget only reports the selected wallet", () => {
+  const wallets = [
+    { id: "cash", name: "Cash", amount: 60_000, dailyAllowance: 10_000 },
+    { id: "bank", name: "Bank", amount: 400_000, dailyAllowance: 30_000 },
+  ];
+  const budget = calculateWalletsBudget(wallets, [], new Date(2026, 10, 7), []);
+  assert.equal(budget.dailyAllowance, 40_000);
+  assert.equal(scopeWalletBudget(budget, "cash", new Date(2026, 10, 7)).dailyAllowance, 10_000);
+  assert.equal(scopeWalletBudget(budget, "cash", new Date(2026, 10, 7)).totalBalance, 60_000);
+  assert.equal(scopeWalletBudget(budget, "all", new Date(2026, 10, 7)).dailyAllowance, 40_000);
+  assert.equal(scopeWalletBudget(budget, "missing", new Date(2026, 10, 7)).scopeId, "all");
+});
+
+test("notification snapshot keeps one raw entry per wallet so alarm time can format it", () => {
+  const wallets = [
+    { id: "a", name: "Dompet A", amount: 5_000, dailyAllowance: 10_000 },
+    { id: "b", name: "Dompet B", amount: 100_000, dailyAllowance: 10_000 },
+  ];
+  const snapshot = buildNotificationSnapshot(calculateWalletsBudget(wallets, [], new Date(2026, 10, 7)).wallets, "2026-11-07");
+  assert.equal(snapshot.dateKey, "2026-11-07");
+  assert.equal(snapshot.wallets.length, 2);
+  assert.deepEqual(Object.keys(snapshot.wallets[0]).sort(), ["balance", "dailyAllowance", "name", "spentToday"]);
+  assert.equal(snapshot.wallets[0].balance, 5_000);
 });

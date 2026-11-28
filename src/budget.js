@@ -46,7 +46,7 @@ export function getExpectedExhaustionDate(wallet, remainingPeriods, date = new D
   return expectedDate;
 }
 
-export function calculateBudget(wallet, expenses = [], incomesOrDate = [], dateValue = new Date()) {
+export function calculateBudget(wallet, expenses = [], incomesOrDate = [], dateValue = new Date(), specialExpenseCategories = []) {
   let incomes = expenses.filter((entry) => entry.type === "income");
   let date = dateValue;
 
@@ -57,6 +57,7 @@ export function calculateBudget(wallet, expenses = [], incomesOrDate = [], dateV
   }
 
   const expenseEntries = expenses.filter((entry) => entry.type !== "income");
+  const quotaEntries = expenseEntries.filter((entry) => !specialExpenseCategories.includes(entry.category));
   const totalSpent = expenseEntries.reduce((sum, expense) => sum + expense.amount, 0);
   const totalIncome = incomes.reduce((sum, income) => sum + income.amount, 0);
   const effectiveWallet = { ...wallet, amount: wallet.amount + totalIncome };
@@ -65,7 +66,7 @@ export function calculateBudget(wallet, expenses = [], incomesOrDate = [], dateV
   const dailyAllowance = getDailyAllowance(wallet, date);
   const todayKey = toDateKey(date);
   const monthKey = todayKey.slice(0, 7);
-  const spentToday = expenseEntries
+  const spentToday = quotaEntries
     .filter((expense) => expense.date === todayKey)
     .reduce((sum, expense) => sum + expense.amount, 0);
   const spentThisMonth = expenseEntries
@@ -106,26 +107,118 @@ export function getWalletDailyAllowance(wallet, date = new Date()) {
     : getDailyAllowance(wallet, date);
 }
 
-export function calculateWalletsBudget(wallets, expenses = [], date = new Date()) {
-  const balances = wallets.map((wallet) => {
+export function getWalletBalance(wallet, expenses = []) {
+  return expenses
+    .filter((entry) => entry.walletId === wallet.id)
+    .reduce((sum, entry) => sum + (entry.type === "income" ? entry.amount : -entry.amount), wallet.amount);
+}
+
+// ATURAN STATUS: saldo dompet yang lebih kecil dari sisa jatah membatasi tampilan.
+export function getWalletStatus(balance, remainingToday, spentToday, dailyAllowance) {
+  return balance < remainingToday ? "empty" : getStatus(spentToday, dailyAllowance);
+}
+
+// ATURAN STATUS dipakai bersama Beranda, Kalender, dan notifikasi.
+export function getWalletDisplay(wallet) {
+  const status = getWalletStatus(wallet.balance, wallet.remainingToday, wallet.spentToday, wallet.dailyAllowance);
+  const isBalanceLimited = status === "empty";
+  return {
+    status,
+    isBalanceLimited,
+    amount: isBalanceLimited ? wallet.balance : wallet.remainingToday,
+    label: isBalanceLimited ? "Saldo" : wallet.remainingToday >= 0 ? "Sisa" : "Lebih",
+  };
+}
+
+const STATUS_PRIORITY = ["over", "empty", "near", "safe"];
+
+export function getWorstStatus(statuses) {
+  return STATUS_PRIORITY.find((status) => statuses.includes(status)) || "safe";
+}
+
+// Dompet yang terpilih pada pemilih Beranda/Laporan; "all" memakai gabungan.
+export function scopeWalletBudget(budget, walletId, date = new Date()) {
+  const wallet = walletId === "all" ? null : budget.wallets.find((item) => item.id === walletId);
+  if (!wallet) return { ...budget, scopeId: "all" };
+  const expectedExhaustionDate = new Date(date);
+  expectedExhaustionDate.setDate(expectedExhaustionDate.getDate() + wallet.remainingDays);
+  return {
+    scopeId: wallet.id,
+    wallets: [wallet],
+    balances: [wallet.balance],
+    totalBalance: wallet.balance,
+    dailyAllowance: wallet.dailyAllowance,
+    spentToday: wallet.spentToday,
+    totalSpent: wallet.totalSpent,
+    totalIncome: wallet.totalIncome,
+    remainingDays: wallet.remainingDays,
+    remainingToday: wallet.remainingToday,
+    expectedExhaustionDate,
+    remaining: wallet.balance,
+    status: wallet.status,
+  };
+}
+
+// Notifikasi memakai angka mentah; baris nama/nilai dihitung saat alarm berbunyi
+// supaya tetap akurat walau app tidak dibuka sejak snapshot terakhir.
+export function buildNotificationSnapshot(walletBudgets, dateKey) {
+  return {
+    dateKey,
+    wallets: walletBudgets.map((wallet) => ({
+      name: wallet.name,
+      balance: wallet.balance,
+      spentToday: wallet.spentToday,
+      dailyAllowance: wallet.dailyAllowance,
+    })),
+  };
+}
+
+export function calculateWalletsBudget(wallets, expenses = [], date = new Date(), specialExpenseCategories = []) {
+  const todayKey = toDateKey(date);
+  const walletBudgets = wallets.map((wallet) => {
     const transactions = expenses.filter((entry) => entry.walletId === wallet.id);
-    return wallet.amount
-      + transactions.filter((entry) => entry.type === "income").reduce((sum, entry) => sum + entry.amount, 0)
-      - transactions.filter((entry) => entry.type !== "income").reduce((sum, entry) => sum + entry.amount, 0);
+    const incomes = transactions.filter((entry) => entry.type === "income");
+    const outgoings = transactions.filter((entry) => entry.type !== "income");
+    const totalIncome = incomes.reduce((sum, entry) => sum + entry.amount, 0);
+    const totalSpent = outgoings.reduce((sum, entry) => sum + entry.amount, 0);
+    const balance = wallet.amount + totalIncome - totalSpent;
+    const dailyAllowance = getWalletDailyAllowance(wallet, date);
+    const spentToday = outgoings
+      .filter((entry) => entry.date === todayKey && !specialExpenseCategories.includes(entry.category))
+      .reduce((sum, entry) => sum + entry.amount, 0);
+    const remainingDays = calculateRemainingDays(balance, dailyAllowance);
+    const expectedExhaustionDate = new Date(date);
+    expectedExhaustionDate.setDate(expectedExhaustionDate.getDate() + remainingDays);
+    const remainingToday = dailyAllowance - spentToday;
+    return {
+      ...wallet,
+      balance,
+      dailyAllowance,
+      spentToday,
+      totalSpent,
+      totalIncome,
+      remainingToday,
+      remainingDays,
+      expectedExhaustionDate,
+      status: getWalletStatus(balance, remainingToday, spentToday, dailyAllowance),
+    };
   });
+  const balances = walletBudgets.map((wallet) => wallet.balance);
   const dailyAllowance = wallets.reduce((sum, wallet) => sum + getWalletDailyAllowance(wallet, date), 0);
   const totalBalance = balances.reduce((sum, balance) => sum + balance, 0);
   const spentToday = expenses
-    .filter((entry) => entry.type !== "income" && entry.date === toDateKey(date))
+    .filter((entry) => entry.type !== "income" && entry.date === todayKey && !specialExpenseCategories.includes(entry.category))
     .reduce((sum, entry) => sum + entry.amount, 0);
   const totalSpent = expenses.filter((entry) => entry.type !== "income").reduce((sum, entry) => sum + entry.amount, 0);
   const totalIncome = expenses.filter((entry) => entry.type === "income").reduce((sum, entry) => sum + entry.amount, 0);
   const remainingDays = calculateRemainingDays(totalBalance, dailyAllowance);
   const expectedExhaustionDate = new Date(date);
   expectedExhaustionDate.setDate(expectedExhaustionDate.getDate() + remainingDays);
+  const remainingToday = dailyAllowance - spentToday;
 
   return {
     balances,
+    wallets: walletBudgets,
     totalBalance,
     dailyAllowance,
     spentToday,
@@ -133,8 +226,8 @@ export function calculateWalletsBudget(wallets, expenses = [], date = new Date()
     totalIncome,
     remainingDays,
     expectedExhaustionDate,
-    remainingToday: dailyAllowance - spentToday,
-    status: getStatus(spentToday, dailyAllowance),
+    remainingToday,
+    status: getWorstStatus(walletBudgets.map((wallet) => wallet.status)),
   };
 }
 
@@ -152,6 +245,7 @@ export function migrateLegacyState(saved) {
       categories: {
         expense: saved.categories?.expense || (Array.isArray(saved.categories) ? saved.categories : DEFAULT_CATEGORIES),
         income: saved.categories?.income || DEFAULT_INCOME_CATEGORIES,
+        specialExpense: saved.categories?.specialExpense || [],
       },
     };
   }
@@ -177,6 +271,7 @@ export function migrateLegacyState(saved) {
     categories: {
       expense: Array.isArray(saved.categories) ? saved.categories : DEFAULT_CATEGORIES,
       income: DEFAULT_INCOME_CATEGORIES,
+      specialExpense: [],
     },
   };
 }

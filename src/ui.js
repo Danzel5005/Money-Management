@@ -1,0 +1,71 @@
+import { formatRupiah } from "./budget.js";
+
+export const labels = {
+  safe: ["Aman", "✓"],
+  near: ["Hampir habis", "!"],
+  over: ["Keluar jatah", "↗"],
+  empty: ["Habis", "◼"],
+};
+
+const ICONS = {
+  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
+  chart: '<path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-7"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a7.6 7.6 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a7.6 7.6 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7.8 7.8 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a7.6 7.6 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a7.6 7.6 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7.8 7.8 0 0 1 0 1.8Z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  arrow: '<path d="m9 18 6-6-6-6"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  close: '<path d="m18 6-12 12M6 6l12 12"/>',
+  wallet: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18m-5 5h.01"/>',
+  trash: '<path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6"/>',
+  edit: '<path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  check: '<path d="m4 12 5 5L20 6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  bell: '<path d="M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/>',
+};
+
+export function icon(name, size = 20) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+export const rupiah = (value) => `${value < 0 ? "-" : ""}${formatRupiah(value)}`;
+export const escapeHTML = (value = "") => String(value).replace(/[&<>"']/g, (character) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[character]));
+export const parseCurrencyInput = (value) => Number(String(value ?? "").replace(/\D/g, ""));
+export const formatCurrencyInput = (value) => {
+  const amount = parseCurrencyInput(value);
+  return amount ? new Intl.NumberFormat("id-ID").format(amount) : "";
+};
+export const dateLabel = (value, options = { day: "numeric", month: "long", year: "numeric" }) =>
+  new Intl.DateTimeFormat("id-ID", options).format(value);
+export const monthLabel = (value) => new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(value);
+export const timeLabel = (value) => new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(value);
+
+export function statusBadge(status) {
+  const [text, symbol] = labels[status];
+  return `<span class="status status-${status}"><span aria-hidden="true">${symbol}</span>${text}</span>`;
+}
+
+export function expenseRow(expense, wallets) {
+  const date = new Date(`${expense.date}T${expense.time || "12:00"}`);
+  const wallet = wallets.find((item) => item.id === expense.walletId);
+  const initial = escapeHTML((expense.category || "L").slice(0, 1).toUpperCase());
+  const isIncome = expense.type === "income";
+  return `<article class="expense-row"><span class="category-mark category-${escapeHTML(expense.category)}">${initial}</span><span class="expense-info"><b>${escapeHTML(expense.category)}</b><small>${dateLabel(date, { day: "numeric", month: "short", year: "numeric" })} · ${timeLabel(date)} · ${escapeHTML(wallet?.name || "Dompet")}${expense.note ? ` · ${escapeHTML(expense.note)}` : ""}</small></span><b class="expense-amount ${isIncome ? "income-amount" : ""}">${isIncome ? "+" : "-"}${rupiah(expense.amount)}</b><button class="row-edit" data-edit="${expense.id}" aria-label="Edit transaksi">${icon("edit", 16)}</button></article>`;
+}
+
+export function modalShell(title, eyebrow, content) {
+  return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><p class="eyebrow">${eyebrow}</p><h2 id="modal-title">${title}</h2></div><button class="icon-button" data-action="close-modal" aria-label="Tutup">${icon("close")}</button></div>${content}</section></div>`;
+}
+
+// Satu komponen select kustom untuk seluruh app; tidak ada select native lagi.
+export function selectField(name, value, options, { label, ariaLabel, className = "" } = {}) {
+  const current = options.find((option) => String(option.value) === String(value)) || options[0];
+  return `<div class="select-field ${className}" data-select="${name}" data-value="${escapeHTML(String(value))}">
+    <button type="button" class="select-trigger" data-action="select-toggle" data-name="${name}" aria-haspopup="listbox" aria-expanded="false" aria-label="${escapeHTML(ariaLabel || label || name)}"><span>${escapeHTML(current?.label ?? "")}</span>${icon("chevron", 15)}</button>
+    <div class="select-menu" role="listbox" aria-label="${escapeHTML(ariaLabel || label || name)}">${options.map((option) => `<button type="button" class="select-option ${String(option.value) === String(value) ? "is-selected" : ""}" role="option" aria-selected="${String(option.value) === String(value)}" data-action="select-choose" data-name="${name}" data-value="${escapeHTML(option.value)}">${escapeHTML(option.label)}${String(option.value) === String(value) ? icon("check", 15) : ""}</button>`).join("")}</div>
+  </div>`;
+}

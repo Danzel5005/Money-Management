@@ -1,0 +1,72 @@
+﻿import { getWalletBalance, getWalletDisplay } from "./budget.js";
+import { escapeHTML, formatCurrencyInput, icon, modalShell, rupiah, selectField, statusBadge } from "./ui.js";
+
+export function renderTransactionModal(ctx) {
+  const { state, editingExpenseId, draft } = ctx;
+  const expense = editingExpenseId ? state.expenses.find((item) => item.id === editingExpenseId) : null;
+  const entryType = expense?.type || draft.entryType || "expense";
+  const walletId = expense?.walletId || draft.walletId || state.wallets[0].id;
+  const category = expense?.category || draft.category || state.categories[entryType][0];
+  const wallet = state.wallets.find((item) => item.id === walletId) || state.wallets[0];
+  const available = getWalletBalance(wallet, state.expenses.filter((entry) => entry.id !== editingExpenseId));
+  const amount = Number(draft.amount || 0);
+
+  const content = `<form id="expense-form" class="form-stack" novalidate>
+    <div class="form-control"><span>Jenis transaksi</span>${selectField("entryType", entryType, [{ value: "expense", label: "Pengeluaran" }, { value: "income", label: "Pemasukan" }], { label: "Jenis transaksi" })}</div>
+    <div class="form-control"><span>Dompet</span>${selectField("walletId", walletId, state.wallets.map((item) => ({ value: item.id, label: item.name })), { label: "Dompet" })}</div>
+    <p class="available-note">Saldo tersedia <b>${rupiah(available)}</b> di ${escapeHTML(wallet.name)}</p>
+    <label>Nominal<div class="money-input"><span>Rp</span><input name="amount" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(expense?.amount ?? draft.amount ?? "")}" placeholder="10.000" required></div></label>
+    <div class="form-control"><span>Kategori</span>${selectField("category", category, state.categories[entryType].map((name) => ({ value: name, label: name })), { label: "Kategori" })}</div>
+    <label>Catatan <span class="optional">(opsional)</span><input name="note" maxlength="80" value="${escapeHTML(draft.note ?? expense?.note ?? "")}" placeholder="Contoh: makan siang"></label>
+    <p class="form-error" aria-live="polite">${escapeHTML(draft.error || "")}</p>
+    <div class="modal-actions">${expense ? `<button class="danger-button" type="button" data-action="delete-expense" data-id="${expense.id}">${icon("trash", 17)} Hapus</button>` : ""}<button class="primary-button" type="submit" ${entryType === "expense" && amount > available ? "disabled" : ""}>${expense ? "Simpan perubahan" : "Simpan transaksi"}</button></div></form>`;
+  return modalShell(expense ? "Edit transaksi" : "Catat transaksi", "TRANSAKSI", content);
+}
+
+export function renderWalletsModal(ctx) {
+  const { state, budget, permission } = ctx;
+  const rows = budget.wallets.map((wallet) => {
+    const item = getWalletDisplay(wallet);
+    return `<div class="manage-row">
+    <span>
+      <b>${escapeHTML(wallet.name)}</b>
+        <small>
+        Saldo ${rupiah(wallet.balance)}<br>Jatah ${rupiah(wallet.dailyAllowance)}/hari<br>Sisa ${rupiah(item.amount)}
+        </small>
+    </span>${statusBadge(item.status)}<button class="row-edit" data-action="edit-wallet" data-id="${wallet.id}" aria-label="Ubah dompet">${icon("edit", 16)}</button><button class="row-edit" data-action="delete-wallet" data-id="${wallet.id}" aria-label="Hapus dompet">${icon("trash", 16)}</button></div>`;
+  }).join("");
+  const permissionText = permission === null ? "Memeriksa izinâ€¦" : permission.notificationsAllowed ? "Sudah diizinkan" : "Belum diizinkan";
+
+  return modalShell("Atur", "PENGATURAN", `<div class="settings-section"><div class="manage-list">${rows}</div><div class="settings-button-row"><button class="settings-action-button" type="button" data-action="add-wallet">Tambah dompet</button><button class="settings-action-button" type="button" data-action="manage-categories">Atur kategori</button></div></div>
+    <div class="settings-section"><h3 class="settings-title">${icon("bell", 16)} Notifikasi</h3><div class="settings-card"><div class="settings-inline"><span>Status izin</span><b data-permission-label class="${permission?.notificationsAllowed ? "permission-ok" : "permission-warn"}">${permissionText}</b></div><button class="settings-action-button" type="button" data-action="request-notifications" ${permission?.notificationsAllowed ? "hidden" : ""}>Atur Izin Notifikasi</button><div class="settings-inline"><span>Jadwal pengingat</span><button class="switch ${state.notifications.enabled ? "is-on" : ""}" type="button" role="switch" aria-checked="${state.notifications.enabled}" data-action="toggle-notifications"><i></i><span class="sr-only">Aktifkan pengingat harian</span></button></div><div class="time-list">${state.notifications.times.map((time) => `<div class="time-chip"><input type="time" value="${time}" data-time-edit="${time}" aria-label="Jam notifikasi ${time}"><button class="row-edit" type="button" data-action="remove-time" data-time="${time}" aria-label="Hapus jam ${time}">${icon("close", 14)}</button></div>`).join("") || `<p class="settings-note">Belum ada jam pengingat.</p>`}</div><div class="time-add"><input type="time" value="${ctx.addTimeDraft}" data-time-draft aria-label="Jam baru"><button class="settings-action-button" type="button" data-action="add-time">Tambah jam</button></div><button class="link-button" type="button" data-action="reset-times">Kembalikan ke default</button></div></div>
+    <div class="settings-section"><h3 class="settings-title">${icon("calendar", 16)} Kalender</h3><button class="settings-action-button" type="button" data-action="calendar-reminder">${icon("calendar", 17)} Perbarui pengingat kalender</button></div>`);
+}
+
+export function renderWalletForm(ctx) {
+  const { state, editingWalletId } = ctx;
+  const wallet = state.wallets.find((item) => item.id === editingWalletId);
+  return modalShell(wallet ? "Ubah dompet" : "Dompet baru", "DOMPET", `<form id="wallet-form" class="form-stack"><label>Nama dompet<input name="name" maxlength="32" value="${escapeHTML(wallet?.name || "")}" required></label><label>Saldo awal<div class="money-input"><span>Rp</span><input name="amount" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(wallet?.amount ?? "")}" required></div></label><label>Jatah harian <span class="optional">(opsional)</span><div class="money-input"><span>Rp</span><input name="dailyAllowance" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(wallet?.dailyAllowance ?? "")}"></div></label><p class="form-error" aria-live="polite"></p><div class="modal-actions"><button class="outline-button" type="button" data-action="cancel-wallet-form">Batal</button><button class="primary-button" type="submit">Simpan dompet</button></div></form>`);
+}
+
+export function renderCategoriesModal(ctx) {
+  const { state, editingCategoryType } = ctx;
+  const rows = state.categories[editingCategoryType].map((name) => `<div class="manage-row"><span><b>${escapeHTML(name)}${editingCategoryType === "expense" && state.categories.specialExpense.includes(name) ? ' <small class="special-category-tag">Khusus</small>' : ""}</b></span><button class="row-edit" data-action="edit-category" data-name="${escapeHTML(name)}" aria-label="Ubah kategori">${icon("edit", 16)}</button><button class="row-edit" data-action="delete-category" data-name="${escapeHTML(name)}" aria-label="Hapus kategori">${icon("trash", 16)}</button></div>`).join("");
+  return modalShell("Atur kategori", "KATEGORI", `<div class="category-type">Jenis kategori${selectField("categoryType", editingCategoryType, [{ value: "expense", label: "Pengeluaran" }, { value: "income", label: "Pemasukan" }], { label: "Jenis kategori" })}</div><div class="manage-list">${rows}</div><div class="modal-actions"><button class="outline-button" type="button" data-action="back-wallets">Kembali</button><button class="primary-button" type="button" data-action="add-category">Tambah kategori</button></div>`);
+}
+
+export function renderCategoryForm(ctx) {
+  const { editingCategoryType, editingCategoryName, state } = ctx;
+  const special = editingCategoryType === "expense" ? `<label class="special-category-option"><input name="special" type="checkbox" ${editingCategoryName && state.categories.specialExpense.includes(editingCategoryName) ? "checked" : ""}><span>Kategori khusus<small>Tetap mengurangi saldo dan hari estimasi habis, tetapi tidak mengurangi jatah harian.</small></span></label>` : "";
+  return modalShell(editingCategoryName ? "Ubah kategori" : "Kategori baru", "KATEGORI", `<form id="category-form" class="form-stack"><label>Nama kategori<input name="name" maxlength="32" value="${escapeHTML(editingCategoryName || "")}" required></label>${special}<p class="form-error" aria-live="polite"></p><div class="modal-actions"><button class="outline-button" type="button" data-action="back-categories">Batal</button><button class="primary-button" type="submit">Simpan kategori</button></div></form>`);
+}
+
+export function renderConfirmation(ctx) {
+  const confirmation = ctx.confirmationAction;
+  return modalShell(confirmation.title, "KONFIRMASI", `<p class="settings-note">${escapeHTML(confirmation.message)}</p><div class="modal-actions"><button class="outline-button" type="button" data-action="close-modal">Batal</button><button class="${confirmation.danger ? "danger-button" : "primary-button"}" type="button" data-action="confirm">${escapeHTML(confirmation.confirmLabel || "Konfirmasi")}</button></div>`);
+}
+
+export function renderGreetingModal(ctx) {
+  const { greetingDraft, greetingDefaults } = ctx;
+  return modalShell("Teks sambutan", "BERANDA", `<form id="greeting-form" class="form-stack"><label>Header<input name="header" maxlength="60" value="${escapeHTML(greetingDraft.header)}" placeholder="${escapeHTML(greetingDefaults.header)}"></label><label>Footer<input name="footer" maxlength="120" value="${escapeHTML(greetingDraft.footer)}" placeholder="${escapeHTML(greetingDefaults.footer)}"></label><p class="settings-note">Kosongkan untuk memakai teks default.</p><div class="modal-actions"><button class="outline-button" type="button" data-action="reset-greeting">Kembalikan ke default</button><button class="primary-button" type="submit">Simpan</button></div></form>`);
+}
+
