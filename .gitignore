@@ -1,6 +1,2 @@
 ﻿node_modules/
 .env
-android/local.properties
-android/app
-android/.kotlin
-android/gradle
