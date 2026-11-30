@@ -367,3 +367,114 @@ h1, h2 { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); }
 .calendar-head .icon-button { width: 48px; height: 48px; }
 .modal-card .settings-section .link-button { min-height: 48px; }
 .modal-card .icon-button, .modal-card .row-edit { width: 48px; height: 48px; }
+
+/* ---------------------------------------------------------------------------
+   Auto-catat dari notifikasi
+   Uses the existing :root tokens only. Shape + text carry meaning, never colour
+   alone, and every interactive control is at least 48px tall.
+   --------------------------------------------------------------------------- */
+
+.ac-inbox { display: grid; gap: 14px; }
+.ac-header { padding: 20px 22px; }
+.ac-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; flex-wrap: wrap; }
+.ac-header h1 { margin: 0; font: 700 clamp(21px, 2vw, 27px) "Segoe UI", sans-serif; letter-spacing: -0.9px; }
+.ac-header .muted { margin: 6px 0 0; }
+.ac-header-total { display: flex; gap: 22px; }
+.ac-header-total > div { display: grid; gap: 3px; }
+.ac-total-label { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; }
+.ac-header-total b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.ac-total-in { color: var(--green); }
+.ac-total-out { color: var(--ink); }
+.ac-bulk { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); }
+.ac-bulk .text-button { min-height: 44px; }
+.ac-bulk .text-button[disabled] { color: var(--muted); cursor: not-allowed; }
+.ac-bulk-note { color: var(--muted); font-size: 10px; }
+
+.ac-permission { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 14px 16px; border: 1px solid #f0e3c4; border-radius: 14px; background: #fffaf0; text-align: left; color: var(--ink); }
+.ac-permission-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: 11px; background: #fff3d9; color: var(--yellow); }
+.ac-permission > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.ac-permission b { font-size: 12px; }
+.ac-permission small { color: var(--muted); font-size: 10px; line-height: 1.45; }
+
+.ac-list { display: grid; gap: 18px; }
+.ac-group { display: grid; gap: 7px; }
+.ac-group-title { margin: 0; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; }
+
+.ac-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; animation: ac-card-in .26s ease both; }
+.ac-card-main { display: flex; align-items: flex-start; gap: 12px; padding: 14px 14px; }
+.ac-avatar { display: grid; place-items: center; flex: 0 0 auto; border-radius: 12px; background: var(--ac-bg, var(--green)); color: #fff; font-weight: 800; font-size: 14px; }
+.ac-card-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.ac-card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ac-merchant { font-size: 13px; letter-spacing: -0.2px; }
+.ac-card-meta { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; }
+.ac-card-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.ac-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 20px; background: var(--green-pale); color: var(--green); font-size: 9px; font-weight: 600; }
+.ac-chip-quiet { background: #f1f4f1; color: var(--muted); }
+.ac-chip-warn { background: #fff3d9; color: #a9781e; }
+.ac-type { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 6px; font-size: 9px; font-weight: 700; }
+.ac-type-in { background: var(--green-pale); color: var(--green); }
+.ac-type-out { background: #f4f4f2; color: #59645d; }
+.ac-card-side { display: grid; gap: 8px; justify-items: end; }
+.ac-amount { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ac-amount.income-amount { color: var(--green); }
+.ac-actions { display: flex; gap: 5px; }
+.ac-btn { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 11px; background: #fff; color: #778079; transition: transform .12s ease, border-color .12s ease, color .12s ease; }
+.ac-btn:active { transform: scale(.94); }
+.ac-btn-accept { color: var(--green); border-color: #cfe3d6; background: var(--green-pale); }
+.ac-btn-accept:hover { background: #dcecdf; }
+.ac-btn-ignore:hover { color: var(--red); border-color: #f0d7d4; }
+.ac-btn-edit:hover { color: var(--green); border-color: #b7d0bf; }
+
+.ac-empty { display: grid; justify-items: center; gap: 10px; padding: 44px 24px; text-align: center; }
+.ac-empty h2 { margin: 0; font-size: 16px; }
+.ac-empty p { max-width: 340px; margin: 0; line-height: 1.55; }
+.ac-empty .primary-button { margin-top: 6px; padding: 0 20px; }
+.ac-empty-art { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--green-pale); color: var(--green); }
+
+.ac-skeleton { display: grid; gap: 8px; }
+.ac-card-skeleton { animation: none; }
+.sk-dot { background: #eef1ed; }
+.sk-line { display: block; height: 9px; border-radius: 6px; background: #eef1ed; animation: ac-pulse 1.4s ease-in-out infinite; }
+.sk-line-short { width: 46%; }
+
+.ac-onboarding { display: grid; gap: 14px; grid-template-columns: 1.15fr 1fr; }
+.ac-onboard-card { padding: 22px 24px; display: grid; gap: 12px; align-content: start; }
+.ac-onboard-card h1 { margin: 0; font-size: clamp(21px, 2.2vw, 26px); letter-spacing: -0.9px; line-height: 1.25; }
+.ac-onboard-card h2 { margin: 0; font-size: 15px; }
+.ac-points { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.ac-points li { display: flex; gap: 9px; color: #59645d; font-size: 11px; line-height: 1.5; }
+.ac-points svg { flex: 0 0 16px; color: var(--green); margin-top: 1px; }
+.ac-notice { padding: 12px 14px; border-radius: 11px; background: #f6f8f5; border: 1px solid var(--line); }
+.ac-notice b { display: block; font-size: 11px; margin-bottom: 4px; }
+.ac-notice p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.ac-fineprint { margin: 0; color: var(--muted); font-size: 9px; text-align: center; }
+.ac-app-list { display: grid; gap: 2px; }
+.ac-app-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 2px; }
+.ac-app-name { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 600; }
+.ac-app-list.compact .ac-app-row { min-height: 48px; }
+
+.ac-subtitle { margin: 0 0 8px; font-size: 11px; color: #59645d; }
+.ac-parser-test { display: grid; gap: 12px; }
+.ac-parser-test .form-stack { gap: 11px; }
+.ac-parser-result pre { margin: 0; padding: 12px; border-radius: 10px; background: #f6f8f5; border: 1px solid var(--line); font-size: 10px; line-height: 1.5; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+
+.nav-item { position: relative; }
+.nav-badge { position: absolute; top: 6px; left: 24px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 20px; background: var(--red); color: #fff; font-size: 9px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+.bottom-item .nav-badge { top: 3px; left: auto; right: 8px; }
+.toast-undo { margin-left: 12px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: #ffffff2b; color: #fff; font-size: 11px; font-weight: 700; }
+
+@keyframes ac-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ac-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+@media (max-width: 760px) {
+  .ac-onboarding { grid-template-columns: 1fr; }
+  .ac-header { padding: 17px; }
+  .ac-header-total { gap: 16px; }
+  .ac-card-main { padding: 12px; gap: 10px; }
+  .ac-btn { width: 48px; height: 48px; }
+  .ac-onboard-card { padding: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-card, .sk-line, .ac-btn { animation: none !important; transition: none !important; }
+}

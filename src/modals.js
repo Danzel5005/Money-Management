@@ -6,10 +6,10 @@ export function renderTransactionModal(ctx) {
   const expense = editingExpenseId ? state.expenses.find((item) => item.id === editingExpenseId) : null;
   const entryType = expense?.type || draft.entryType || "expense";
   const walletId = expense?.walletId || draft.walletId || state.wallets[0].id;
-  const category = expense?.category || draft.category || state.categories[entryType][0];
-  const wallet = state.wallets.find((item) => item.id === walletId) || state.wallets[0];
+  const category = expense?.category || draft.category || state.categories[entryType][0];  const wallet = state.wallets.find((item) => item.id === walletId) || state.wallets[0];
   const available = getWalletBalance(wallet, state.expenses.filter((entry) => entry.id !== editingExpenseId));
   const amount = Number(draft.amount || 0);
+  const fromCapture = Boolean(draft.acId);
 
   const content = `<form id="expense-form" class="form-stack" novalidate>
     <div class="form-control"><span>Jenis transaksi</span>${selectField("entryType", entryType, [{ value: "expense", label: "Pengeluaran" }, { value: "income", label: "Pemasukan" }], { label: "Jenis transaksi" })}</div>
@@ -20,7 +20,7 @@ export function renderTransactionModal(ctx) {
     <label>Catatan <span class="optional">(opsional)</span><input name="note" maxlength="80" value="${escapeHTML(draft.note ?? expense?.note ?? "")}" placeholder="Contoh: makan siang"></label>
     <p class="form-error" aria-live="polite">${escapeHTML(draft.error || "")}</p>
     <div class="modal-actions">${expense ? `<button class="danger-button" type="button" data-action="delete-expense" data-id="${expense.id}">${icon("trash", 17)} Hapus</button>` : ""}<button class="primary-button" type="submit" ${entryType === "expense" && amount > available ? "disabled" : ""}>${expense ? "Simpan perubahan" : "Simpan transaksi"}</button></div></form>`;
-  return modalShell(expense ? "Edit transaksi" : "Catat transaksi", "TRANSAKSI", content);
+  return modalShell(expense ? "Edit transaksi" : fromCapture ? "Konfirmasi transaksi" : "Catat transaksi", "TRANSAKSI", content);
 }
 
 export function renderWalletsModal(ctx) {
@@ -39,7 +39,8 @@ export function renderWalletsModal(ctx) {
 
   return modalShell("Atur", "PENGATURAN", `<div class="settings-section"><div class="manage-list">${rows}</div><div class="settings-button-row"><button class="settings-action-button" type="button" data-action="add-wallet">Tambah dompet</button><button class="settings-action-button" type="button" data-action="manage-categories">Atur kategori</button></div></div>
     <div class="settings-section"><h3 class="settings-title">${icon("bell", 16)} Notifikasi</h3><div class="settings-card"><div class="settings-inline"><span>Status izin</span><b data-permission-label class="${permission?.notificationsAllowed ? "permission-ok" : "permission-warn"}">${permissionText}</b></div><button class="settings-action-button" type="button" data-action="request-notifications" ${permission?.notificationsAllowed ? "hidden" : ""}>Atur Izin Notifikasi</button><div class="settings-inline"><span>Jadwal pengingat</span><button class="switch ${state.notifications.enabled ? "is-on" : ""}" type="button" role="switch" aria-checked="${state.notifications.enabled}" data-action="toggle-notifications"><i></i><span class="sr-only">Aktifkan pengingat harian</span></button></div><div class="time-list">${state.notifications.times.map((time) => `<div class="time-chip"><input type="time" value="${time}" data-time-edit="${time}" aria-label="Jam notifikasi ${time}"><button class="row-edit" type="button" data-action="remove-time" data-time="${time}" aria-label="Hapus jam ${time}">${icon("close", 14)}</button></div>`).join("") || `<p class="settings-note">Belum ada jam pengingat.</p>`}</div><div class="time-add"><input type="time" value="${ctx.addTimeDraft}" data-time-draft aria-label="Jam baru"><button class="settings-action-button" type="button" data-action="add-time">Tambah jam</button></div><button class="link-button" type="button" data-action="reset-times">Kembalikan ke default</button></div></div>
-    <div class="settings-section"><h3 class="settings-title">${icon("calendar", 16)} Kalender</h3><button class="settings-action-button" type="button" data-action="calendar-reminder">${icon("calendar", 17)} Perbarui pengingat kalender</button></div>`);
+    <div class="settings-section"><h3 class="settings-title">${icon("calendar", 16)} Kalender</h3><button class="settings-action-button" type="button" data-action="calendar-reminder">${icon("calendar", 17)} Perbarui pengingat kalender</button></div>
+    <div class="settings-section"><h3 class="settings-title">${icon("bell", 16)} Auto-catat dari notifikasi</h3><div class="settings-card"><div class="settings-inline"><span>Akses notifikasi</span><b data-ac-permission-label class="${ctx.autoCapturePermission?.granted ? "permission-ok" : "permission-warn"}">${ctx.autoCapturePermission?.granted ? "Sudah diizinkan" : "Belum diizinkan"}</b></div><button class="settings-action-button" type="button" data-ac-action="open-permission">${ctx.autoCapturePermission?.granted ? "Kelola akses notifikasi" : "Aktifkan akses notifikasi"}</button><p class="settings-note">${ctx.autoCapturePending || 0} transaksi menunggu konfirmasi.</p><button class="settings-action-button" type="button" data-ac-action="open-autocapture-settings">Kelola aplikasi dipantau</button></div></div>`);
 }
 
 export function renderWalletForm(ctx) {

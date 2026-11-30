@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(android.os.Bundle savedInstanceState) {
         registerPlugin(DailyNotificationsPlugin.class);
         registerPlugin(FinanceExportPlugin.class);
+        registerPlugin(com.dompetjatah.app.autocapture.AutoCapturePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
