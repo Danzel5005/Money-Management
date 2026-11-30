@@ -1,5 +1,5 @@
 import { confidenceLabel, eligibleForBulkAccept, groupByDay, heldBackFromBulk, providerFor, signedAmount, totals } from "./auto-capture.js";
-import { dateLabel, escapeHTML, icon, rupiah, timeLabel } from "./ui.js";
+import { dateLabel, escapeHTML, icon, renderThemeChoice, rupiah, timeLabel } from "./ui.js";
 
 /**
  * Markup for the Auto-catat inbox, onboarding and settings.
@@ -154,9 +154,10 @@ export function renderOnboarding(permission, apps) {
 }
 
 /** Settings section rendered inside the existing "Atur" modal flow. */
-export function renderAutoCaptureSettings({ permission, apps, pendingCount, debug }) {
+export function renderAutoCaptureSettings({ permission, apps, pendingCount, debug, theme }) {
   const granted = Boolean(permission && permission.granted);
   return `<div class="settings-section">
+    ${renderThemeChoice(theme)}
     <h3 class="settings-title">${icon("bell", 16)} Auto-catat dari notifikasi</h3>
     <div class="settings-card">
       <div class="settings-inline"><span>Akses notifikasi</span><b class="${granted ? "permission-ok" : "permission-warn"}">${granted ? "Sudah diizinkan" : "Belum diizinkan"}</b></div>

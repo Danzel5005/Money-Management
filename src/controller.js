@@ -1,4 +1,4 @@
-﻿import "./style.css";
+import "./style.css";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { CapacitorCalendar } from "@ebarooni/capacitor-calendar";
 import {
@@ -11,10 +11,11 @@ import {
   renderTransactionModal, renderWalletForm, renderWalletsModal,
 } from "./modals.js";
 import { dateLabel, escapeHTML, icon, parseCurrencyInput, rupiah } from "./ui.js";
-import { providerFor, toExpenseEntry } from "./auto-capture.js";
+import { toExpenseEntry } from "./auto-capture.js";
 import { renderAutoCaptureSettings, renderInbox, renderOnboarding, renderParserTest } from "./auto-capture-view.js";
 
 const STORAGE_KEY = "dompet-jatah-v1";
+const THEME_KEY = "dompet-jatah-theme";
 const DEFAULT_NOTIFICATION_TIMES = ["10:00", "15:00", "19:00", "23:00"];
 const DEFAULT_GREETING = {
   header: "Halo, tetap di jalur",
@@ -47,10 +48,14 @@ let reportTo = toDateKey(today);
 let notifyPermission = null;
 let greetingDraft = { header: "", footer: "" };
 let addTimeDraft = "12:00";
+let timePicker = null;
 let modalDraft = {};
 let dragStart = null;
+let swipeOnCalendar = false;
+let cardSwipe = null;
 let autoCapture = { loading: false, loaded: false, transactions: [], permission: null, apps: [], pendingCount: 0, error: "", parserResult: null };
 let autoCaptureDebugEnabled = false;
+let currentTheme = loadTheme();
 let undoAction = null;
 
 function validTimes(times) {
@@ -89,8 +94,38 @@ function saveState() {
   }
 }
 
-function greetingText(key) {
-  return (state.greeting?.[key] || "").trim() || DEFAULT_GREETING[key];
+function loadTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    return saved === "light" || saved === "dark" ? saved : "system";
+  } catch (error) {
+    return "system";
+  }
+}
+
+/** Applies the stored choice. "system" removes the override so the OS decides. */
+function applyTheme(theme) {
+  const root = document.documentElement;
+  if (theme === "light" || theme === "dark") root.setAttribute("data-theme", theme);
+  else root.removeAttribute("data-theme");
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    meta.setAttribute("content", dark ? "#121914" : "#f6f7f4");
+  }
+}
+
+function setTheme(theme) {
+  currentTheme = theme;
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch (error) {
+    console.error("Pilihan tema tidak dapat disimpan.", error);
+  }
+  applyTheme(theme);
+}
+
+function greetingText(key) {  return (state.greeting?.[key] || "").trim() || DEFAULT_GREETING[key];
 }
 
 function currentBudget() {
@@ -156,6 +191,14 @@ function renderView(view) {
 function renderAutoCaptureView() {
   const granted = Boolean(autoCapture.permission?.granted);
   const apps = autoCapture.apps.filter((app) => app.enabled);
+  if (!autoCaptureAvailable()) {
+    // Auto-catat needs the native notification listener; say so instead of spinning.
+    return `<div class="ac-inbox"><div class="card ac-empty">
+      <div class="ac-empty-art">${icon("bell", 30)}</div>
+      <h2>Hanya di aplikasi Android</h2>
+      <p class="muted">Auto-catat membaca notifikasi bank dan e-wallet langsung di perangkat. Buka Dompet Jatah versi Android untuk memakainya.</p>
+    </div></div>`;
+  }
   if (!autoCapture.loaded && !autoCapture.error) return `<div class="ac-inbox">${renderInbox({ loading: true, transactions: [], permission: autoCapture.permission })}</div>`;
   if (autoCapture.error) {
     return `<div class="ac-inbox"><div class="card ac-empty"><h2>Kotak konfirmasi tidak tersedia</h2><p class="muted">${escapeHTML(autoCapture.error)}</p><button class="primary-button" type="button" data-action="retry-autocapture">Coba lagi</button></div></div>`;
@@ -195,7 +238,7 @@ function renderModal(budget) {
   const ctx = {
     state, budget, editingExpenseId, editingWalletId, editingCategoryType, editingCategoryName,
     confirmationAction, permission: notifyPermission, greetingDraft, greetingDefaults: DEFAULT_GREETING,
-    addTimeDraft, draft: modalDraft,
+    addTimeDraft, draft: modalDraft, timePicker,
     autoCapturePermission: autoCapture.permission, autoCaptureApps: autoCapture.apps,
     autoCapturePending: autoCapture.pendingCount, autoCaptureDebug: autoCaptureDebugEnabled,
     parserResult: autoCapture.parserResult || null,
@@ -212,6 +255,7 @@ function renderModal(budget) {
     apps: autoCapture.apps,
     pendingCount: autoCapture.pendingCount,
     debug: autoCaptureDebugEnabled,
+    theme: currentTheme,
   });
   if (modalType === "parser-test") return renderParserTest(autoCapture.parserResult, autoCapture.apps);
   return "";
@@ -409,7 +453,6 @@ async function loadAutoCapture({ silent = false } = {}) {
 
 /** Repaints only the pieces that changed, so the inbox item scroll position survives. */
 function refreshAutoCaptureUi() {
-  const badge = app.querySelector('.nav-item[data-view="inbox"] .nav-badge, .bottom-item[data-view="inbox"] .nav-badge');
   document.querySelectorAll('[data-view="inbox"]').forEach((button) => {
     const existing = button.querySelector(".nav-badge");
     const count = autoCapture.pendingCount;
@@ -422,7 +465,6 @@ function refreshAutoCaptureUi() {
     span.textContent = label;
     button.appendChild(span);
   });
-  void badge;
   if (activeView === "inbox") {
     const container = app.querySelector(".page-content");
     if (container) container.innerHTML = `<div class="pager">${renderAutoCaptureView()}</div>`;
@@ -520,7 +562,6 @@ function openAutoCaptureSettings() {
  * If that fails the claim is reverted so the capture is never lost.
  */
 async function acceptCapture(id) {
-  const claim = autoCapture.transactions.find((item) => item.id === id);
   try {
     const { accepted, transaction } = await AutoCapture.acceptTransaction({ id });
     if (!accepted || !transaction) {
@@ -563,10 +604,9 @@ async function acceptCapture(id) {
     if (!modalType) render();
   } catch (error) {
     console.error("Transaksi tidak dapat dikonfirmasi.", error);
-    AutoCapture.revertAccept({ id }).catch(() => {});
+    await AutoCapture.revertAccept({ id }).catch(() => {});
     showToast("Transaksi gagal disimpan.");
   }
-  void claim;
 }
 
 /** Category for a capture: merchant rule, else parser suggestion, else first valid. */
@@ -653,6 +693,74 @@ function openCaptureEditor(id) {
   };
   modalType = "transaction";
   editingExpenseId = null;
+  render();
+}
+
+// ---------------------------------------------------------------------------
+// Pemilih waktu kustom (pengganti <input type="time">)
+// ---------------------------------------------------------------------------
+
+function openTimePicker(target, key) {
+  const current = target === "draft" ? addTimeDraft : key;
+  const time = /^\d{2}:\d{2}$/.test(current) ? current : "12:00";
+  timePicker = { target, key, time };
+  render();
+  // Jump the columns to the selected row once the markup exists.
+  requestAnimationFrame(scrollPickerToSelected);
+}
+
+/** Re-renders the picker columns in place so the scroll position is not lost. */
+function repaintTimePicker() {
+  const host = app.querySelector(".time-picker");
+  if (!host || !timePicker) return;
+  const hours = host.querySelector('[data-column="hour"]');
+  const minutes = host.querySelector('[data-column="minute"]');
+  const [hour, minute] = timePicker.time.split(":");
+  for (const [column, selected] of [[hours, hour], [minutes, minute]]) {
+    if (!column) continue;
+    column.querySelectorAll(".time-option").forEach((option) => {
+      const active = option.dataset.value === selected;
+      option.classList.toggle("is-selected", active);
+      option.setAttribute("aria-selected", String(active));
+    });
+    const target = column.querySelector(`[data-value="${selected}"]`);
+    if (target) column.scrollTop = target.offsetTop - column.clientHeight / 2 + target.offsetHeight / 2;
+  }
+  const label = host.querySelector(".time-picker-value");
+  if (label) label.textContent = timePicker.time;
+  const confirm = host.querySelector('[data-action="confirm-time-picker"]');
+  if (confirm) confirm.textContent = `Pakai ${timePicker.time}`;
+}
+
+function scrollPickerToSelected() {
+  const host = app.querySelector(".time-picker");
+  if (!host || !timePicker) return;
+  const [hour, minute] = timePicker.time.split(":");
+  for (const [columnName, selected] of [["hour", hour], ["minute", minute]]) {
+    const column = host.querySelector(`[data-column="${columnName}"]`);
+    const target = column?.querySelector(`[data-value="${selected}"]`);
+    if (column && target) column.scrollTop = target.offsetTop - column.clientHeight / 2 + target.offsetHeight / 2;
+  }
+}
+
+function pickTime(kind, value) {
+  if (!timePicker) return;
+  const [hour, minute] = timePicker.time.split(":");
+  timePicker.time = kind === "hour" ? `${value}:${minute}` : `${hour}:${value}`;
+  repaintTimePicker();
+}
+
+function applyTimePicker() {
+  if (!timePicker) return;
+  const { target, key, time } = timePicker;
+  timePicker = null;
+  if (target === "draft") {
+    addTimeDraft = time;
+  } else {
+    state.notifications.times = [...new Set(state.notifications.times.map((item) => (item === key ? time : item)))].sort();
+    saveState();
+    showToast("Jam pengingat diperbarui.");
+  }
   render();
 }
 
@@ -871,8 +979,11 @@ function setView(view, motion = "") {
 
 app.addEventListener("touchstart", (event) => {
   dragStart = null;
+  swipeOnCalendar = false;
   if (event.touches.length !== 1 || modalType || !isPortraitMobile()) return;
   if (event.target.closest(".calendar-grid, .bar-chart, .select-menu, .time-list, input")) return;
+  // Only the calendar card area changes month; everywhere else keeps paging.
+  swipeOnCalendar = Boolean(event.target.closest(".calendar-card"));
   dragStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
 }, { passive: true });
 
@@ -898,11 +1009,88 @@ app.addEventListener("touchend", (event) => {
   dragStart = null;
   if (pager) pager.style.transform = "";
   if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  // A horizontal swipe that starts on the calendar cards changes the month; the
+  // same gesture anywhere else still changes page. One gesture, one meaning,
+  // decided by where it started.
+  if (swipeOnCalendar) {
+    swipeOnCalendar = false;
+    shiftCalendarMonth(dx < 0 ? 1 : -1);
+    return;
+  }
   const index = VIEWS.indexOf(activeView);
   const next = dx < 0 ? index + 1 : index - 1;
   if (next < 0 || next >= VIEWS.length) return;
   setView(VIEWS[next], dx < 0 ? "slide-in-right" : "slide-in-left");
 }, { passive: true });
+
+// ---------------------------------------------------------------------------
+// Geser kartu konfirmasi: kanan = terima, kiri = abaikan.
+// Dimulai dengan mengosongkan dragStart supaya navigasi halaman tidak ikut
+// bergeser; tombol yang terlihat tetap menjadi alternatif yang setara.
+// ---------------------------------------------------------------------------
+
+const SWIPE_THRESHOLD = 96;
+
+function clearCardSwipe({ animate = false } = {}) {
+  if (!cardSwipe) return;
+  const { card } = cardSwipe;
+  card.classList.remove("is-swiping");
+  if (animate) {
+    card.style.transition = "transform .18s ease, opacity .18s ease";
+    card.style.transform = "";
+    card.style.opacity = "";
+    setTimeout(() => { card.style.transition = ""; }, 200);
+  } else {
+    card.style.transform = "";
+    card.style.opacity = "";
+  }
+  cardSwipe = null;
+}
+
+app.addEventListener("touchstart", (event) => {
+  const card = event.target.closest(".ac-card");
+  if (!card || event.touches.length !== 1) return;
+  // Cancels the page pager for this gesture.
+  dragStart = null;
+  cardSwipe = { card, x: event.touches[0].clientX, y: event.touches[0].clientY, dx: 0, horizontal: false };
+}, { passive: true });
+
+app.addEventListener("touchmove", (event) => {
+  if (!cardSwipe || event.touches.length !== 1) return;
+  const touch = event.touches[0];
+  const dx = touch.clientX - cardSwipe.x;
+  const dy = touch.clientY - cardSwipe.y;
+  if (!cardSwipe.horizontal) {
+    // Only claim the gesture once it is clearly horizontal, so vertical
+    // scrolling inside the list keeps working normally.
+    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    cardSwipe.horizontal = true;
+    cardSwipe.card.classList.add("is-swiping");
+  }
+  if (!cardSwipe.horizontal) return;
+  if (event.cancelable) event.preventDefault();
+  cardSwipe.dx = dx;
+  const card = cardSwipe.card;
+  card.style.transform = `translateX(${dx}px)`;
+  card.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 320));
+  card.dataset.swipeIntent = Math.abs(dx) > SWIPE_THRESHOLD ? (dx > 0 ? "accept" : "ignore") : "";
+}, { passive: false });
+
+app.addEventListener("touchend", () => {
+  if (!cardSwipe) return;
+  const { card, dx, horizontal } = cardSwipe;
+  if (!horizontal || Math.abs(dx) < SWIPE_THRESHOLD) {
+    clearCardSwipe({ animate: true });
+    return;
+  }
+  const id = card.dataset.acId;
+  clearCardSwipe({ animate: true });
+  if (navigator.vibrate) navigator.vibrate(12);
+  if (dx > 0) acceptCapture(id);
+  else ignoreCapture(id);
+}, { passive: true });
+
+app.addEventListener("touchcancel", () => clearCardSwipe({ animate: true }), { passive: true });
 
 // ---------------------------------------------------------------------------
 // Klik
@@ -932,6 +1120,12 @@ app.addEventListener("click", (event) => {
   if (!target) return;
   // Auto-catat handlers run first: the inbox uses its own data attributes so it
   // never collides with the existing data-action vocabulary.
+  const acTheme = target.closest("[data-ac-theme]");
+  if (acTheme) {
+    setTheme(acTheme.dataset.acTheme);
+    if (modalType) render();
+    return;
+  }
   const acApp = target.closest("[data-ac-app]");
   if (acApp) {
     toggleMonitoredApp(acApp.dataset.acApp);
@@ -1041,14 +1235,25 @@ app.addEventListener("click", (event) => {
     state.notifications.enabled = !state.notifications.enabled;
     saveState();
     render();
+  } else if (target.dataset.action === "open-time-picker") {
+    openTimePicker(target.dataset.target, target.dataset.key || "");
+  } else if (target.dataset.action === "pick-time") {
+    pickTime(target.dataset.kind, target.dataset.value);
+  } else if (target.dataset.action === "time-preset") {
+    if (timePicker) timePicker.time = target.dataset.value;
+    render();
+    scrollPickerToSelected();
+  } else if (target.dataset.action === "confirm-time-picker") {
+    applyTimePicker();
+  } else if (target.dataset.action === "close-time-picker") {
+    timePicker = null;
+    render();
   } else if (target.dataset.action === "add-time") {
-    const input = app.querySelector("[data-time-draft]");
-    const time = input?.value;
+    const time = addTimeDraft;
     if (!/^\d{2}:\d{2}$/.test(time || "")) {
       showToast("Pilih jam pengingat terlebih dahulu.");
       return;
     }
-    addTimeDraft = time;
     state.notifications.times = [...new Set([...state.notifications.times, time])].sort();
     saveState();
     render();
@@ -1073,10 +1278,16 @@ app.addEventListener("click", (event) => {
     listLimit += 30;
     render();
   } else if (target.dataset.action === "prev-month" || target.dataset.action === "next-month") {
-    calendarDate.setMonth(calendarDate.getMonth() + (target.dataset.action === "next-month" ? 1 : -1));
-    render();
+    shiftCalendarMonth(target.dataset.action === "next-month" ? 1 : -1);
   }
 });
+
+function shiftCalendarMonth(delta) {
+  // Clamp the day to 1 so month arithmetic can never skip a month (31 Jan + 1 month).
+  const next = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + delta, 1);
+  calendarDate = next;
+  render({ motion: delta > 0 ? "slide-in-right" : "slide-in-left" });
+}
 
 function runConfirmation() {
   const confirmation = confirmationAction;
@@ -1212,6 +1423,23 @@ app.addEventListener("submit", (event) => {
     showToast(entryType === "income" ? "Pemasukan tersimpan dan menambah saldo." : "Pengeluaran tersimpan.");
     return;
   }
+  if (form.id === "ac-parser-form") {
+    const packageName = String(data.get("packageName") || "");
+    const title = String(data.get("title") || "");
+    const text = String(data.get("text") || "");
+    AutoCapture.runParserTest({ packageName, title, text })
+      .then((result) => {
+        autoCapture.parserResult = result;
+        modalType = "parser-test";
+        render();
+      })
+      .catch((error) => {
+        console.error("Uji parser gagal.", error);
+        autoCapture.parserResult = { error: "Uji parser tidak tersedia pada build ini." };
+        render();
+      });
+    return;
+  }
   if (form.id === "wallet-form") {
     const amount = parseCurrencyInput(data.get("amount"));
     const dailyAllowance = parseCurrencyInput(data.get("dailyAllowance"));
@@ -1281,21 +1509,16 @@ app.addEventListener("input", (event) => {
 });
 
 app.addEventListener("change", (event) => {
-  const timeInput = event.target.closest("[data-time-edit]");
-  if (timeInput) {
-    const previous = timeInput.dataset.timeEdit;
-    const next = timeInput.value;
-    if (!/^\d{2}:\d{2}$/.test(next || "")) return;
-    state.notifications.times = [...new Set(state.notifications.times.map((time) => (time === previous ? next : time)))].sort();
-    saveState();
-    render();
-    showToast("Jam pengingat diperbarui.");
-    return;
-  }
   if (event.target.name === "reportFrom") reportFrom = event.target.value;
   if (event.target.name === "reportTo") reportTo = event.target.value;
 });
 
+applyTheme(currentTheme);
+if (window.matchMedia) {
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (currentTheme === "system") applyTheme("system");
+  });
+}
 render();
 refreshPermission();
 syncNotifications();

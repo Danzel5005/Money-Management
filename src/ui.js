@@ -69,3 +69,56 @@ export function selectField(name, value, options, { label, ariaLabel, className 
     <div class="select-menu" role="listbox" aria-label="${escapeHTML(ariaLabel || label || name)}">${options.map((option) => `<button type="button" class="select-option ${String(option.value) === String(value) ? "is-selected" : ""}" role="option" aria-selected="${String(option.value) === String(value)}" data-action="select-choose" data-name="${name}" data-value="${escapeHTML(option.value)}">${escapeHTML(option.label)}${String(option.value) === String(value) ? icon("check", 15) : ""}</button>`).join("")}</div>
   </div>`;
 }
+/**
+ * A themed time control. Replaces <input type="time"> so the picker matches the
+ * app instead of the platform widget.
+ */
+export function timeField({ value, target, key, label }) {
+  return `<button class="time-value" type="button" data-action="open-time-picker" data-target="${target}" data-key="${escapeHTML(key || "")}" aria-label="${escapeHTML(label)}: ${escapeHTML(value)}, ketuk untuk mengubah">${escapeHTML(value)}</button>`;
+}
+
+/**
+ * Two scroll columns with scroll snapping, so a flick lands on a value and the
+ * selected row stays visible. Preset shortcuts cover the common reminder times.
+ */
+export function renderTimePicker(picker) {
+  const hour = picker.time.slice(0, 2);
+  const minute = picker.time.slice(3, 5);
+  const column = (kind, label, count, selected) => `<div class="time-column" role="listbox" aria-label="${label}" data-column="${kind}">
+    ${Array.from({ length: count }, (_, index) => {
+      const value = String(index).padStart(2, "0");
+      const active = value === selected;
+      return `<button class="time-option ${active ? "is-selected" : ""}" type="button" role="option" aria-selected="${active}" data-action="pick-time" data-kind="${kind}" data-value="${value}">${value}</button>`;
+    }).join("")}
+  </div>`;
+  return `<div class="time-picker" role="group" aria-label="Pilih jam pengingat">
+    <div class="time-picker-head"><span class="time-picker-value" aria-live="polite">${escapeHTML(picker.time)}</span><span class="time-picker-hint">WIB</span></div>
+    <div class="time-picker-columns">
+      <div class="time-picker-col"><span class="time-col-label">Jam</span>${column("hour", "Jam", 24, hour)}</div>
+      <div class="time-picker-col"><span class="time-col-label">Menit</span>${column("minute", "Menit", 60, minute)}</div>
+    </div>
+    <div class="time-picker-presets">
+      ${["06:00", "12:00", "18:00", "21:00"].map((preset) => `<button class="time-preset" type="button" data-action="time-preset" data-value="${preset}">${preset}</button>`).join("")}
+    </div>
+    <div class="time-picker-actions">
+      <button class="outline-button" type="button" data-action="close-time-picker">Batal</button>
+      <button class="primary-button" type="button" data-action="confirm-time-picker">Pakai ${escapeHTML(picker.time)}</button>
+    </div>
+  </div>`;
+}
+
+/** Three-way theme choice: follow the device, or force light/dark. */
+export function renderThemeChoice(theme) {
+  const options = [
+    { value: "system", label: "Ikuti perangkat" },
+    { value: "light", label: "Terang" },
+    { value: "dark", label: "Gelap" },
+  ];
+  return `<div class="settings-card">
+    <h4 class="ac-subtitle">Tampilan</h4>
+    <div class="theme-choice" role="radiogroup" aria-label="Pilih tema tampilan">
+      ${options.map((option) => `<button class="theme-option ${theme === option.value ? "is-active" : ""}" type="button" role="radio" aria-checked="${theme === option.value}" data-ac-theme="${option.value}">${escapeHTML(option.label)}</button>`).join("")}
+    </div>
+    <p class="settings-note">"Ikuti perangkat" mengikuti pengaturan terang/gelap Android.</p>
+  </div>`;
+}
