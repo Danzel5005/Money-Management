@@ -1,7 +1,10 @@
+![Dompet Jatah Logo](logo.png)
+
 # Dompet Jatah
 
 Dompet Jatah adalah aplikasi pencatat uang lokal untuk membantu mengatur saldo,
 memantau pengeluaran, dan memperkirakan berapa lama saldo akan bertahan.
+
 
 ## Fitur
 
@@ -33,6 +36,9 @@ memantau pengeluaran, dan memperkirakan berapa lama saldo akan bertahan.
 - Menyimpan data di perangkat menggunakan penyimpanan lokal; tidak memerlukan
   akun atau koneksi internet untuk penggunaan sehari-hari.
 
+![Light Theme](shot-light.png)
+![Dark Theme](shot-dark.png)
+
 ## Menjalankan aplikasi web
 
 ```sh
@@ -42,19 +48,7 @@ npm run dev
 
 Buka `http://127.0.0.1:5173`.
 
-## Logo dan splash screen Android
 
-Simpan file sumber desain di [`assets/branding/`](assets/branding/README.md):
-
-- `logo.png`: PNG transparan, persegi, 1024 × 1024 piksel; disarankan di bawah
-  1 MB.
-- `splash.png`: PNG, persegi, 2732 × 2732 piksel; disarankan di bawah 4 MB.
-  Letakkan logo di tengah dengan ruang kosong yang cukup di sekelilingnya.
-
-File di folder tersebut hanya sumber desain dan belum otomatis digunakan
-aplikasi. Ikuti petunjuk di folder untuk mengganti resource launcher icon dan
-splash screen Android. PNG disarankan; JPG/JPEG perlu dikonversi ke PNG sebelum
-dipakai sebagai resource Android.
 
 ## Build Android
 

@@ -48,7 +48,13 @@ public class AutoCaptureStore {
         long now = System.currentTimeMillis();
 
         PendingTransaction duplicate = findCrossSourceCandidate(parsed, sourcePackage, postedAt);
-        String groupId = duplicate != null ? duplicate.duplicateGroupId : null;
+        // A group id is minted here when the candidate has none yet, so both rows
+        // share a real identifier instead of inheriting null.
+        String groupId = duplicate != null
+                ? (duplicate.duplicateGroupId != null
+                    ? duplicate.duplicateGroupId
+                    : UUID.randomUUID().toString())
+                : null;
 
         ContentValues values = new ContentValues();
         values.put("id", UUID.randomUUID().toString());
