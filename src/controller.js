@@ -979,43 +979,66 @@ function setView(view, motion = "") {
   render({ motion: motion || (VIEWS.indexOf(view) > previous ? "slide-in-right" : "slide-in-left") });
 }
 
+// ---------------------------------------------------------------------------
+// Geser horizontal. Satu gestur, satu arti, ditentukan oleh tempat sentuhan
+// DIMULAI: di dalam kartu kalender -> ganti bulan; di luarnya -> ganti halaman.
+// Gestur yang sudah jelas horizontal menekan klik berikutnya, jadi geseran tidak
+// pernah memilih tanggal secara tidak sengaja. Ketukan biasa tidak tersentuh.
+// ---------------------------------------------------------------------------
+
+const SWIPE_AXIS_SLOP = 10;
+const SWIPE_MIN_DISTANCE = 56;
+let suppressClickUntil = 0;
+
+function resetSwipeVisual() {
+  const pager = app.querySelector(".pager");
+  if (pager) pager.style.transform = "";
+  const card = app.querySelector(".calendar-card");
+  if (card) card.style.transform = "";
+}
+
 app.addEventListener("touchstart", (event) => {
   dragStart = null;
   swipeOnCalendar = false;
   if (event.touches.length !== 1 || modalType || !isPortraitMobile()) return;
-  if (event.target.closest(".calendar-grid, .bar-chart, .select-menu, .time-list, input")) return;
-  // Only the calendar card area changes month; everywhere else keeps paging.
+  // Elemen yang punya geser horizontal sendiri tidak ikut berpindah halaman/bulan.
+  if (event.target.closest(".bar-chart, .select-menu, .time-list, input")) return;
   swipeOnCalendar = Boolean(event.target.closest(".calendar-card"));
-  dragStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+  dragStart = { x: event.touches[0].clientX, y: event.touches[0].clientY, horizontal: false };
 }, { passive: true });
 
 app.addEventListener("touchmove", (event) => {
   if (!dragStart) return;
-  const pager = app.querySelector(".pager");
   const dx = event.touches[0].clientX - dragStart.x;
   const dy = event.touches[0].clientY - dragStart.y;
-  if (Math.abs(dy) > Math.abs(dx)) {
-    dragStart = null;
-    if (pager) pager.style.transform = "";
-    return;
+  if (!dragStart.horizontal) {
+    // Tunggu gerakan cukup besar sebelum memutuskan sumbu; scroll vertikal dilepas.
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_AXIS_SLOP) return;
+    if (Math.abs(dy) > Math.abs(dx)) {
+      dragStart = null;
+      swipeOnCalendar = false;
+      return;
+    }
+    dragStart.horizontal = true;
   }
-  if (pager) pager.style.transform = `translateX(${dx * 0.35}px)`;
+  const target = swipeOnCalendar ? app.querySelector(".calendar-card") : app.querySelector(".pager");
+  if (target) target.style.transform = `translateX(${dx * 0.35}px)`;
 }, { passive: true });
 
 app.addEventListener("touchend", (event) => {
   if (!dragStart) return;
-  const pager = app.querySelector(".pager");
+  const { horizontal } = dragStart;
   const touch = event.changedTouches[0];
   const dx = touch.clientX - dragStart.x;
   const dy = touch.clientY - dragStart.y;
+  const onCalendar = swipeOnCalendar;
   dragStart = null;
-  if (pager) pager.style.transform = "";
-  if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-  // A horizontal swipe that starts on the calendar cards changes the month; the
-  // same gesture anywhere else still changes page. One gesture, one meaning,
-  // decided by where it started.
-  if (swipeOnCalendar) {
-    swipeOnCalendar = false;
+  swipeOnCalendar = false;
+  resetSwipeVisual();
+  // Sudah jelas menggeser: jangan biarkan "klik" yang menyusul memilih tanggal.
+  if (horizontal) suppressClickUntil = Date.now() + 400;
+  if (Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  if (onCalendar) {
     shiftCalendarMonth(dx < 0 ? 1 : -1);
     return;
   }
@@ -1024,6 +1047,20 @@ app.addEventListener("touchend", (event) => {
   if (next < 0 || next >= VIEWS.length) return;
   setView(VIEWS[next], dx < 0 ? "slide-in-right" : "slide-in-left");
 }, { passive: true });
+
+app.addEventListener("touchcancel", () => {
+  dragStart = null;
+  swipeOnCalendar = false;
+  resetSwipeVisual();
+}, { passive: true });
+
+// Fase capture: berjalan sebelum handler klik utama dan memblokirnya.
+app.addEventListener("click", (event) => {
+  if (Date.now() < suppressClickUntil) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+}, true);
 
 // ---------------------------------------------------------------------------
 // Geser kartu konfirmasi: kanan = terima, kiri = abaikan.
@@ -1288,7 +1325,7 @@ function shiftCalendarMonth(delta) {
   // Clamp the day to 1 so month arithmetic can never skip a month (31 Jan + 1 month).
   const next = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + delta, 1);
   calendarDate = next;
-  render({ motion: delta > 0 ? "slide-in-right" : "slide-in-left" });
+  render({ motion: delta > 0 ? "month-next" : "month-prev" });
 }
 
 function runConfirmation() {
