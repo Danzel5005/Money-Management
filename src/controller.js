@@ -599,9 +599,11 @@ async function acceptCapture(id) {
       AutoCapture.learnMerchantRule({ merchant: entry.note, category }).catch((error) => console.error("Aturan merchant tidak tersimpan.", error));
     }
     undoAction = { type: "accept", pendingId: id, expenseId: entry.id };
-    showUndoToast(entry.type === "income" ? "Pemasukan tersimpan." : "Pengeluaran tersimpan.");
     await loadAutoCapture({ silent: true });
+    // The toast markup lives inside the re-rendered tree, so render first and
+    // show the undo toast afterwards. Showing it first would be wiped by render().
     if (!modalType) render();
+    showUndoToast(entry.type === "income" ? "Pemasukan tersimpan." : "Pengeluaran tersimpan.");
   } catch (error) {
     console.error("Transaksi tidak dapat dikonfirmasi.", error);
     await AutoCapture.revertAccept({ id }).catch(() => {});
@@ -623,8 +625,8 @@ async function ignoreCapture(id) {
     await AutoCapture.ignoreTransaction({ id });
     undoAction = { type: "ignore", pendingId: id };
     await loadAutoCapture({ silent: true });
-    showUndoToast("Transaksi diabaikan.");
     if (!modalType) render();
+    showUndoToast("Transaksi diabaikan.");
   } catch (error) {
     console.error("Transaksi tidak dapat diabaikan.", error);
     showToast("Gagal mengabaikan transaksi.");
@@ -671,7 +673,7 @@ async function acceptAllCaptures() {
 function showUndoToast(message) {
   const toast = app.querySelector(".toast");
   if (!toast) return;
-  toast.innerHTML = `<span>${escapeHTML(message)}</span><button class="toast-undo" type="button" data-action="undo-autocapture">Urungkan</button>`;
+  toast.innerHTML = `<span>${escapeHTML(message)}</span><button class="toast-undo" type="button" data-ac-action="undo">Urungkan</button>`;
   toast.classList.add("visible");
   clearTimeout(showUndoToast.timer);
   showUndoToast.timer = setTimeout(() => {

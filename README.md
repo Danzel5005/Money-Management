@@ -36,8 +36,6 @@ memantau pengeluaran, dan memperkirakan berapa lama saldo akan bertahan.
 - Menyimpan data di perangkat menggunakan penyimpanan lokal; tidak memerlukan
   akun atau koneksi internet untuk penggunaan sehari-hari.
 
-![Light Theme](shot-light.png)
-![Dark Theme](shot-dark.png)
 
 ## Menjalankan aplikasi web
 

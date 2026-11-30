@@ -119,6 +119,6 @@ export function renderThemeChoice(theme) {
     <div class="theme-choice" role="radiogroup" aria-label="Pilih tema tampilan">
       ${options.map((option) => `<button class="theme-option ${theme === option.value ? "is-active" : ""}" type="button" role="radio" aria-checked="${theme === option.value}" data-ac-theme="${option.value}">${escapeHTML(option.label)}</button>`).join("")}
     </div>
-    <p class="settings-note">"Ikuti perangkat" mengikuti pengaturan terang/gelap Android.</p>
+    
   </div>`;
 }
