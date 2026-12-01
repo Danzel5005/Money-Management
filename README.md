@@ -5,6 +5,9 @@
 Dompet Jatah adalah aplikasi pencatat uang lokal untuk membantu mengatur saldo,
 memantau pengeluaran, dan memperkirakan berapa lama saldo akan bertahan.
 
+![Beranda-landscape-darkmode
+](Beranda_Landscape.png)
+![Beranda-portrait-lightmode](Beranda_Portrait.jpg)
 
 ## Fitur
 
