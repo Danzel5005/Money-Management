@@ -1,5 +1,5 @@
 import { confidenceLabel, eligibleForBulkAccept, groupByDay, heldBackFromBulk, providerFor, signedAmount, totals } from "./auto-capture.js";
-import { dateLabel, escapeHTML, icon, renderThemeChoice, rupiah, timeLabel } from "./ui.js";
+import { dateLabel, escapeHTML, icon, modalShell, rupiah, timeLabel } from "./ui.js";
 
 /**
  * Markup for the Auto-catat inbox, onboarding and settings.
@@ -153,48 +153,57 @@ export function renderOnboarding(permission, apps) {
   </div>`;
 }
 
-/** Settings section rendered inside the existing "Atur" modal flow. */
-export function renderAutoCaptureSettings({ permission, apps, pendingCount, debug, theme }) {
+/** Modal "Notifikasi dipantau": struktur dan gaya sama dengan modal "Atur". */
+export function renderAutoCaptureSettings({ permission, apps, pendingCount, debug }) {
   const granted = Boolean(permission && permission.granted);
-  return `<div class="settings-section">
-    ${renderThemeChoice(theme)}
-    <h3 class="settings-title">${icon("bell", 16)} Auto-catat dari notifikasi</h3>
+  const rawOn = Boolean(permission && permission.rawLoggingEnabled);
+  const appRows = apps.map((app) => `<div class="ac-app-row">
+        <span class="ac-app-name">${avatar(app.packageName, 28)}<span>${escapeHTML(app.label)}</span></span>
+        <button class="switch ${app.enabled ? "is-on" : ""}" type="button" role="switch" aria-checked="${app.enabled}" data-ac-app="${escapeHTML(app.packageName)}" aria-label="Pantau ${escapeHTML(app.label)}"><i></i></button>
+      </div>`).join("");
+  return modalShell("Notifikasi dipantau", "PENGATURAN", `<div class="settings-section">
+    <h3 class="settings-title">${icon("bell", 16)} Akses notifikasi</h3>
     <div class="settings-card">
-      <div class="settings-inline"><span>Akses notifikasi</span><b class="${granted ? "permission-ok" : "permission-warn"}">${granted ? "Sudah diizinkan" : "Belum diizinkan"}</b></div>
+      <div class="settings-inline"><span>Status izin</span><b class="${granted ? "permission-ok" : "permission-warn"}">${granted ? "Sudah diizinkan" : "Belum diizinkan"}</b></div>
       <button class="settings-action-button" type="button" data-ac-action="open-permission">${granted ? "Kelola akses notifikasi" : "Aktifkan akses notifikasi"}</button>
       <p class="settings-note">${pendingCount} transaksi menunggu konfirmasi.</p>
       <button class="settings-action-button" type="button" data-ac-action="open-inbox">Buka kotak konfirmasi</button>
     </div>
+  </div>
+  <div class="settings-section">
+    <h3 class="settings-title">${icon("wallet", 16)} Aplikasi dipantau</h3>
+    <div class="settings-card"><div class="ac-app-list compact">${appRows}</div></div>
+  </div>
+  <div class="settings-section">
+    <h3 class="settings-title">${icon("settings", 16)} Daya tahan baterai</h3>
     <div class="settings-card">
-      <h4 class="ac-subtitle">Aplikasi dipantau</h4>
-      <div class="ac-app-list compact">${apps.map((app) => `<div class="ac-app-row">
-        <span class="ac-app-name">${avatar(app.packageName, 28)}<span>${escapeHTML(app.label)}</span></span>
-        <button class="switch ${app.enabled ? "is-on" : ""}" type="button" role="switch" aria-checked="${app.enabled}" data-ac-app="${escapeHTML(app.packageName)}" aria-label="Pantau ${escapeHTML(app.label)}"><i></i></button>
-      </div>`).join("")}</div>
-    </div>
-    <div class="settings-card">
-      <h4 class="ac-subtitle">Daya tahan latar belakang</h4>
       <p class="settings-note">Beberapa ponsel menghentikan aplikasi di latar belakang. Jika transaksi tidak muncul, izinkan Dompet Jatah berjalan tanpa batas baterai.</p>
       <button class="settings-action-button" type="button" data-ac-action="open-battery">Panduan baterai</button>
     </div>
+  </div>
+  <div class="settings-section">
+    <h3 class="settings-title">${icon("check", 16)} Privasi</h3>
     <div class="settings-card">
-      <div class="settings-inline"><span>Simpan teks notifikasi mentah</span><button class="switch ${permission && permission.rawLoggingEnabled ? "is-on" : ""}" type="button" role="switch" aria-checked="${permission && permission.rawLoggingEnabled ? "true" : "false"}" data-ac-action="toggle-raw" aria-label="Simpan teks notifikasi mentah"><i></i></button></div>
+      <div class="settings-inline"><span>Simpan teks notifikasi mentah</span><button class="switch ${rawOn ? "is-on" : ""}" type="button" role="switch" aria-checked="${rawOn}" data-ac-action="toggle-raw" aria-label="Simpan teks notifikasi mentah"><i></i></button></div>
       <p class="settings-note">Mati secara default. Jika dinyalakan, teks disimpan maksimal 30 hari untuk membantu pemeriksaan.</p>
     </div>
-    ${debug ? `<div class="settings-card">
-      <h4 class="ac-subtitle">Alat debug</h4>
+  </div>
+  ${debug ? `<div class="settings-section">
+    <h3 class="settings-title">${icon("settings", 16)} Alat debug</h3>
+    <div class="settings-card">
       <button class="settings-action-button" type="button" data-ac-action="open-parser-test">Uji parser notifikasi</button>
       <p class="settings-note">Hanya tersedia pada build debug.</p>
-    </div>` : ""}
-    <div class="settings-card">
-      <button class="danger-button" type="button" data-ac-action="delete-pending">Hapus semua transaksi menunggu</button>
     </div>
-  </div>`;
+  </div>` : ""}
+  <div class="settings-section">
+    <div class="settings-card"><button class="danger-button" type="button" data-ac-action="delete-pending">${icon("trash", 17)} Hapus semua transaksi menunggu</button></div>
+    <div class="modal-actions"><button class="outline-button" type="button" data-action="back-wallets">Kembali</button></div>
+  </div>`);
 }
 
 /** Debug-only parser test panel. */
 export function renderParserTest(result, apps) {
-  return `<div class="ac-parser-test">
+  return modalShell("Uji parser", "DEBUG", `<div class="ac-parser-test">
     <p class="settings-note">Hanya untuk build debug. Tempel contoh notifikasi untuk memeriksa apakah parser membacanya.</p>
     <form id="ac-parser-form" class="form-stack">
       <div class="form-control"><span>Aplikasi</span>
@@ -205,7 +214,7 @@ export function renderParserTest(result, apps) {
       <button class="primary-button" type="submit">Uji parser</button>
     </form>
     ${result ? `<div class="ac-parser-result"><pre>${escapeHTML(JSON.stringify(result, null, 2))}</pre></div>` : ""}
-  </div>`;
+  </div>`);
 }
 
 export { dateLabel };

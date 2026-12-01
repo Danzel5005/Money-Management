@@ -643,3 +643,8 @@ h1, h2 { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); }
 .nav-badge { position: absolute; top: 6px; left: 24px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 20px; background: var(--red); color: #fff; font-size: 9px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
 .bottom-item .nav-badge { top: 3px; left: auto; right: 8px; }
 .toast-undo { margin-left: 12px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: #ffffff2b; color: #fff; font-size: 11px; font-weight: 700; }
+/* Re-render saat modal sudah terbuka (mis. time picker): jangan putar ulang animasi masuk */
+.modal-backdrop.is-static, .modal-backdrop.is-static .modal-card { animation: none !important; }
+
+/* Target sentuh 48px juga untuk tombol bahaya di dalam modal, sama seperti tombol Atur lainnya */
+.modal-card .danger-button { min-height: 48px; }

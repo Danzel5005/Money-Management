@@ -49,6 +49,7 @@ let notifyPermission = null;
 let greetingDraft = { header: "", footer: "" };
 let addTimeDraft = "12:00";
 let timePicker = null;
+let lastRenderedModal = null;
 let modalDraft = {};
 let dragStart = null;
 let swipeOnCalendar = false;
@@ -150,6 +151,11 @@ function render({ motion = "" } = {}) {
     calendarBudget: budget,
     calendarDate, reportRange, reportFrom, reportTo, listLimit,
   };
+  // Modal yang sama dirender ulang (time picker, pilih tema, dll): jaga posisi gulir
+  // dan jangan putar ulang animasi, supaya tidak terasa "restart".
+  const prevCard = modalType ? app.querySelector(".modal-card") : null;
+  const keepModal = Boolean(prevCard) && modalType === lastRenderedModal;
+  const modalScroll = keepModal ? prevCard.scrollTop : 0;
   app.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar">
@@ -169,6 +175,32 @@ function render({ motion = "" } = {}) {
       ${modalType ? renderModal(budget) : ""}
       <div class="toast" role="status" aria-live="polite"></div>
     </div>`;
+  lastRenderedModal = modalType || null;
+  if (keepModal) {
+    const backdrop = app.querySelector(".modal-backdrop");
+    const card = app.querySelector(".modal-card");
+    if (backdrop && card) {
+      backdrop.classList.add("is-static");
+      card.scrollTop = modalScroll;
+    }
+  }
+}
+
+/**
+ * Render ulang HANYA isi modal yang sedang terbuka (time picker, tambah/hapus jam, dll).
+ * Backdrop, halaman di belakang, dan elemen gulir modal tidak dibuat ulang, jadi posisi
+ * gulir tetap dan tidak ada kedipan "restart".
+ */
+function rerenderModalInPlace() {
+  const card = app.querySelector(".modal-card");
+  if (!modalType || !card) return render();
+  const holder = document.createElement("template");
+  holder.innerHTML = renderModal(currentBudget());
+  const next = holder.content.querySelector(".modal-card");
+  if (!next) return render();
+  const scroll = card.scrollTop;
+  card.innerHTML = next.innerHTML;
+  card.scrollTop = scroll;
 }
 
 function navItems(place) {
@@ -706,9 +738,12 @@ function openTimePicker(target, key) {
   const current = target === "draft" ? addTimeDraft : key;
   const time = /^\d{2}:\d{2}$/.test(current) ? current : "12:00";
   timePicker = { target, key, time };
-  render();
+  rerenderModalInPlace();
   // Jump the columns to the selected row once the markup exists.
-  requestAnimationFrame(scrollPickerToSelected);
+  requestAnimationFrame(() => {
+    scrollPickerToSelected();
+    app.querySelector(".time-picker")?.scrollIntoView({ block: "nearest" });
+  });
 }
 
 /** Re-renders the picker columns in place so the scroll position is not lost. */
@@ -763,7 +798,7 @@ function applyTimePicker() {
     saveState();
     showToast("Jam pengingat diperbarui.");
   }
-  render();
+  rerenderModalInPlace();
 }
 
 // ---------------------------------------------------------------------------
@@ -1273,20 +1308,20 @@ app.addEventListener("click", (event) => {
   } else if (target.dataset.action === "toggle-notifications") {
     state.notifications.enabled = !state.notifications.enabled;
     saveState();
-    render();
+    rerenderModalInPlace();
   } else if (target.dataset.action === "open-time-picker") {
     openTimePicker(target.dataset.target, target.dataset.key || "");
   } else if (target.dataset.action === "pick-time") {
     pickTime(target.dataset.kind, target.dataset.value);
   } else if (target.dataset.action === "time-preset") {
     if (timePicker) timePicker.time = target.dataset.value;
-    render();
+    rerenderModalInPlace();
     scrollPickerToSelected();
   } else if (target.dataset.action === "confirm-time-picker") {
     applyTimePicker();
   } else if (target.dataset.action === "close-time-picker") {
     timePicker = null;
-    render();
+    rerenderModalInPlace();
   } else if (target.dataset.action === "add-time") {
     const time = addTimeDraft;
     if (!/^\d{2}:\d{2}$/.test(time || "")) {
@@ -1295,7 +1330,7 @@ app.addEventListener("click", (event) => {
     }
     state.notifications.times = [...new Set([...state.notifications.times, time])].sort();
     saveState();
-    render();
+    rerenderModalInPlace();
     showToast(`Pengingat ${time} ditambahkan.`);
   } else if (target.dataset.action === "remove-time") {
     const times = state.notifications.times.filter((time) => time !== target.dataset.time);
@@ -1305,13 +1340,13 @@ app.addEventListener("click", (event) => {
     }
     state.notifications.times = times;
     saveState();
-    render();
+    rerenderModalInPlace();
   } else if (target.dataset.action === "reset-times") {
     state.notifications.times = [...DEFAULT_NOTIFICATION_TIMES];
     state.notifications.enabled = true;
     addTimeDraft = "12:00";
     saveState();
-    render();
+    rerenderModalInPlace();
     showToast("Jadwal notifikasi kembali ke default.");
   } else if (target.dataset.action === "load-more") {
     listLimit += 30;
