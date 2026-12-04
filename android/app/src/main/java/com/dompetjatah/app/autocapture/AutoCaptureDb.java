@@ -21,7 +21,7 @@ import java.util.List;
 public class AutoCaptureDb extends SQLiteOpenHelper {
 
     public static final String DB_NAME = "auto_capture.db";
-    public static final int DB_VERSION = 1;
+    public static final int DB_VERSION = 2;
 
     public static final String TABLE_PENDING = "pending_transactions";
     public static final String TABLE_MERCHANT = "merchant_rules";
@@ -84,8 +84,12 @@ public class AutoCaptureDb extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Version 1 is the first release. Future migrations go here, one step per
-        // version, never a destructive drop of pending rows.
+        // One step per version, never a destructive drop of pending rows.
+        if (oldVersion < 2) {
+            // v2 adds myBCA. Seeding is CONFLICT_IGNORE, so existing rows and the
+            // user's enabled choices are untouched; only missing providers are added.
+            seedMonitoredApps(db);
+        }
     }
 
     /**

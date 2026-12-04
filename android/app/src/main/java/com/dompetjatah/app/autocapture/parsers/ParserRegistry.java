@@ -40,6 +40,7 @@ public final class ParserRegistry {
         parsers.add(new DanaParser());
         parsers.add(new ShopeePayParser());
         parsers.add(new BcaParser());
+        parsers.add(new MyBcaParser());
         parsers.add(new LivinParser());
         parsers.add(new BrimoParser());
         parsers.add(new JagoParser());

@@ -1,0 +1,200 @@
+diff --git a/android/app/src/main/java/com/dompetjatah/app/autocapture/AutoCaptureDb.java b/android/app/src/main/java/com/dompetjatah/app/autocapture/AutoCaptureDb.java
+index fd27f34..142d681 100644
+--- a/android/app/src/main/java/com/dompetjatah/app/autocapture/AutoCaptureDb.java
++++ b/android/app/src/main/java/com/dompetjatah/app/autocapture/AutoCaptureDb.java
+@@ -21,7 +21,7 @@ import java.util.List;
+ public class AutoCaptureDb extends SQLiteOpenHelper {
+ 
+     public static final String DB_NAME = "auto_capture.db";
+-    public static final int DB_VERSION = 1;
++    public static final int DB_VERSION = 2;
+ 
+     public static final String TABLE_PENDING = "pending_transactions";
+     public static final String TABLE_MERCHANT = "merchant_rules";
+@@ -84,8 +84,12 @@ public class AutoCaptureDb extends SQLiteOpenHelper {
+ 
+     @Override
+     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+-        // Version 1 is the first release. Future migrations go here, one step per
+-        // version, never a destructive drop of pending rows.
++        // One step per version, never a destructive drop of pending rows.
++        if (oldVersion < 2) {
++            // v2 adds myBCA. Seeding is CONFLICT_IGNORE, so existing rows and the
++            // user's enabled choices are untouched; only missing providers are added.
++            seedMonitoredApps(db);
++        }
+     }
+ 
+     /**
+diff --git a/android/app/src/main/java/com/dompetjatah/app/autocapture/TextRules.java b/android/app/src/main/java/com/dompetjatah/app/autocapture/TextRules.java
+index e6c9dca..5eae175 100644
+--- a/android/app/src/main/java/com/dompetjatah/app/autocapture/TextRules.java
++++ b/android/app/src/main/java/com/dompetjatah/app/autocapture/TextRules.java
+@@ -29,6 +29,7 @@ public final class TextRules {
+             "jangan bagikan kode", "jangan berikan kode", "jangan bagikan otp",
+             "kode rahasia", "secret code", "kode masuk", "kode akses",
+             "pin kamu", "pin anda", "kode pin",
++            "your otp", "otp is", "passcode", "do not share this code",
+     };
+ 
+     /**
+@@ -39,10 +40,10 @@ public final class TextRules {
+     private static final String[] PROMO_MARKERS = {
+             "promo", "diskon", "cashback", "voucher", "kupon", "gratis",
+             "undang teman", "referral", "bonus poin", "poin reward", "poin kamu",
+-            "hadiah", "undian", "menang", "selamat kamu", "selamat anda",
+-            "isi survei", "survei", "penawaran", "special offer", "nikmati",
++            "hadiah", "undian", "kamu menang", "anda menang", "selamat kamu", "selamat anda",
++            "isi survei", "penawaran", "special offer", "discount", "limited time",
+             "jangan lewatkan", "syarat dan ketentuan", "s&k", "buruan",
+-            "khusus untukmu", "khusus untuk anda", "upgrade", "cashback hingga",
++            "khusus untukmu", "khusus untuk anda", "cashback hingga",
+             "potongan hingga", "kadaluarsa", "segera klaim", "klaim sekarang",
+     };
+ 
+@@ -60,6 +61,10 @@ public final class TextRules {
+             "cashback masuk", "refund", "pengembalian dana", "dikembalikan",
+             "top up berhasil", "isi saldo berhasil", "pengisian berhasil",
+             "saldo bertambah", "berhasil ditambahkan",
++            // English
++            "you received", "money received", "funds received", "payment received",
++            "incoming transfer", "transfer received", "has been credited",
++            "was credited", "credited to your", "top up successful", "top-up successful",
+     };
+ 
+     private static final String[] EXPENSE_MARKERS = {
+@@ -69,14 +74,21 @@ public final class TextRules {
+             "debit", "pembelian", "pembayaran qris", "qris", "berhasil dibayar",
+             "telah dibayar", "keluar sebesar", "dana keluar", "uang keluar",
+             "tarik tunai", "penarikan", "biaya admin", "biaya transfer",
+-            "pembayaran ke", "transfer ke", "dikirim ke", "dibayarkan",
++            "pembayaran ke", "transfer ke", "dikirim ke", "dibayarkan", "pembayaran tagihan",
++            // English
++            "payment successful", "successful payment", "payment of", "payment to",
++            "you paid", "paid to", "paid at", "purchase", "transfer successful",
++            "successful transfer", "successfully transferred", "you have transferred",
++            "you transferred", "you sent", "sent to", "transferred to", "withdrawal",
++            "debited", "debit card", "card transaction", "admin fee", "transfer fee",
++            "qr payment",
+     };
+ 
+     private static final Pattern REFERENCE = Pattern.compile(
+             "(?i)(?:ref(?:erensi)?|no\\.?\\s*transaksi|nomor transaksi|trx id|id transaksi)\\s*[:#]?\\s*([A-Za-z0-9\\-]{4,32})");
+ 
+     private static final Pattern MERCHANT_AFTER = Pattern.compile(
+-            "(?i)\\b(?:di|ke|dari|kepada)\\s+([A-Z0-9][\\w&.'\\- ]{2,40}?)(?=\\s*(?:,|\\.|;|\\n|$|sebesar|senilai|sejumlah|tanggal|pada|dengan|berhasil|ref))");
++            "(?i)\\b(?:di|ke|dari|kepada|at|to|from)\\s+([A-Z0-9][\\w&.'\\- ]{2,40}?)(?=\\s*(?:,|\\.|;|\\n|$|sebesar|senilai|sejumlah|tanggal|pada|dengan|berhasil|ref|was|has|on|via|successful))");
+ 
+     private static final Pattern MERCHANT_QUOTED = Pattern.compile("\"([^\"]{2,40})\"");
+ 
+diff --git a/android/app/src/main/java/com/dompetjatah/app/autocapture/parsers/MyBcaParser.java b/android/app/src/main/java/com/dompetjatah/app/autocapture/parsers/MyBcaParser.java
+new file mode 100644
+index 0000000..4890660
+--- /dev/null
++++ b/android/app/src/main/java/com/dompetjatah/app/autocapture/parsers/MyBcaParser.java
+@@ -0,0 +1,19 @@
++package com.dompetjatah.app.autocapture.parsers;
++
++/**
++ * myBCA. A separate app from BCA mobile with its own package, so it needs its own
++ * registry entry. Package listed as verified in docs/AUTO_CAPTURE_TECHNICAL_AUDIT.md.
++ * Shares the BCA vocabulary.
++ */
++public class MyBcaParser extends BcaParser {
++
++    @Override
++    public String packageName() {
++        return "com.bca.mybca.omni.android";
++    }
++
++    @Override
++    public String displayName() {
++        return "myBCA";
++    }
++}
+diff --git a/android/app/src/main/java/com/dompetjatah/app/autocapture/parsers/ParserRegistry.java b/android/app/src/main/java/com/dompetjatah/app/autocapture/parsers/ParserRegistry.java
+index 81addd9..81674aa 100644
+--- a/android/app/src/main/java/com/dompetjatah/app/autocapture/parsers/ParserRegistry.java
++++ b/android/app/src/main/java/com/dompetjatah/app/autocapture/parsers/ParserRegistry.java
+@@ -40,6 +40,7 @@ public final class ParserRegistry {
+         parsers.add(new DanaParser());
+         parsers.add(new ShopeePayParser());
+         parsers.add(new BcaParser());
++        parsers.add(new MyBcaParser());
+         parsers.add(new LivinParser());
+         parsers.add(new BrimoParser());
+         parsers.add(new JagoParser());
+diff --git a/android/app/src/test/java/com/dompetjatah/app/autocapture/ParserFixtureTest.java b/android/app/src/test/java/com/dompetjatah/app/autocapture/ParserFixtureTest.java
+index 0187e17..92d41c2 100644
+--- a/android/app/src/test/java/com/dompetjatah/app/autocapture/ParserFixtureTest.java
++++ b/android/app/src/test/java/com/dompetjatah/app/autocapture/ParserFixtureTest.java
+@@ -181,10 +181,56 @@ public class ParserFixtureTest {
+ 
+     @Test
+     public void registryExposesEveryVerifiedProvider() {
+-        assertEquals(8, ParserRegistry.providers().size());
++        assertEquals(9, ParserRegistry.providers().size());
++        assertTrue(ParserRegistry.isSupported("com.bca.mybca.omni.android"));
+         assertTrue(ParserRegistry.isSupported("com.jago.digitalBanking"));
+         assertTrue(ParserRegistry.isSupported("ovo.id"));
+         assertFalse(ParserRegistry.isSupported("com.jago.digitalbanking"));
+         assertFalse(ParserRegistry.isSupported("id.co.ovo"));
+     }
++
++    // ------------------------------------------------------------------
++    // myBCA / Livin: Indonesian and English wording
++    // ------------------------------------------------------------------
++
++    private static void assertCaptured(String pkg, String title, String text, long amount, String type) {
++        ParsedTransaction parsed = NotificationProcessor.parse(pkg, title, text);
++        assertNotNull(title + " | " + text, parsed);
++        assertEquals(amount, parsed.amount);
++        assertEquals(type, parsed.type);
++    }
++
++    @Test
++    public void myBcaIndonesianIsCaptured() {
++        String p = "com.bca.mybca.omni.android";
++        assertCaptured(p, "Transaksi Debit", "Transaksi debit Rp 50.000 di INDOMARET berhasil.", 50000L, ParsedTransaction.TYPE_EXPENSE);
++        assertCaptured(p, "Dana Masuk", "Dana masuk Rp 250.000 dari ANI WIJAYA.", 250000L, ParsedTransaction.TYPE_INCOME);
++    }
++
++    @Test
++    public void myBcaEnglishIsCaptured() {
++        String p = "com.bca.mybca.omni.android";
++        assertCaptured(p, "Transfer Successful", "You have successfully transferred IDR 100,000.00 to BUDI SANTOSO.", 100000L, ParsedTransaction.TYPE_EXPENSE);
++        assertCaptured(p, "Incoming Transfer", "You received IDR 250,000.00 from ANI WIJAYA.", 250000L, ParsedTransaction.TYPE_INCOME);
++        assertCaptured(p, "Debit Transaction", "Your debit card was used for IDR 50,000.00 at INDOMARET.", 50000L, ParsedTransaction.TYPE_EXPENSE);
++    }
++
++    @Test
++    public void livinEnglishIsCaptured() {
++        String p = "id.bmri.livin";
++        assertCaptured(p, "Transfer Successful", "You have transferred Rp100,000 to Budi Santoso.", 100000L, ParsedTransaction.TYPE_EXPENSE);
++        assertCaptured(p, "Payment Successful", "Your payment of Rp25,000 to Warung Kopi was successful.", 25000L, ParsedTransaction.TYPE_EXPENSE);
++        assertCaptured(p, "Money Received", "You received Rp250,000 from Ani.", 250000L, ParsedTransaction.TYPE_INCOME);
++    }
++
++    @Test
++    public void transactionWithHarmlessMarketingWordIsNotDropped() {
++        assertCaptured("id.bmri.livin", "Pembayaran", "Pembayaran tagihan listrik Rp215.000 berhasil. Nikmati kemudahan bayar tagihan.", 215000L, ParsedTransaction.TYPE_EXPENSE);
++    }
++
++    @Test
++    public void englishOtpAndPromoStayRejected() {
++        assertNull(NotificationProcessor.parse("id.bmri.livin", "Livin'", "Your OTP is 482913. Do not share this code."));
++        assertNull(NotificationProcessor.parse("com.bca.mybca.omni.android", "myBCA", "Limited time discount up to IDR 50,000 for you!"));
++    }
+ }
+diff --git a/src/auto-capture.js b/src/auto-capture.js
+index b232671..e416e62 100644
+--- a/src/auto-capture.js
++++ b/src/auto-capture.js
+@@ -13,6 +13,7 @@ export const AUTO_CAPTURE_PROVIDERS = [
+   { packageName: "id.dana", label: "DANA", initial: "D", tone: "dana" },
+   { packageName: "com.shopeepay.id", label: "ShopeePay", initial: "S", tone: "shopeepay" },
+   { packageName: "com.bca", label: "BCA mobile", initial: "B", tone: "bca" },
++  { packageName: "com.bca.mybca.omni.android", label: "myBCA", initial: "B", tone: "bca" },
+   { packageName: "id.bmri.livin", label: "Livin' by Mandiri", initial: "L", tone: "livin" },
+   { packageName: "id.co.bri.brimo", label: "BRImo", initial: "R", tone: "brimo" },
+   { packageName: "com.jago.digitalBanking", label: "Jago", initial: "J", tone: "jago" },

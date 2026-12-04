@@ -29,6 +29,7 @@ public final class TextRules {
             "jangan bagikan kode", "jangan berikan kode", "jangan bagikan otp",
             "kode rahasia", "secret code", "kode masuk", "kode akses",
             "pin kamu", "pin anda", "kode pin",
+            "your otp", "otp is", "passcode", "do not share this code",
     };
 
     /**
@@ -39,10 +40,10 @@ public final class TextRules {
     private static final String[] PROMO_MARKERS = {
             "promo", "diskon", "cashback", "voucher", "kupon", "gratis",
             "undang teman", "referral", "bonus poin", "poin reward", "poin kamu",
-            "hadiah", "undian", "menang", "selamat kamu", "selamat anda",
-            "isi survei", "survei", "penawaran", "special offer", "nikmati",
+            "hadiah", "undian", "kamu menang", "anda menang", "selamat kamu", "selamat anda",
+            "isi survei", "penawaran", "special offer", "discount", "limited time",
             "jangan lewatkan", "syarat dan ketentuan", "s&k", "buruan",
-            "khusus untukmu", "khusus untuk anda", "upgrade", "cashback hingga",
+            "khusus untukmu", "khusus untuk anda", "cashback hingga",
             "potongan hingga", "kadaluarsa", "segera klaim", "klaim sekarang",
     };
 
@@ -60,6 +61,10 @@ public final class TextRules {
             "cashback masuk", "refund", "pengembalian dana", "dikembalikan",
             "top up berhasil", "isi saldo berhasil", "pengisian berhasil",
             "saldo bertambah", "berhasil ditambahkan",
+            // English
+            "you received", "money received", "funds received", "payment received",
+            "incoming transfer", "transfer received", "has been credited",
+            "was credited", "credited to your", "top up successful", "top-up successful",
     };
 
     private static final String[] EXPENSE_MARKERS = {
@@ -69,14 +74,21 @@ public final class TextRules {
             "debit", "pembelian", "pembayaran qris", "qris", "berhasil dibayar",
             "telah dibayar", "keluar sebesar", "dana keluar", "uang keluar",
             "tarik tunai", "penarikan", "biaya admin", "biaya transfer",
-            "pembayaran ke", "transfer ke", "dikirim ke", "dibayarkan",
+            "pembayaran ke", "transfer ke", "dikirim ke", "dibayarkan", "pembayaran tagihan",
+            // English
+            "payment successful", "successful payment", "payment of", "payment to",
+            "you paid", "paid to", "paid at", "purchase", "transfer successful",
+            "successful transfer", "successfully transferred", "you have transferred",
+            "you transferred", "you sent", "sent to", "transferred to", "withdrawal",
+            "debited", "debit card", "card transaction", "admin fee", "transfer fee",
+            "qr payment",
     };
 
     private static final Pattern REFERENCE = Pattern.compile(
             "(?i)(?:ref(?:erensi)?|no\\.?\\s*transaksi|nomor transaksi|trx id|id transaksi)\\s*[:#]?\\s*([A-Za-z0-9\\-]{4,32})");
 
     private static final Pattern MERCHANT_AFTER = Pattern.compile(
-            "(?i)\\b(?:di|ke|dari|kepada)\\s+([A-Z0-9][\\w&.'\\- ]{2,40}?)(?=\\s*(?:,|\\.|;|\\n|$|sebesar|senilai|sejumlah|tanggal|pada|dengan|berhasil|ref))");
+            "(?i)\\b(?:di|ke|dari|kepada|at|to|from)\\s+([A-Z0-9][\\w&.'\\- ]{2,40}?)(?=\\s*(?:,|\\.|;|\\n|$|sebesar|senilai|sejumlah|tanggal|pada|dengan|berhasil|ref|was|has|on|via|successful))");
 
     private static final Pattern MERCHANT_QUOTED = Pattern.compile("\"([^\"]{2,40})\"");
 
@@ -161,6 +173,11 @@ public final class TextRules {
         // Strip trailing punctuation that the regex may have swallowed.
         cleaned = cleaned.replaceAll("[,.;:\\-\\s]+$", "");
         if (cleaned.length() < 2 || cleaned.length() > 48) {
+            return fallback == null ? "" : fallback;
+        }
+        String lowered = cleaned.toLowerCase(Locale.ROOT);
+        if (lowered.startsWith("kategori ") || lowered.startsWith("category ")) {
+            // "di kategori Belanja" names a category, not a merchant.
             return fallback == null ? "" : fallback;
         }
         if (Money.normalize(cleaned) != null) {

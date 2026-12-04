@@ -181,10 +181,87 @@ public class ParserFixtureTest {
 
     @Test
     public void registryExposesEveryVerifiedProvider() {
-        assertEquals(8, ParserRegistry.providers().size());
+        assertEquals(9, ParserRegistry.providers().size());
+        assertTrue(ParserRegistry.isSupported("com.bca.mybca.omni.android"));
         assertTrue(ParserRegistry.isSupported("com.jago.digitalBanking"));
         assertTrue(ParserRegistry.isSupported("ovo.id"));
         assertFalse(ParserRegistry.isSupported("com.jago.digitalbanking"));
         assertFalse(ParserRegistry.isSupported("id.co.ovo"));
+    }
+
+    // ------------------------------------------------------------------
+    // myBCA / Livin: Indonesian and English wording
+    // ------------------------------------------------------------------
+
+    private static void assertCaptured(String pkg, String title, String text, long amount, String type) {
+        ParsedTransaction parsed = NotificationProcessor.parse(pkg, title, text);
+        assertNotNull(title + " | " + text, parsed);
+        assertEquals(amount, parsed.amount);
+        assertEquals(type, parsed.type);
+    }
+
+    @Test
+    public void myBcaIndonesianIsCaptured() {
+        String p = "com.bca.mybca.omni.android";
+        assertCaptured(p, "Transaksi Debit", "Transaksi debit Rp 50.000 di INDOMARET berhasil.", 50000L, ParsedTransaction.TYPE_EXPENSE);
+        assertCaptured(p, "Dana Masuk", "Dana masuk Rp 250.000 dari ANI WIJAYA.", 250000L, ParsedTransaction.TYPE_INCOME);
+    }
+
+    @Test
+    public void myBcaEnglishIsCaptured() {
+        String p = "com.bca.mybca.omni.android";
+        assertCaptured(p, "Transfer Successful", "You have successfully transferred IDR 100,000.00 to BUDI SANTOSO.", 100000L, ParsedTransaction.TYPE_EXPENSE);
+        assertCaptured(p, "Incoming Transfer", "You received IDR 250,000.00 from ANI WIJAYA.", 250000L, ParsedTransaction.TYPE_INCOME);
+        assertCaptured(p, "Debit Transaction", "Your debit card was used for IDR 50,000.00 at INDOMARET.", 50000L, ParsedTransaction.TYPE_EXPENSE);
+    }
+
+    @Test
+    public void livinEnglishIsCaptured() {
+        String p = "id.bmri.livin";
+        assertCaptured(p, "Transfer Successful", "You have transferred Rp100,000 to Budi Santoso.", 100000L, ParsedTransaction.TYPE_EXPENSE);
+        assertCaptured(p, "Payment Successful", "Your payment of Rp25,000 to Warung Kopi was successful.", 25000L, ParsedTransaction.TYPE_EXPENSE);
+        assertCaptured(p, "Money Received", "You received Rp250,000 from Ani.", 250000L, ParsedTransaction.TYPE_INCOME);
+    }
+
+    @Test
+    public void transactionWithHarmlessMarketingWordIsNotDropped() {
+        assertCaptured("id.bmri.livin", "Pembayaran", "Pembayaran tagihan listrik Rp215.000 berhasil. Nikmati kemudahan bayar tagihan.", 215000L, ParsedTransaction.TYPE_EXPENSE);
+    }
+
+    @Test
+    public void englishOtpAndPromoStayRejected() {
+        assertNull(NotificationProcessor.parse("id.bmri.livin", "Livin'", "Your OTP is 482913. Do not share this code."));
+        assertNull(NotificationProcessor.parse("com.bca.mybca.omni.android", "myBCA", "Limited time discount up to IDR 50,000 for you!"));
+    }
+
+    // ------------------------------------------------------------------
+    // Teks asli dari perangkat: myBCA "Catatan Finansial" dan GoPay top up
+    // ------------------------------------------------------------------
+
+    @Test
+    public void myBcaCatatanFinansialExpenseIsCaptured() {
+        String p = "com.bca.mybca.omni.android";
+        assertCaptured(p, "Catatan Finansial", "Pengeluaran sebesar IDR 21,000.00 di kategori Belanja.", 21000L, ParsedTransaction.TYPE_EXPENSE);
+        ParsedTransaction parsed = NotificationProcessor.parse(p, "Catatan Finansial",
+                "Pengeluaran sebesar IDR 21,000.00 di kategori Belanja.");
+        assertEquals("myBCA", parsed.merchant);
+    }
+
+    @Test
+    public void myBcaCatatanFinansialIncomeIsCaptured() {
+        assertCaptured("com.bca.mybca.omni.android", "Catatan Finansial",
+                "Pemasukan sebesar IDR 100,000.00 di kategori Gaji.", 100000L, ParsedTransaction.TYPE_INCOME);
+    }
+
+    @Test
+    public void myBcaDigestIsRejected() {
+        assertNull(NotificationProcessor.parse("com.bca.mybca.omni.android", "Catatan Finansial",
+                "Pengeluaran sebesar IDR 2,500,000.00 bulan ini di kategori Belanja."));
+    }
+
+    @Test
+    public void gopayTopUpViaBcaPhoneBankingIsIncome() {
+        assertCaptured("com.gojek.gopay", "Top up berhasil",
+                "Top up Rp20.000 via BCA Phone banking sudah masuk.", 20000L, ParsedTransaction.TYPE_INCOME);
     }
 }

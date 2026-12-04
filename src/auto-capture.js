@@ -13,6 +13,7 @@ export const AUTO_CAPTURE_PROVIDERS = [
   { packageName: "id.dana", label: "DANA", initial: "D", tone: "dana" },
   { packageName: "com.shopeepay.id", label: "ShopeePay", initial: "S", tone: "shopeepay" },
   { packageName: "com.bca", label: "BCA mobile", initial: "B", tone: "bca" },
+  { packageName: "com.bca.mybca.omni.android", label: "myBCA", initial: "B", tone: "bca" },
   { packageName: "id.bmri.livin", label: "Livin' by Mandiri", initial: "L", tone: "livin" },
   { packageName: "id.co.bri.brimo", label: "BRImo", initial: "R", tone: "brimo" },
   { packageName: "com.jago.digitalBanking", label: "Jago", initial: "J", tone: "jago" },
