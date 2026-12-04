@@ -23,6 +23,47 @@ export function renderTransactionModal(ctx) {
   return modalShell(expense ? "Edit transaksi" : fromCapture ? "Konfirmasi transaksi" : "Catat transaksi", "TRANSAKSI", content);
 }
 
+export function renderTransactionChoiceModal() {
+  return modalShell("Tambah transaksi", "TRANSAKSI", `<div class="transaction-choice"><button type="button" class="choice-button expense-choice" data-action="open-expense"><span>${icon("wallet", 20)}</span><b>Pengeluaran</b><small>Kurangi saldo dompet</small></button><button type="button" class="choice-button income-choice" data-action="open-income"><span>${icon("wallet", 20)}</span><b>Pemasukan</b><small>Tambah saldo dompet</small></button><button type="button" class="choice-button transfer-choice" data-action="open-transfer"><span>${icon("swap", 22)}</span><b>Transfer</b><small>Pindah antar dompet</small></button></div>`);
+}
+
+export function renderTransferModal(ctx) {
+  const { state, editingTransferId, transferDraft } = ctx;
+  const transfer = editingTransferId ? state.expenses.find((item) => item.id === editingTransferId && item.type === "transfer") : null;
+  const draft = transferDraft || {};
+  const fromId = transfer?.fromWalletId || draft.fromWalletId || state.wallets[0]?.id || "";
+  const toId = transfer?.toWalletId || draft.toWalletId || state.wallets[1]?.id || "";
+  const amount = Number(draft.amount ?? transfer?.amount ?? 0);
+  const fee = Number(draft.fee ?? transfer?.fee ?? 0);
+  const from = state.wallets.find((item) => item.id === fromId);
+  const to = state.wallets.find((item) => item.id === toId);
+  const transferEffectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
+  const fromBalance = getWalletBalance(from || {}, transferEffectEntries);
+  const toBalance = getWalletBalance(to || {}, transferEffectEntries);
+  const fromOptions = state.wallets.filter((item) => item.id !== toId).map((item) => ({ value: item.id, label: item.name }));
+  const toOptions = state.wallets.filter((item) => item.id !== fromId).map((item) => ({ value: item.id, label: item.name }));
+
+  if (state.wallets.length < 2) {
+    return modalShell("Tambah dompet kedua", "TRANSFER", `<div class="empty-transfer"><span class="empty-icon">${icon("wallet", 24)}</span><h3>Butuh dua dompet</h3><p>Tambah dompet kedua untuk mulai melakukan transfer.</p><button class="primary-button" type="button" data-action="add-wallet">Tambah dompet kedua</button></div>`);
+  }
+
+  return modalShell(transfer ? "Edit transfer" : "Transfer antar dompet", "TRANSFER", `<form id="transfer-form" class="transfer-form" novalidate>
+    <div class="transfer-wallets">
+      <div class="transfer-wallet-card"><span>DARI</span>${selectField("fromWalletId", fromId, fromOptions, { ariaLabel: "Dompet asal" })}<b>${from ? rupiah(fromBalance) : ""}</b></div>
+      <button class="swap-button" type="button" data-action="swap-transfer" aria-label="Tukar dompet asal dan tujuan">${icon("swap", 19)}</button>
+      <div class="transfer-wallet-card"><span>KE</span>${selectField("toWalletId", toId, toOptions, { ariaLabel: "Dompet tujuan" })}<b>${to ? rupiah(toBalance) : ""}</b></div>
+    </div>
+    <label>Nominal<div class="money-input transfer-money"><span>Rp</span><input name="amount" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(draft.amount ?? transfer?.amount ?? "")}" placeholder="1.500.000" required></div></label>
+    <div class="quick-amounts"><button type="button" data-quick-amount="10000">+10rb</button><button type="button" data-quick-amount="50000">+50rb</button><button type="button" data-quick-amount="100000">+100rb</button><button type="button" data-quick-all="true">Semua saldo</button></div>
+    <details class="fee-details" ${fee ? "open" : ""}><summary>Biaya admin <span>${fee ? rupiah(fee) : "Rp0"}</span></summary><label>Biaya admin<div class="money-input"><span>Rp</span><input name="fee" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(fee)}" placeholder="0"></div></label><div class="quick-fees"><button type="button" data-fee="0">Rp0</button><button type="button" data-fee="1000">Rp1.000</button><button type="button" data-fee="2500">Rp2.500</button></div></details>
+    <label>Tanggal<input name="date" type="date" value="${escapeHTML(transfer?.date || draft.date || new Date().toISOString().slice(0, 10))}"></label>
+    <label>Catatan <span class="optional">(opsional)</span><input name="note" maxlength="80" value="${escapeHTML(transfer?.note || draft.note || "")}" placeholder="Contoh: isi e-wallet"></label>
+    <div class="transfer-preview"><span>Pratinjau</span><b>${from?.name || "Dompet asal"}: ${rupiah(fromBalance)} → ${rupiah(fromBalance - amount - fee)}<br>${to?.name || "Dompet tujuan"}: ${rupiah(toBalance)} → ${rupiah(toBalance + amount)}</b></div>
+    <p class="form-error" aria-live="polite">${escapeHTML(draft.error || "")}</p>
+    <div class="modal-actions">${transfer ? `<button class="danger-button" type="button" data-action="delete-transfer" data-id="${transfer.id}">${icon("trash", 17)} Hapus</button>` : ""}<button class="primary-button" type="submit" ${amount <= 0 ? "disabled" : ""}>${transfer ? "Simpan perubahan" : "Simpan transfer"}</button></div>
+  </form>`);
+}
+
 export function renderWalletsModal(ctx) {
   const { state, budget, permission } = ctx;
   const rows = budget.wallets.map((wallet) => {

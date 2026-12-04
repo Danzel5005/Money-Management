@@ -7,8 +7,10 @@ export function renderHome(view) {
   const { state, today, homeBudget: budget, selectedWalletId , showWalletBalances, greeting } = view;
   const scoped = budget.wallets;
   const ids = new Set(scoped.map((wallet) => wallet.id));
-  const entries = state.expenses.filter((entry) => ids.has(entry.walletId));
-  const recentExpenses = entries.filter((item) => item.type !== "income").sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 4);
+  const entries = state.expenses.filter((entry) => entry.type === "transfer"
+    ? ids.has(entry.fromWalletId) || ids.has(entry.toWalletId)
+    : ids.has(entry.walletId));
+  const recentExpenses = entries.filter((item) => item.type === "expense").sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 4);
   const recentIncome = entries.filter((item) => item.type === "income").sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 4);
   const spentPercent = budget.totalSpent / Math.max(budget.totalBalance + budget.totalSpent - budget.totalIncome, 1);
   // Pilihan dompet memakai daftar penuh agar dompet lain tetap bisa dipilih saat scope menyempit.
@@ -80,6 +82,13 @@ export function renderCalendar(view) {
   // Saldo kumulatif per dompet dihitung sekali (bukan per sel) agar kalender tetap ringan.
   const deltasByWallet = new Map(state.wallets.map((wallet) => [wallet.id, new Map()]));
   for (const entry of state.expenses) {
+    if (entry.type === "transfer") {
+      const from = deltasByWallet.get(entry.fromWalletId);
+      const to = deltasByWallet.get(entry.toWalletId);
+      if (from) from.set(entry.date, (from.get(entry.date) || 0) - entry.amount);
+      if (to) to.set(entry.date, (to.get(entry.date) || 0) + entry.amount);
+      continue;
+    }
     const bucket = deltasByWallet.get(entry.walletId);
     if (!bucket) continue;
     bucket.set(entry.date, (bucket.get(entry.date) || 0) + (entry.type === "income" ? entry.amount : -entry.amount));
@@ -91,7 +100,7 @@ export function renderCalendar(view) {
   };
   const byDate = new Map();
   for (const entry of state.expenses) {
-    if (entry.type === "income") continue;
+    if (entry.type !== "expense") continue;
     const bucket = byDate.get(entry.date);
     if (bucket) bucket.push(entry);
     else byDate.set(entry.date, [entry]);
@@ -124,12 +133,14 @@ export function renderCalendar(view) {
 }
 
 export function renderReports(view) {
-  const { state, today , reportBudget: budget } = view;
+  const { state, today , reportBudget: budget, reportType = "all" } = view;
   const monthKey = toDateKey(today).slice(0, 7);
   const todayKey = toDateKey(today);
   const ids = new Set(budget.wallets.map((wallet) => wallet.id));
-  const allEntries = state.expenses.filter((entry) => ids.has(entry.walletId));
-  const expenseEntries = allEntries.filter((entry) => entry.type !== "income");
+  const allEntries = state.expenses.filter((entry) => entry.type === "transfer"
+    ? ids.has(entry.fromWalletId) || ids.has(entry.toWalletId)
+    : ids.has(entry.walletId));
+  const expenseEntries = allEntries.filter((entry) => entry.type === "expense");
   const incomeEntries = allEntries.filter((entry) => entry.type === "income");
   const monthExpenses = expenseEntries.filter((entry) => entry.date.startsWith(monthKey));
   const monthIncome = incomeEntries.filter((entry) => entry.date.startsWith(monthKey));
@@ -149,7 +160,12 @@ export function renderReports(view) {
   const maxDay = Math.max(1, ...weekDays.map((day) => day.total));
   const walletChoices = [{ value: "all", label: "Semua Dompet" }, ...view.allWallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))];
   // Daftar transaksi dibatasi agar tetap ringan saat catatan bertambah banyak.
-  const visibleTransactions = [...allEntries].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  const visibleTransactions = [...allEntries].filter((entry) =>
+    reportType === "all" ||
+    (reportType === "income" && entry.type === "income") ||
+    (reportType === "expense" && entry.type === "expense") ||
+    (reportType === "transfer" && entry.type === "transfer")
+  ).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   const shown = visibleTransactions.slice(0, view.listLimit);
 
   return `<div class="page-heading"><div><p class="eyebrow">KENALI POLA BELANJAMU</p><h1>Laporan</h1><p class="muted">Ringkasan pengeluaran yang bantu kamu ambil kendali.</p></div><div class="page-heading-actions">${selectField("reportWalletId", view.reportWalletId, walletChoices, { ariaLabel: "Pilih dompet untuk laporan", className: "heading-select" })}</div></div>
@@ -164,6 +180,6 @@ export function renderReports(view) {
     </div>
     <span class="period-chip">${budget.wallets.length} dompet</span></div>${budget.wallets.map((wallet) => { const item = getWalletDisplay(wallet); return `<div class="wallet-quota-row"><div class="wallet-quota-head"><b>${escapeHTML(wallet.name)}</b>${statusBadge(item.status)}</div><div class="wallet-quota-values"><p><b>Jatah ${rupiah(wallet.dailyAllowance)}</b></p><p><b>Pakai ${rupiah(wallet.spentToday)}</b></p><p><b>${item.label} ${rupiah(item.amount)}</b></p></div></div>`; }).join("")}</section>
     <section class="card all-expenses"><div class="section-title"><div><h2>Ekspor laporan PDF</h2><p class="muted">Pilih rentang tanggal laporan.</p></div></div><div class="report-filter"><label class="filter-label">Rentang${selectField("reportRange", view.reportRange, [{ value: "today", label: "Hari ini" }, { value: "month", label: "Bulan ini" }, { value: "custom", label: "Tanggal khusus" }], { ariaLabel: "Rentang laporan" })}</label>${view.reportRange === "custom" ? `<label class="filter-date">Dari<input type="date" name="reportFrom" value="${view.reportFrom}"></label><label class="filter-date">Sampai<input type="date" name="reportTo" value="${view.reportTo}"></label>` : ""}<button class="primary-button" type="button" data-action="export-pdf">Ekspor PDF</button></div></section>
-    <section class="card all-expenses"><div class="section-title"><h2>Semua transaksi</h2><span class="period-chip">${visibleTransactions.length} catatan</span></div>${shown.length ? `<div class="expense-list">${shown.map((entry) => expenseRow(entry, state.wallets)).join("")}</div>${visibleTransactions.length > shown.length ? `<button class="outline-button load-more" type="button" data-action="load-more">Tampilkan ${Math.min(30, visibleTransactions.length - shown.length)} lagi</button>` : ""}` : `<div class="empty-inline"><span class="empty-icon">${icon("wallet", 20)}</span><div><b>Belum ada transaksi</b><small>Catatanmu akan tampil di sini.</small></div></div>`}</section>`;
+    <section class="card all-expenses"><div class="section-title"><h2>Semua transaksi</h2><span class="period-chip">${visibleTransactions.length} catatan</span></div><div class="transaction-filter-chips"><button type="button" data-report-type="all" class="${reportType === "all" ? "active" : ""}">Semua</button><button type="button" data-report-type="expense" class="${reportType === "expense" ? "active" : ""}">Pengeluaran</button><button type="button" data-report-type="income" class="${reportType === "income" ? "active" : ""}">Pemasukan</button><button type="button" data-report-type="transfer" class="${reportType === "transfer" ? "active" : ""}">Transfer</button></div>${shown.length ? `<div class="expense-list">${shown.map((entry) => expenseRow(entry, state.wallets)).join("")}</div>${visibleTransactions.length > shown.length ? `<button class="outline-button load-more" type="button" data-action="load-more">Tampilkan ${Math.min(30, visibleTransactions.length - shown.length)} lagi</button>` : ""}` : `<div class="empty-inline"><span class="empty-icon">${icon("wallet", 20)}</span><div><b>Belum ada transaksi</b><small>Catatanmu akan tampil di sini.</small></div></div>`}</section>`;
 }
 

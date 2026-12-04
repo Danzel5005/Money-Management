@@ -24,6 +24,7 @@ const ICONS = {
   check: '<path d="m4 12 5 5L20 6"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   bell: '<path d="M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/>',
+  swap: '<path d="m7 7-4 4 4 4M3 11h14M17 17l4-4-4-4m4 4H7"/>',
 };
 
 export function icon(name, size = 20) {
@@ -50,6 +51,12 @@ export function statusBadge(status) {
 }
 
 export function expenseRow(expense, wallets) {
+  if (expense.type === "transfer") {
+    const from = wallets.find((item) => item.id === expense.fromWalletId);
+    const to = wallets.find((item) => item.id === expense.toWalletId);
+    const date = new Date(`${expense.date}T${expense.time || "12:00"}`);
+    return `<article class="expense-row transfer-row"><span class="category-mark transfer-mark">${icon("swap", 18)}</span><span class="expense-info"><b>${escapeHTML(from?.name || "Dompet")} → ${escapeHTML(to?.name || "Dompet")}</b><small>${dateLabel(date, { day: "numeric", month: "short", year: "numeric" })} · Transfer${expense.note ? ` · ${escapeHTML(expense.note)}` : ""}${expense.fee ? ` · Biaya ${rupiah(expense.fee)}` : ""}</small></span><b class="expense-amount transfer-amount">${rupiah(expense.amount)}</b><button class="row-edit" data-edit-transfer="${expense.id}" aria-label="Edit transfer">${icon("edit", 16)}</button></article>`;
+  }
   const date = new Date(`${expense.date}T${expense.time || "12:00"}`);
   const wallet = wallets.find((item) => item.id === expense.walletId);
   const initial = escapeHTML((expense.category || "L").slice(0, 1).toUpperCase());

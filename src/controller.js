@@ -3,12 +3,12 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { CapacitorCalendar } from "@ebarooni/capacitor-calendar";
 import {
   buildNotificationSnapshot, calculateWalletsBudget, DEFAULT_CATEGORIES, DEFAULT_INCOME_CATEGORIES,
-  getWalletBalance, getWalletDailyAllowance, migrateLegacyState, scopeWalletBudget, toDateKey,
+  getWalletBalance, getWalletDailyAllowance, migrateLegacyState, replaceTransferEntries, scopeWalletBudget, toDateKey, transferValidation,
 } from "./budget.js";
 import { renderCalendar, renderHome, renderReports } from "./views.js";
 import {
   renderCategoriesModal, renderCategoryForm, renderConfirmation, renderGreetingModal,
-  renderTransactionModal, renderWalletForm, renderWalletsModal,
+  renderTransactionChoiceModal, renderTransactionModal, renderTransferModal, renderWalletForm, renderWalletsModal,
 } from "./modals.js";
 import { dateLabel, escapeHTML, icon, parseCurrencyInput, rupiah } from "./ui.js";
 import { toExpenseEntry } from "./auto-capture.js";
@@ -32,6 +32,8 @@ const state = loadState();
 let activeView = "home";
 let calendarDate = new Date(today.getFullYear(), today.getMonth(), 1);
 let editingExpenseId = null;
+let editingTransferId = null;
+let transferDraft = null;
 let modalType = "";
 let editingWalletId = null;
 let editingCategoryType = "expense";
@@ -43,6 +45,7 @@ let reportWalletId = state.reportWalletId || "all";
 let showWalletBalances = false;
 let reportRange = "month";
 let listLimit = 30;
+let reportType = "all";
 let reportFrom = `${toDateKey(today).slice(0, 7)}-01`;
 let reportTo = toDateKey(today);
 let notifyPermission = null;
@@ -82,6 +85,9 @@ function loadState() {
     times: validTimes(merged.notifications?.times) || [...DEFAULT_NOTIFICATION_TIMES],
   };
   merged.greeting = { header: merged.greeting?.header || "", footer: merged.greeting?.footer || "" };
+  if (merged.expenses.some((entry) => entry.linkedTransferId) && !merged.categories.expense.includes("Biaya Admin")) {
+    merged.categories.expense = [...merged.categories.expense, "Biaya Admin"];
+  }
   return merged;
 }
 
@@ -149,7 +155,7 @@ function render({ motion = "" } = {}) {
     homeBudget: scopeWalletBudget(budget, homeWalletId, today),
     reportBudget: scopeWalletBudget(budget, reportWalletId, today),
     calendarBudget: budget,
-    calendarDate, reportRange, reportFrom, reportTo, listLimit,
+    calendarDate, reportRange, reportFrom, reportTo, listLimit, reportType,
   };
   // Modal yang sama dirender ulang (time picker, pilih tema, dll): jaga posisi gulir
   // dan jangan putar ulang animasi, supaya tidak terasa "restart".
@@ -270,12 +276,14 @@ function renderModal(budget) {
   const ctx = {
     state, budget, editingExpenseId, editingWalletId, editingCategoryType, editingCategoryName,
     confirmationAction, permission: notifyPermission, greetingDraft, greetingDefaults: DEFAULT_GREETING,
-    addTimeDraft, draft: modalDraft, timePicker,
+    addTimeDraft, draft: modalDraft, transferDraft, editingTransferId, timePicker,
     autoCapturePermission: autoCapture.permission, autoCaptureApps: autoCapture.apps,
     autoCapturePending: autoCapture.pendingCount, autoCaptureDebug: autoCaptureDebugEnabled,
     parserResult: autoCapture.parserResult || null,
   };
   if (modalType === "transaction") return renderTransactionModal(ctx);
+  if (modalType === "transaction-choice") return renderTransactionChoiceModal();
+  if (modalType === "transfer") return renderTransferModal(ctx);
   if (modalType === "wallets") return renderWalletsModal(ctx);
   if (modalType === "wallet-form") return renderWalletForm(ctx);
   if (modalType === "categories") return renderCategoriesModal(ctx);
@@ -293,10 +301,10 @@ function renderModal(budget) {
   return "";
 }
 
-function showToast(message) {
+function showToast(message, { undo = false } = {}) {
   const toast = app.querySelector(".toast");
   if (!toast) return;
-  toast.textContent = message;
+  toast.innerHTML = `${escapeHTML(message)}${undo ? '<button type="button" data-action="undo-last">Urungkan</button>' : ""}`;
   toast.classList.add("visible");
   setTimeout(() => toast.classList.remove("visible"), 2800);
 }
@@ -364,6 +372,7 @@ function handleSelectChoice(name, value, field) {
   else if (name === "reportRange") { reportRange = value; listLimit = 30; render(); }
   else if (name === "categoryType") { editingCategoryType = value; render(); }
   else if (name === "entryType" || name === "walletId" || name === "category") refreshExpenseForm(name);
+  else if (name === "fromWalletId" || name === "toWalletId") updateTransferSelect(name, value);
 }
 
 // ---------------------------------------------------------------------------
@@ -411,6 +420,50 @@ function refreshExpenseForm(changed) {
   updateExpenseValidation();
 }
 
+function updateTransferSelect(name, value) {
+  const form = app.querySelector("#transfer-form");
+  if (!form) return;
+  transferDraft = {
+    fromWalletId: name === "fromWalletId" ? value : selectValue(form, "fromWalletId"),
+    toWalletId: name === "toWalletId" ? value : selectValue(form, "toWalletId"),
+    amount: parseCurrencyInput(form.querySelector('[name="amount"]').value),
+    fee: parseCurrencyInput(form.querySelector('[name="fee"]')?.value || "0"),
+    date: form.querySelector('[name="date"]').value,
+    note: form.querySelector('[name="note"]').value,
+  };
+  render();
+}
+
+function updateTransferValidation() {
+  const form = app.querySelector("#transfer-form");
+  if (!form) return;
+  transferDraft = {
+    fromWalletId: selectValue(form, "fromWalletId"),
+    toWalletId: selectValue(form, "toWalletId"),
+    amount: parseCurrencyInput(form.querySelector('[name="amount"]').value),
+    fee: parseCurrencyInput(form.querySelector('[name="fee"]')?.value || "0"),
+    date: form.querySelector('[name="date"]').value,
+    note: form.querySelector('[name="note"]').value,
+  };
+  const error = app.querySelector("#transfer-form .form-error");
+  const submit = app.querySelector('#transfer-form button[type="submit"]');
+  const from = state.wallets.find((wallet) => wallet.id === transferDraft.fromWalletId);
+  const validation = transferValidation(transferDraft);
+  const effectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
+  const insufficient = from && transferDraft.amount + transferDraft.fee > getWalletBalance(from, effectEntries);
+  if (error) error.textContent = validation || (insufficient ? `Saldo asal tidak cukup. Kekurangan ${rupiah(transferDraft.amount + transferDraft.fee - getWalletBalance(from, effectEntries))}.` : "");
+  if (submit) submit.disabled = Boolean(validation) || transferDraft.amount <= 0;
+  const preview = form.querySelector(".transfer-preview b");
+  if (preview) {
+    const from = state.wallets.find((wallet) => wallet.id === transferDraft.fromWalletId);
+    const to = state.wallets.find((wallet) => wallet.id === transferDraft.toWalletId);
+    const effectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
+    const fromBalance = getWalletBalance(from || {}, effectEntries);
+    const toBalance = getWalletBalance(to || {}, effectEntries);
+    preview.innerHTML = `${escapeHTML(from?.name || "Dompet asal")}: ${rupiah(fromBalance)} → ${rupiah(fromBalance - transferDraft.amount - transferDraft.fee)}<br>${escapeHTML(to?.name || "Dompet tujuan")}: ${rupiah(toBalance)} → ${rupiah(toBalance + transferDraft.amount)}`;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Modals
 // ---------------------------------------------------------------------------
@@ -420,6 +473,8 @@ function closeModal() {
   const finish = () => {
     modalType = "";
     editingExpenseId = null;
+    editingTransferId = null;
+    transferDraft = null;
     confirmationAction = null;
     render();
   };
@@ -448,6 +503,14 @@ function openExpense(id = null) {
   today = current;
   editingExpenseId = id;
   modalType = "transaction";
+  render();
+}
+
+function openTransfer(id = null) {
+  editingExpenseId = null;
+  editingTransferId = id;
+  transferDraft = null;
+  modalType = "transfer";
   render();
 }
 
@@ -934,22 +997,29 @@ function reportRangeKeys() {
 function reportEntries() {
   const { from, to } = reportRangeKeys();
   const walletFilter = reportWalletId === "all" ? null : reportWalletId;
-  return state.expenses.filter((entry) => entry.date >= from && entry.date <= to && (!walletFilter || entry.walletId === walletFilter));
+  return state.expenses.filter((entry) => entry.date >= from && entry.date <= to && (
+    !walletFilter ||
+    (entry.type === "transfer"
+      ? entry.fromWalletId === walletFilter || entry.toWalletId === walletFilter
+      : entry.walletId === walletFilter)
+  ));
 }
 
 function exportReportPdf() {
   const entries = reportEntries();
   const timeOf = (entry) => new Date(`${entry.date}T${entry.time || "12:00"}`);
   const rows = entries.map((entry) => ({
-    type: entry.type === "income" ? "Pemasukan" : "Pengeluaran",
+    type: entry.type === "income" ? "Pemasukan" : entry.type === "transfer" ? "Transfer" : "Pengeluaran",
     date: `${dateLabel(timeOf(entry), { day: "2-digit", month: "short", year: "numeric" })} ${entry.time || ""}`.trim(),
-    category: entry.category,
-    wallet: state.wallets.find((wallet) => wallet.id === entry.walletId)?.name || "Dompet",
+    category: entry.type === "transfer" ? "Transfer" : entry.category,
+    wallet: entry.type === "transfer"
+      ? `${state.wallets.find((wallet) => wallet.id === entry.fromWalletId)?.name || "Dompet"} → ${state.wallets.find((wallet) => wallet.id === entry.toWalletId)?.name || "Dompet"}`
+      : state.wallets.find((wallet) => wallet.id === entry.walletId)?.name || "Dompet",
     note: entry.note || "-",
     amount: rupiah(entry.amount),
   }));
   const income = entries.filter((entry) => entry.type === "income").reduce((sum, entry) => sum + entry.amount, 0);
-  const expense = entries.filter((entry) => entry.type !== "income").reduce((sum, entry) => sum + entry.amount, 0);
+  const expense = entries.filter((entry) => entry.type === "expense").reduce((sum, entry) => sum + entry.amount, 0);
   const { from, to } = reportRangeKeys();
   const walletLabel = reportWalletId === "all" ? "Semua Dompet" : state.wallets.find((wallet) => wallet.id === reportWalletId)?.name || "Semua Dompet";
   const report = { rows, from, to, walletLabel, totalIncome: rupiah(income), totalExpense: rupiah(expense), difference: rupiah(income - expense) };
@@ -973,7 +1043,7 @@ function exportReportPdf() {
 
 function buildPrintableReport(report) {
   const table = (type) => report.rows.filter((row) => row.type === type).map((row) => `<tr><td>${escapeHTML(row.date)}</td><td>${escapeHTML(row.category)}</td><td>${escapeHTML(row.wallet)}</td><td>${escapeHTML(row.note)}</td><td>${escapeHTML(row.amount)}</td></tr>`).join("");
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><title>Laporan keuangan</title><style>body{font:12px Arial,sans-serif;color:#222}h1{font-size:20px}table{width:100%;border-collapse:collapse;margin:12px 0 24px}th,td{border:1px solid #bbb;padding:6px;text-align:left}th:last-child,td:last-child{text-align:right}.totals{margin-top:24px;text-align:right}</style><h1>Laporan keuangan</h1><p>${escapeHTML(report.from)} €“ ${escapeHTML(report.to)} · ${escapeHTML(report.walletLabel)}</p><h2>Pemasukan</h2><table><thead><tr><th>Tanggal & jam</th><th>Kategori</th><th>Dompet</th><th>Keterangan</th><th>Nominal</th></tr></thead><tbody>${table("Pemasukan")}</tbody></table><h2>Pengeluaran</h2><table><thead><tr><th>Tanggal & jam</th><th>Kategori</th><th>Dompet</th><th>Keterangan</th><th>Nominal</th></tr></thead><tbody>${table("Pengeluaran")}</tbody></table><div class="totals">Total pemasukan: ${report.totalIncome}<br>Total pengeluaran: ${report.totalExpense}<br>Selisih: ${report.difference}</div></html>`;
+  return `<!doctype html><html lang="id"><meta charset="utf-8"><title>Laporan keuangan</title><style>body{font:12px Arial,sans-serif;color:#222}h1{font-size:20px}table{width:100%;border-collapse:collapse;margin:12px 0 24px}th,td{border:1px solid #bbb;padding:6px;text-align:left}th:last-child,td:last-child{text-align:right}.totals{margin-top:24px;text-align:right}</style><h1>Laporan keuangan</h1><p>${escapeHTML(report.from)} - ${escapeHTML(report.to)} · ${escapeHTML(report.walletLabel)}</p><h2>Pemasukan</h2><table><thead><tr><th>Tanggal & jam</th><th>Kategori</th><th>Dompet</th><th>Keterangan</th><th>Nominal</th></tr></thead><tbody>${table("Pemasukan")}</tbody></table><h2>Pengeluaran</h2><table><thead><tr><th>Tanggal & jam</th><th>Kategori</th><th>Dompet</th><th>Keterangan</th><th>Nominal</th></tr></thead><tbody>${table("Pengeluaran")}</tbody></table><h2>Transfer</h2><table><thead><tr><th>Tanggal & jam</th><th>Kategori</th><th>Dompet</th><th>Keterangan</th><th>Nominal</th></tr></thead><tbody>${table("Transfer")}</tbody></table><div class="totals">Total pemasukan: ${report.totalIncome}<br>Total pengeluaran: ${report.totalExpense}<br>Selisih: ${report.difference}</div></html>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1091,6 +1161,13 @@ app.addEventListener("touchcancel", () => {
 
 // Fase capture: berjalan sebelum handler klik utama dan memblokirnya.
 app.addEventListener("click", (event) => {
+  const reportChip = event.target.closest("[data-report-type]");
+  if (reportChip) {
+    reportType = reportChip.dataset.reportType;
+    listLimit = 30;
+    render();
+    return;
+  }
   if (Date.now() < suppressClickUntil) {
     event.stopPropagation();
     event.preventDefault();
@@ -1209,18 +1286,62 @@ app.addEventListener("click", (event) => {
     handleAutoCaptureAction(target.dataset.acAction, target.dataset.acId);
     return;
   }
+  if (target.dataset.quickAmount || target.dataset.quickAll || target.dataset.fee !== undefined) {
+    const form = app.querySelector("#transfer-form");
+    if (!form) return;
+    if (target.dataset.quickAmount) {
+      const amountInput = form.querySelector('[name="amount"]');
+      const current = parseCurrencyInput(amountInput.value);
+      amountInput.value = new Intl.NumberFormat("id-ID").format(current + Number(target.dataset.quickAmount));
+    } else if (target.dataset.quickAll) {
+      const fromId = selectValue(form, "fromWalletId");
+      const from = state.wallets.find((wallet) => wallet.id === fromId);
+      const effectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
+      form.querySelector('[name="amount"]').value = new Intl.NumberFormat("id-ID").format(getWalletBalance(from, effectEntries));
+    } else {
+      form.querySelector('[name="fee"]').value = new Intl.NumberFormat("id-ID").format(Number(target.dataset.fee));
+    }
+    updateTransferValidation();
+    return;
+  }
   if (target.dataset.view) {
     setView(target.dataset.view);
   } else if (target.dataset.edit) {
     openExpense(target.dataset.edit);
+  } else if (target.dataset.editTransfer) {
+    openTransfer(target.dataset.editTransfer);
   } else if (target.dataset.date) {
     state.selectedDate = target.dataset.date;
     saveState();
     render();
   } else if (target.dataset.action === "add-expense") {
+    modalType = "transaction-choice";
+    render();
+  } else if (target.dataset.action === "open-expense") {
+    modalDraft = { entryType: "expense" };
     openExpense();
+  } else if (target.dataset.action === "open-income") {
+    modalDraft = { entryType: "income" };
+    openExpense();
+  } else if (target.dataset.action === "open-transfer") {
+    openTransfer();
   } else if (target.dataset.action === "toggle-wallet-balances") {
     showWalletBalances = !showWalletBalances;
+    render();
+  } else if (target.dataset.action === "swap-transfer") {
+    const form = app.querySelector("#transfer-form");
+    if (!form) return;
+    const from = selectValue(form, "fromWalletId");
+    const to = selectValue(form, "toWalletId");
+    transferDraft = {
+      ...transferDraft,
+      fromWalletId: to,
+      toWalletId: from,
+      amount: parseCurrencyInput(form.querySelector('[name="amount"]').value),
+      fee: parseCurrencyInput(form.querySelector('[name="fee"]').value),
+      date: form.querySelector('[name="date"]').value,
+      note: form.querySelector('[name="note"]').value,
+    };
     render();
   } else if (target.dataset.action === "calendar-reminder") {
     createCalendarReminder();
@@ -1230,6 +1351,8 @@ app.addEventListener("click", (event) => {
     if (event.target === target || target.closest(".icon-button") || target.type === "button") closeModal();
   } else if (target.dataset.action === "delete-expense") {
     askConfirmation({ title: "Hapus transaksi?", message: "Transaksi ini akan dihapus permanen.", action: "delete-expense", payload: { id: target.dataset.id }, danger: true, confirmLabel: "Hapus" });
+  } else if (target.dataset.action === "delete-transfer") {
+    askConfirmation({ title: "Hapus transfer?", message: "Saldo kedua dompet dikembalikan dan biaya admin terkait akan dihapus.", action: "delete-transfer", payload: { id: target.dataset.id }, danger: true, confirmLabel: "Hapus" });
   } else if (target.dataset.action === "delete-wallet") {
     const wallet = state.wallets.find((item) => item.id === target.dataset.id);
     if (wallet && state.wallets.length === 1 && (wallet.amount > 0 || state.expenses.some((entry) => entry.walletId === wallet.id))) {
@@ -1348,6 +1471,11 @@ app.addEventListener("click", (event) => {
     saveState();
     rerenderModalInPlace();
     showToast("Jadwal notifikasi kembali ke default.");
+  } else if (target.dataset.action === "undo-last") {
+    if (undoAction) {
+      undoAction();
+      undoAction = null;
+    }
   } else if (target.dataset.action === "load-more") {
     listLimit += 30;
     render();
@@ -1379,6 +1507,14 @@ function runConfirmation() {
     saveState();
     render();
     showToast("Transaksi dihapus.");
+  } else if (confirmation.action === "delete-transfer") {
+    const id = confirmation.payload.id;
+    state.expenses = state.expenses.filter((entry) => entry.id !== id && entry.linkedTransferId !== id);
+    modalType = "";
+    editingTransferId = null;
+    saveState();
+    render();
+    showToast("Transfer dan biaya admin dihapus.");
   } else if (confirmation.action === "delete-wallet") {
     const walletIndex = state.wallets.findIndex((wallet) => wallet.id === confirmation.payload.id);
     if (walletIndex < 0) return;
@@ -1497,6 +1633,64 @@ app.addEventListener("submit", (event) => {
     showToast(entryType === "income" ? "Pemasukan tersimpan dan menambah saldo." : "Pengeluaran tersimpan.");
     return;
   }
+  if (form.id === "transfer-form") {
+    const amount = parseCurrencyInput(data.get("amount"));
+    const fee = parseCurrencyInput(data.get("fee"));
+    const fromWalletId = selectValue(form, "fromWalletId");
+    const toWalletId = selectValue(form, "toWalletId");
+    const date = String(data.get("date") || toDateKey(today));
+    const note = String(data.get("note") || "").trim();
+    const error = transferValidation({ fromWalletId, toWalletId, amount, fee });
+    if (error) {
+      form.querySelector(".form-error").textContent = error;
+      return;
+    }
+    const previous = editingTransferId ? state.expenses.find((entry) => entry.id === editingTransferId && entry.type === "transfer") : null;
+    const recordedAt = new Date();
+    const time = previous?.time || recordedAt.toTimeString().slice(0, 5);
+    const transfer = {
+      id: previous?.id || crypto.randomUUID(),
+      type: "transfer",
+      fromWalletId,
+      toWalletId,
+      amount,
+      fee,
+      date,
+      time,
+      note,
+      timestamp: previous?.timestamp || `${date}T${time}:00`,
+      createdAt: previous?.createdAt || recordedAt.toISOString(),
+    };
+    const entries = replaceTransferEntries(state.expenses, transfer, () => ({
+      id: crypto.randomUUID(),
+      type: "expense",
+      walletId: fromWalletId,
+      amount: fee,
+      category: "Biaya Admin",
+      note: "Biaya admin transfer",
+      date,
+      time,
+      timestamp: `${date}T${time}:00`,
+      linkedTransferId: transfer.id,
+    }));
+    if (fee > 0 && !state.categories.expense.includes("Biaya Admin")) state.categories.expense.push("Biaya Admin");
+    state.expenses = entries;
+    saveState();
+    modalType = "";
+    editingTransferId = null;
+    transferDraft = null;
+    render();
+    if (navigator.vibrate) navigator.vibrate(20);
+    const undoId = transfer.id;
+    undoAction = () => {
+      state.expenses = state.expenses.filter((entry) => entry.id !== undoId && entry.linkedTransferId !== undoId);
+      saveState();
+      render();
+      showToast("Transfer dibatalkan.");
+    };
+    showToast("Transfer tersimpan", { undo: true });
+    return;
+  }
   if (form.id === "ac-parser-form") {
     const packageName = String(data.get("packageName") || "");
     const title = String(data.get("title") || "");
@@ -1580,6 +1774,7 @@ app.addEventListener("input", (event) => {
     event.target.value = digits ? new Intl.NumberFormat("id-ID").format(Number(digits)) : "";
   }
   if (event.target.closest("#expense-form") && event.target.name === "amount") updateExpenseValidation();
+  if (event.target.closest("#transfer-form") && ["amount", "fee", "note", "date"].includes(event.target.name)) updateTransferValidation();
 });
 
 app.addEventListener("change", (event) => {

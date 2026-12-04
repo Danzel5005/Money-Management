@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildNotificationSnapshot, calculateBudget, calculateRemainingDays, calculateWalletsBudget, getDailyAllowance, getExpectedExhaustionDate, getMonthlyAllowance, getPeriodDates, getStatus, getWalletDisplay, getWorstStatus, migrateLegacyState, scopeWalletBudget } from "./budget.js";
+import { buildNotificationSnapshot, calculateBudget, calculateRemainingDays, calculateWalletsBudget, findTransferCandidates, getDailyAllowance, getExpectedExhaustionDate, getMonthlyAllowance, getPeriodDates, getStatus, getWalletBalance, getWalletDisplay, getWorstStatus, migrateLegacyState, replaceTransferEntries, scopeWalletBudget, transferValidation } from "./budget.js";
 
 test("daily budget keeps the allowance fixed and recalculates remaining coverage", () => {
   const wallet = { amount: 3_000_000, periods: 30, mode: "daily" };
@@ -169,6 +169,47 @@ test("scoped wallet budget only reports the selected wallet", () => {
   assert.equal(scopeWalletBudget(budget, "cash", new Date(2026, 10, 7)).totalBalance, 60_000);
   assert.equal(scopeWalletBudget(budget, "all", new Date(2026, 10, 7)).dailyAllowance, 40_000);
   assert.equal(scopeWalletBudget(budget, "missing", new Date(2026, 10, 7)).scopeId, "all");
+});
+
+test("transfer changes source and destination balances without becoming income or expense", () => {
+  const wallets = [
+    { id: "bca", name: "MyBCA", amount: 5_000_000, dailyAllowance: 100_000 },
+    { id: "gopay", name: "GoPay", amount: 100_000, dailyAllowance: 20_000 },
+  ];
+  const entries = [
+    { id: "tf", type: "transfer", fromWalletId: "bca", toWalletId: "gopay", amount: 500_000, fee: 2_500, date: "2026-11-07" },
+    { id: "fee", type: "expense", walletId: "bca", amount: 2_500, category: "Biaya Admin", linkedTransferId: "tf", date: "2026-11-07" },
+  ];
+  const budget = calculateWalletsBudget(wallets, entries, new Date(2026, 10, 7), []);
+  assert.equal(budget.totalBalance, 5_097_500);
+  assert.equal(budget.totalSpent, 2_500);
+  assert.equal(budget.totalIncome, 0);
+  assert.equal(budget.wallets[0].balance, 4_497_500);
+  assert.equal(budget.wallets[1].balance, 600_000);
+  assert.equal(getWalletBalance(wallets[0], entries), 4_497_500);
+});
+
+test("transfer validation and notification candidate helper", () => {
+  assert.equal(transferValidation({ fromWalletId: "a", toWalletId: "a", amount: 1000, fee: 0 }), "Pilih dua dompet yang berbeda.");
+  assert.equal(transferValidation({ fromWalletId: "a", toWalletId: "b", amount: 1000, fee: 0 }), "");
+  assert.deepEqual(findTransferCandidates([
+    { id: "debit", type: "expense", amount: 50000, postedAt: 100000 },
+    { id: "credit", type: "income", amount: 50000, postedAt: 200000 },
+  ]), [{ debitId: "debit", incomeId: "credit", amount: 50000 }]);
+});
+
+test("editing or deleting transfer entries removes the linked admin fee consistently", () => {
+  const old = [
+    { id: "tf", type: "transfer", fromWalletId: "a", toWalletId: "b", amount: 100000, fee: 2500 },
+    { id: "old-fee", type: "expense", walletId: "a", amount: 2500, linkedTransferId: "tf" },
+  ];
+  const edited = replaceTransferEntries(old, { id: "tf", type: "transfer", fromWalletId: "a", toWalletId: "b", amount: 120000, fee: 0 });
+  assert.equal(edited.length, 1);
+  assert.equal(edited[0].amount, 120000);
+  assert.equal(edited.filter((entry) => entry.linkedTransferId === "tf").length, 0);
+
+  const deleted = old.filter((entry) => entry.id !== "tf" && entry.linkedTransferId !== "tf");
+  assert.equal(deleted.length, 0);
 });
 
 test("notification snapshot keeps one raw entry per wallet so alarm time can format it", () => {

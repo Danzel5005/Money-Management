@@ -56,7 +56,7 @@ export function calculateBudget(wallet, expenses = [], incomesOrDate = [], dateV
     date = incomesOrDate;
   }
 
-  const expenseEntries = expenses.filter((entry) => entry.type !== "income");
+  const expenseEntries = expenses.filter((entry) => entry.type !== "income" && entry.type !== "transfer");
   const quotaEntries = expenseEntries.filter((entry) => !specialExpenseCategories.includes(entry.category));
   const totalSpent = expenseEntries.reduce((sum, expense) => sum + expense.amount, 0);
   const totalIncome = incomes.reduce((sum, income) => sum + income.amount, 0);
@@ -108,9 +108,56 @@ export function getWalletDailyAllowance(wallet, date = new Date()) {
 }
 
 export function getWalletBalance(wallet, expenses = []) {
-  return expenses
-    .filter((entry) => entry.walletId === wallet.id)
-    .reduce((sum, entry) => sum + (entry.type === "income" ? entry.amount : -entry.amount), wallet.amount);
+  return expenses.reduce((sum, entry) => {
+    if (entry.type === "transfer") {
+      if (entry.fromWalletId === wallet.id) return sum - entry.amount;
+      if (entry.toWalletId === wallet.id) return sum + entry.amount;
+      return sum;
+    }
+    if (entry.walletId !== wallet.id) return sum;
+    return sum + (entry.type === "income" ? entry.amount : -entry.amount);
+  }, wallet.amount);
+}
+
+export function applyTransferEffect(entries, walletId) {
+  return entries.reduce((sum, entry) => {
+    if (entry.type !== "transfer") return sum;
+    if (entry.fromWalletId === walletId) return sum - entry.amount;
+    if (entry.toWalletId === walletId) return sum + entry.amount;
+    return sum;
+  }, 0);
+}
+
+export function transferValidation({ fromWalletId, toWalletId, amount, fee = 0 }) {
+  if (!fromWalletId || !toWalletId || fromWalletId === toWalletId) return "Pilih dua dompet yang berbeda.";
+  if (!Number.isSafeInteger(amount) || amount <= 0) return "Nominal transfer harus lebih dari Rp0.";
+  if (!Number.isSafeInteger(fee) || fee < 0) return "Biaya admin tidak valid.";
+  return "";
+}
+
+export function findTransferCandidates(pendingTransactions = []) {
+  const candidates = [];
+  for (let i = 0; i < pendingTransactions.length; i += 1) {
+    for (let j = i + 1; j < pendingTransactions.length; j += 1) {
+      const debit = pendingTransactions[i].type === "expense" ? pendingTransactions[i] : pendingTransactions[j].type === "expense" ? pendingTransactions[j] : null;
+      const income = pendingTransactions[i].type === "income" ? pendingTransactions[i] : pendingTransactions[j].type === "income" ? pendingTransactions[j] : null;
+      if (!debit || !income || debit.amount !== income.amount) continue;
+      const delta = Math.abs((debit.postedAt || 0) - (income.postedAt || 0));
+      if (delta <= 5 * 60 * 1000) candidates.push({ debitId: debit.id, incomeId: income.id, amount: debit.amount });
+    }
+  }
+  return candidates;
+}
+
+export function replaceTransferEntries(entries, transfer, feeExpenseFactory) {
+  const kept = entries.filter((entry) =>
+    entry.type === "transfer"
+      ? entry.id !== transfer.id
+      : entry.linkedTransferId !== transfer.id
+  );
+  const next = [...kept, transfer];
+  if ((transfer.fee || 0) > 0) next.push(feeExpenseFactory());
+  return next;
 }
 
 // ATURAN STATUS: saldo dompet yang lebih kecil dari sisa jatah membatasi tampilan.
@@ -176,12 +223,14 @@ export function buildNotificationSnapshot(walletBudgets, dateKey) {
 export function calculateWalletsBudget(wallets, expenses = [], date = new Date(), specialExpenseCategories = []) {
   const todayKey = toDateKey(date);
   const walletBudgets = wallets.map((wallet) => {
-    const transactions = expenses.filter((entry) => entry.walletId === wallet.id);
+    const transactions = expenses.filter((entry) => entry.type === "transfer"
+      ? entry.fromWalletId === wallet.id || entry.toWalletId === wallet.id
+      : entry.walletId === wallet.id);
     const incomes = transactions.filter((entry) => entry.type === "income");
-    const outgoings = transactions.filter((entry) => entry.type !== "income");
+    const outgoings = transactions.filter((entry) => entry.type === "expense");
     const totalIncome = incomes.reduce((sum, entry) => sum + entry.amount, 0);
     const totalSpent = outgoings.reduce((sum, entry) => sum + entry.amount, 0);
-    const balance = wallet.amount + totalIncome - totalSpent;
+    const balance = getWalletBalance(wallet, expenses);
     const dailyAllowance = getWalletDailyAllowance(wallet, date);
     const spentToday = outgoings
       .filter((entry) => entry.date === todayKey && !specialExpenseCategories.includes(entry.category))
@@ -207,9 +256,9 @@ export function calculateWalletsBudget(wallets, expenses = [], date = new Date()
   const dailyAllowance = wallets.reduce((sum, wallet) => sum + getWalletDailyAllowance(wallet, date), 0);
   const totalBalance = balances.reduce((sum, balance) => sum + balance, 0);
   const spentToday = expenses
-    .filter((entry) => entry.type !== "income" && entry.date === todayKey && !specialExpenseCategories.includes(entry.category))
+    .filter((entry) => entry.type === "expense" && entry.date === todayKey && !specialExpenseCategories.includes(entry.category))
     .reduce((sum, entry) => sum + entry.amount, 0);
-  const totalSpent = expenses.filter((entry) => entry.type !== "income").reduce((sum, entry) => sum + entry.amount, 0);
+  const totalSpent = expenses.filter((entry) => entry.type === "expense").reduce((sum, entry) => sum + entry.amount, 0);
   const totalIncome = expenses.filter((entry) => entry.type === "income").reduce((sum, entry) => sum + entry.amount, 0);
   const remainingDays = calculateRemainingDays(totalBalance, dailyAllowance);
   const expectedExhaustionDate = new Date(date);
@@ -238,9 +287,10 @@ export function migrateLegacyState(saved) {
       wallets: saved.wallets.map((wallet) => ({ ...wallet, id: wallet.id || crypto.randomUUID() })),
       expenses: (saved.expenses || []).map((entry) => ({
         ...entry,
-        type: entry.type === "income" ? "income" : "expense",
+        type: entry.type === "income" || entry.type === "transfer" ? entry.type : "expense",
         category: entry.type === "income" && entry.category === "Pemasukan" ? "Lainnya" : entry.category,
-        walletId: entry.walletId || saved.wallets[0]?.id,
+        walletId: entry.type === "transfer" ? undefined : entry.walletId || saved.wallets[0]?.id,
+        fee: entry.type === "transfer" ? Math.max(0, Number(entry.fee) || 0) : entry.fee,
       })),
       categories: {
         expense: saved.categories?.expense || (Array.isArray(saved.categories) ? saved.categories : DEFAULT_CATEGORIES),
@@ -264,9 +314,10 @@ export function migrateLegacyState(saved) {
     wallets: [wallet],
     expenses: (saved.expenses || []).map((entry) => ({
       ...entry,
-      type: entry.type === "income" ? "income" : "expense",
+      type: entry.type === "income" || entry.type === "transfer" ? entry.type : "expense",
       category: entry.type === "income" && entry.category === "Pemasukan" ? "Lainnya" : entry.category,
-      walletId: wallet.id,
+      walletId: entry.type === "transfer" ? undefined : wallet.id,
+      fee: entry.type === "transfer" ? Math.max(0, Number(entry.fee) || 0) : entry.fee,
     })),
     categories: {
       expense: Array.isArray(saved.categories) ? saved.categories : DEFAULT_CATEGORIES,
