@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildNotificationSnapshot, calculateBudget, calculateRemainingDays, calculateWalletsBudget, findTransferCandidates, getDailyAllowance, getExpectedExhaustionDate, getMonthlyAllowance, getPeriodDates, getStatus, getWalletBalance, getWalletDisplay, getWorstStatus, migrateLegacyState, replaceTransferEntries, scopeWalletBudget, transferValidation } from "./budget.js";
+import { buildNotificationSnapshot, calculateBudget, calculateRemainingDays, calculateWalletsBudget, findTransferCandidates, getDailyAllowance, getExpectedExhaustionDate, getMonthlyAllowance, getPeriodDates, getStatus, getTransferBalances, getWalletBalance, getWalletDisplay, getWorstStatus, migrateLegacyState, replaceTransferEntries, scopeWalletBudget, transferValidation } from "./budget.js";
 
 test("daily budget keeps the allowance fixed and recalculates remaining coverage", () => {
   const wallet = { amount: 3_000_000, periods: 30, mode: "daily" };
@@ -196,6 +196,24 @@ test("transfer validation and notification candidate helper", () => {
     { id: "debit", type: "expense", amount: 50000, postedAt: 100000 },
     { id: "credit", type: "income", amount: 50000, postedAt: 200000 },
   ]), [{ debitId: "debit", incomeId: "credit", amount: 50000 }]);
+});
+
+test("transfer balance guard prevents a negative source or destination after fees", () => {
+  const wallets = [
+    { id: "from", amount: 100_000 },
+    { id: "to", amount: 0 },
+  ];
+  assert.equal(getTransferBalances(wallets, [], {
+    fromWalletId: "from", toWalletId: "to", amount: 90_000, fee: 10_001,
+  }).sufficient, false);
+  assert.equal(getTransferBalances(wallets, [
+    { type: "expense", walletId: "to", amount: 400_000 },
+  ], {
+    fromWalletId: "from", toWalletId: "to", amount: 300_000, fee: 0,
+  }).sufficient, false);
+  assert.equal(getTransferBalances(wallets, [], {
+    fromWalletId: "from", toWalletId: "to", amount: 100_000, fee: 0,
+  }).sufficient, true);
 });
 
 test("editing or deleting transfer entries removes the linked admin fee consistently", () => {

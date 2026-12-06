@@ -32,6 +32,11 @@ export function icon(name, size = 20) {
 }
 
 export const rupiah = (value) => `${value < 0 ? "-" : ""}${formatRupiah(value)}`;
+export function sidebarSwipeTarget(collapsed, dx, dy) {
+  if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return null;
+  const nextCollapsed = dx < 0;
+  return nextCollapsed === collapsed ? null : nextCollapsed;
+}
 export const escapeHTML = (value = "") => String(value).replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[character]));

@@ -119,6 +119,20 @@ export function getWalletBalance(wallet, expenses = []) {
   }, wallet.amount);
 }
 
+export function getTransferBalances(wallets, expenses, { fromWalletId, toWalletId, amount, fee = 0 }) {
+  const from = wallets.find((wallet) => wallet.id === fromWalletId);
+  const to = wallets.find((wallet) => wallet.id === toWalletId);
+  const fromBalance = from ? getWalletBalance(from, expenses) : NaN;
+  const toBalance = to ? getWalletBalance(to, expenses) : NaN;
+  const fromAfter = fromBalance - amount - fee;
+  const toAfter = toBalance + amount;
+  return {
+    fromBalance, toBalance, fromAfter, toAfter,
+    sufficient: Boolean(from && to && Number.isSafeInteger(fromAfter) && fromAfter >= 0
+      && Number.isSafeInteger(toAfter) && toAfter >= 0),
+  };
+}
+
 export function applyTransferEffect(entries, walletId) {
   return entries.reduce((sum, entry) => {
     if (entry.type !== "transfer") return sum;

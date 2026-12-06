@@ -1,5 +1,5 @@
-import { getWalletBalance, getWalletDisplay } from "./budget.js";
-import { escapeHTML, formatCurrencyInput, icon, modalShell, renderThemeChoice, renderTimePicker, rupiah, selectField, statusBadge, timeField } from "./ui.js";
+import { getTransferBalances, getWalletDisplay, toDateKey } from "./budget.js";
+import { dateLabel, escapeHTML, formatCurrencyInput, icon, modalShell, monthLabel, renderThemeChoice, renderTimePicker, rupiah, selectField, statusBadge, timeField } from "./ui.js";
 
 export function renderTransactionModal(ctx) {
   const { state, editingExpenseId, draft } = ctx;
@@ -28,18 +28,18 @@ export function renderTransactionChoiceModal() {
 }
 
 export function renderTransferModal(ctx) {
-  const { state, editingTransferId, transferDraft } = ctx;
+  const { state, editingTransferId, transferDraft, transferDatePickerOpen, transferDatePickerMonth } = ctx;
   const transfer = editingTransferId ? state.expenses.find((item) => item.id === editingTransferId && item.type === "transfer") : null;
   const draft = transferDraft || {};
-  const fromId = transfer?.fromWalletId || draft.fromWalletId || state.wallets[0]?.id || "";
-  const toId = transfer?.toWalletId || draft.toWalletId || state.wallets[1]?.id || "";
+  const fromId = draft.fromWalletId || transfer?.fromWalletId || state.wallets[0]?.id || "";
+  const toId = draft.toWalletId || transfer?.toWalletId || state.wallets.find((item) => item.id !== fromId)?.id || "";
   const amount = Number(draft.amount ?? transfer?.amount ?? 0);
   const fee = Number(draft.fee ?? transfer?.fee ?? 0);
   const from = state.wallets.find((item) => item.id === fromId);
   const to = state.wallets.find((item) => item.id === toId);
   const transferEffectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
-  const fromBalance = getWalletBalance(from || {}, transferEffectEntries);
-  const toBalance = getWalletBalance(to || {}, transferEffectEntries);
+  const selectedDate = draft.date || transfer?.date || toDateKey(new Date());
+  const balances = getTransferBalances(state.wallets, transferEffectEntries, { fromWalletId: fromId, toWalletId: toId, amount, fee });
   const fromOptions = state.wallets.filter((item) => item.id !== toId).map((item) => ({ value: item.id, label: item.name }));
   const toOptions = state.wallets.filter((item) => item.id !== fromId).map((item) => ({ value: item.id, label: item.name }));
 
@@ -49,19 +49,35 @@ export function renderTransferModal(ctx) {
 
   return modalShell(transfer ? "Edit transfer" : "Transfer antar dompet", "TRANSFER", `<form id="transfer-form" class="transfer-form" novalidate>
     <div class="transfer-wallets">
-      <div class="transfer-wallet-card"><span>DARI</span>${selectField("fromWalletId", fromId, fromOptions, { ariaLabel: "Dompet asal" })}<b>${from ? rupiah(fromBalance) : ""}</b></div>
+      <div class="transfer-wallet-card"><span>DARI</span>${selectField("fromWalletId", fromId, fromOptions, { ariaLabel: "Dompet asal" })}<b>${from ? rupiah(balances.fromBalance) : ""}</b></div>
       <button class="swap-button" type="button" data-action="swap-transfer" aria-label="Tukar dompet asal dan tujuan">${icon("swap", 19)}</button>
-      <div class="transfer-wallet-card"><span>KE</span>${selectField("toWalletId", toId, toOptions, { ariaLabel: "Dompet tujuan" })}<b>${to ? rupiah(toBalance) : ""}</b></div>
+      <div class="transfer-wallet-card"><span>KE</span>${selectField("toWalletId", toId, toOptions, { ariaLabel: "Dompet tujuan" })}<b>${to ? rupiah(balances.toBalance) : ""}</b></div>
     </div>
     <label>Nominal<div class="money-input transfer-money"><span>Rp</span><input name="amount" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(draft.amount ?? transfer?.amount ?? "")}" placeholder="1.500.000" required></div></label>
     <div class="quick-amounts"><button type="button" data-quick-amount="10000">+10rb</button><button type="button" data-quick-amount="50000">+50rb</button><button type="button" data-quick-amount="100000">+100rb</button><button type="button" data-quick-all="true">Semua saldo</button></div>
     <details class="fee-details" ${fee ? "open" : ""}><summary>Biaya admin <span>${fee ? rupiah(fee) : "Rp0"}</span></summary><label>Biaya admin<div class="money-input"><span>Rp</span><input name="fee" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(fee)}" placeholder="0"></div></label><div class="quick-fees"><button type="button" data-fee="0">Rp0</button><button type="button" data-fee="1000">Rp1.000</button><button type="button" data-fee="2500">Rp2.500</button></div></details>
-    <label>Tanggal<input name="date" type="date" value="${escapeHTML(transfer?.date || draft.date || new Date().toISOString().slice(0, 10))}"></label>
-    <label>Catatan <span class="optional">(opsional)</span><input name="note" maxlength="80" value="${escapeHTML(transfer?.note || draft.note || "")}" placeholder="Contoh: isi e-wallet"></label>
-    <div class="transfer-preview"><span>Pratinjau</span><b>${from?.name || "Dompet asal"}: ${rupiah(fromBalance)} → ${rupiah(fromBalance - amount - fee)}<br>${to?.name || "Dompet tujuan"}: ${rupiah(toBalance)} → ${rupiah(toBalance + amount)}</b></div>
+    <div class="transfer-date-field"><span>Tanggal</span><input type="hidden" name="date" value="${escapeHTML(selectedDate)}"><button class="transfer-date-trigger" type="button" data-action="toggle-transfer-date" aria-haspopup="dialog" aria-expanded="${transferDatePickerOpen}" aria-label="Pilih tanggal transfer">${icon("calendar", 17)}<span>${dateLabel(new Date(`${selectedDate}T12:00:00`), { day: "numeric", month: "long", year: "numeric" })}</span>${icon("chevron", 16)}</button></div>
+    ${transferDatePickerOpen ? renderTransferDatePicker(selectedDate, transferDatePickerMonth) : ""}
+    <label>Catatan <span class="optional">(opsional)</span><input name="note" maxlength="80" value="${escapeHTML(draft.note ?? transfer?.note ?? "")}" placeholder="Contoh: isi e-wallet"></label>
+    <div class="transfer-preview"><span>Pratinjau</span><b>${escapeHTML(from?.name || "Dompet asal")}: ${rupiah(balances.fromBalance)} → ${rupiah(balances.fromAfter)}<br>${escapeHTML(to?.name || "Dompet tujuan")}: ${rupiah(balances.toBalance)} → ${rupiah(balances.toAfter)}</b></div>
     <p class="form-error" aria-live="polite">${escapeHTML(draft.error || "")}</p>
-    <div class="modal-actions">${transfer ? `<button class="danger-button" type="button" data-action="delete-transfer" data-id="${transfer.id}">${icon("trash", 17)} Hapus</button>` : ""}<button class="primary-button" type="submit" ${amount <= 0 ? "disabled" : ""}>${transfer ? "Simpan perubahan" : "Simpan transfer"}</button></div>
+    <div class="modal-actions">${transfer ? `<button class="danger-button" type="button" data-action="delete-transfer" data-id="${transfer.id}">${icon("trash", 17)} Hapus</button>` : ""}<button class="primary-button" type="submit" ${amount <= 0 || !balances.sufficient ? "disabled" : ""}>${transfer ? "Simpan perubahan" : "Simpan transfer"}</button></div>
   </form>`);
+}
+
+function renderTransferDatePicker(value, monthValue) {
+  const [year, month] = (monthValue || value).split("-").map(Number);
+  const firstDay = new Date(year, month - 1, 1).getDay();
+  const days = new Date(year, month, 0).getDate();
+  const cells = [
+    ...Array.from({ length: firstDay }, () => '<span class="transfer-date-empty"></span>'),
+    ...Array.from({ length: days }, (_, index) => {
+      const day = index + 1;
+      const date = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      return `<button type="button" class="transfer-date-day ${date === value ? "is-selected" : ""}" data-action="choose-transfer-date" data-transfer-date="${date}" aria-pressed="${date === value}">${day}</button>`;
+    }),
+  ];
+  return `<div class="transfer-date-picker" role="group" aria-label="Pilih tanggal transfer"><div class="transfer-date-head"><button type="button" data-action="transfer-date-prev" aria-label="Bulan sebelumnya">${icon("left", 17)}</button><b>${monthLabel(new Date(year, month - 1, 1))}</b><button type="button" data-action="transfer-date-next" aria-label="Bulan berikutnya">${icon("right", 17)}</button></div><div class="transfer-date-grid transfer-date-weekdays">${["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map((day) => `<span>${day}</span>`).join("")}</div><div class="transfer-date-grid">${cells.join("")}</div></div>`;
 }
 
 export function renderWalletsModal(ctx) {
