@@ -30,6 +30,21 @@ test("dompet lain tetap menjadi pilihan walau Beranda sedang menampilkan satu do
   assert.ok(html.includes('data-name="selectedWalletId" data-value="w3"'), "pemilih jatah harian kehilangan dompet lain");
 });
 
+test("peringatan semua dompet menyebut setiap dompet yang keluar jatah dan sisa harinya", () => {
+  const overWallets = [
+    wallet("w1", "Dompet 1", { status: "over", remainingDays: 6 }),
+    wallet("w2", "Dompet <2>", { status: "over", remainingDays: 3 }),
+    wallets[2],
+  ];
+  const html = renderHome(view({
+    homeBudget: { ...view().homeBudget, wallets: overWallets, status: "over" },
+  }));
+
+  assert.ok(html.includes("[Dompet 1]</b> Kamu keluar jatah. Uangmu sekarang cukup untuk sekitar 6 hari lagi."));
+  assert.ok(html.includes("[Dompet &lt;2&gt;]</b> Kamu keluar jatah. Uangmu sekarang cukup untuk sekitar 3 hari lagi."));
+  assert.ok(!html.includes("[Dompet 3]"), "dompet yang aman tidak muncul di peringatan");
+});
+
 test("rincian sisa dompet menampilkan saldo, bukan sisa jatah hari itu", () => {
   const html = renderHome(view({ showWalletBalances: true }));
   const detail = html.split('class="wallet-balance-list wallet-balance-detail"')[1].split("</section>")[0];

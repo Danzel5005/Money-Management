@@ -19,9 +19,13 @@ export function renderHome(view) {
   const selectedWallet = allWallets.find((wallet) => wallet.id === selectedWalletId) || scoped[0];
   const display = getWalletDisplay(selectedWallet);
   const fill = selectedWallet.dailyAllowance > 0 ? Math.min(100, Math.round(selectedWallet.spentToday / selectedWallet.dailyAllowance * 100)) : 0;
+  const overBudgetWarning = scoped
+    .filter((wallet) => wallet.status === "over")
+    .map((wallet) => `<span><b>[${escapeHTML(wallet.name)}]</b> Kamu keluar jatah. Uangmu sekarang cukup untuk sekitar ${wallet.remainingDays} hari lagi.</span>`)
+    .join("<br>");
 
   return `<div class="page-heading"><div class="greeting"><p class="eyebrow">RINGKASAN DOMPET</p><div class="greeting-line"><h1>${escapeHTML(greeting.header)}</h1><button class="icon-button pencil-button" type="button" data-action="edit-greeting" aria-label="Ubah teks sambutan">${icon("edit", 17)}</button></div><p class="muted">${escapeHTML(greeting.footer)}</p></div><div class="page-heading-actions">${selectField("homeWalletId", view.homeWalletId, walletChoices, { ariaLabel: "Pilih dompet untuk Beranda", className: "heading-select" })}<button class="text-button" data-action="settings">${icon("edit", 16)} Atur dompet</button></div></div>
-    ${budget.status === "over" ? `<div class="alert alert-over"><span class="alert-icon">!</span><p><b>Kamu keluar jatah.</b> Uangmu sekarang cukup untuk sekitar ${budget.remainingDays} hari lagi.</p></div>` : ""}
+    ${overBudgetWarning ? `<div class="alert alert-over"><span class="alert-icon">!</span><p>${overBudgetWarning}</p></div>` : ""}
     <div class="dashboard-grid">
       <section class="card balance-card">
         <div class="card-topline">

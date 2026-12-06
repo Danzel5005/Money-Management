@@ -676,7 +676,7 @@ h1, h2 { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); }
 
 @media (orientation: landscape) and (min-width: 761px) {
   .sidebar { overflow-y: auto; touch-action: pan-y; transition: width .18s ease, padding .18s ease; }
-  .sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+  .sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; margin-bottom: 15px; }
   .sidebar-head .brand { min-width: 0; }
   .main-content { transition: margin-left .18s ease; }
   .app-shell.sidebar-collapsed .sidebar { width: 76px; align-items: center; padding: 20px 14px; }
@@ -704,7 +704,7 @@ h1, h2 { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); }
 .balance-foot > span { min-width: 0; overflow-wrap: anywhere; }
 .wallet-balance-detail > div > span,
 .wallet-balance-detail > div > b { overflow-wrap: anywhere; white-space: normal; }
-.settings-button { width: 45px; height: 45px; min-width: 45px; min-height: 45px; flex: 0 0 45px; padding: 0; }
+.settings-button { width: 35px; height: 35px; min-width: 35px; min-height: 35px; flex: 0 0 35px; place-items: center; padding: 0; }
 
 @media (max-width: 760px) {
   .settings-button { display: inline-grid; }
