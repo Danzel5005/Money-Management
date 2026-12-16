@@ -1,10 +1,10 @@
 ﻿import { getWalletDailyAllowance, getWalletDisplay, getWalletStatus, getWorstStatus, toDateKey } from "./budget.js";
-import { dateLabel, escapeHTML, expenseRow, icon, monthLabel, rupiah, selectField, statusBadge } from "./ui.js";
+import { dateLabel, escapeHTML, expenseRow, icon, monthLabel, rupiah, selectField, statusBadge, walletStack } from "./ui.js";
 
 const sumAmount = (entries) => entries.reduce((sum, entry) => sum + entry.amount, 0);
 
 export function renderHome(view) {
-  const { state, today, homeBudget: budget, selectedWalletId , showWalletBalances, greeting } = view;
+  const { state, today, homeBudget: budget, selectedWalletId, greeting } = view;
   const scoped = budget.wallets;
   const ids = new Set(scoped.map((wallet) => wallet.id));
   const entries = state.expenses.filter((entry) => entry.type === "transfer"
@@ -13,9 +13,7 @@ export function renderHome(view) {
   const recentExpenses = entries.filter((item) => item.type === "expense").sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 4);
   const recentIncome = entries.filter((item) => item.type === "income").sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 4);
   const spentPercent = budget.totalSpent / Math.max(budget.totalBalance + budget.totalSpent - budget.totalIncome, 1);
-  // Pilihan dompet memakai daftar penuh agar dompet lain tetap bisa dipilih saat scope menyempit.
   const allWallets = view.allWallets;
-  const walletChoices = [{ value: "all", label: "Semua Dompet" }, ...allWallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))];
   const selectedWallet = allWallets.find((wallet) => wallet.id === selectedWalletId) || scoped[0];
   const display = getWalletDisplay(selectedWallet);
   const fill = selectedWallet.dailyAllowance > 0 ? Math.min(100, Math.round(selectedWallet.spentToday / selectedWallet.dailyAllowance * 100)) : 0;
@@ -24,13 +22,12 @@ export function renderHome(view) {
     .map((wallet) => `<span><b>[${escapeHTML(wallet.name)}]</b> Kamu keluar jatah. Uangmu sekarang cukup untuk sekitar ${wallet.remainingDays} hari lagi.</span>`)
     .join("<br>");
 
-  return `<div class="page-heading"><div class="greeting"><p class="eyebrow">RINGKASAN DOMPET</p><div class="greeting-line"><h1>${escapeHTML(greeting.header)}</h1><button class="icon-button pencil-button" type="button" data-action="edit-greeting" aria-label="Ubah teks sambutan">${icon("edit", 17)}</button></div><p class="muted">${escapeHTML(greeting.footer)}</p></div><div class="page-heading-actions">${selectField("homeWalletId", view.homeWalletId, walletChoices, { ariaLabel: "Pilih dompet untuk Beranda", className: "heading-select" })}<button class="text-button" data-action="settings">${icon("edit", 16)} Atur dompet</button></div></div>
+  return `<div class="page-heading"><div class="greeting"><p class="eyebrow">RINGKASAN DOMPET</p><div class="greeting-line"><h1>${escapeHTML(greeting.header)}</h1><button class="icon-button pencil-button" type="button" data-action="edit-greeting" aria-label="Ubah teks sambutan">${icon("edit", 17)}</button></div><p class="muted">${escapeHTML(greeting.footer)}</p></div><div class="page-heading-actions"><button class="text-button" data-action="settings">${icon("edit", 16)} Atur dompet</button></div></div>
     ${overBudgetWarning ? `<div class="alert alert-over"><span class="alert-icon">!</span><p>${overBudgetWarning}</p></div>` : ""}
     <div class="dashboard-grid">
       <section class="card balance-card">
         <div class="card-topline">
-          <span class="card-label">
-            SALDO ${view.homeWalletId === "all" ? "TOTAL" : "DOMPET"}</span>
+          <span class="card-label">TOTAL SALDO</span>
             <span class="balance-icon">${icon("wallet", 18)}</span>
     </div>
 
@@ -52,19 +49,12 @@ export function renderHome(view) {
     
     <div class="balance-progress">
       <i style="width:${Math.max(0, 100 - spentPercent * 100)}%"></i>
-    </div>
-    <button class="balance-wallet-toggle" type="button" data-action="toggle-wallet-balances">
-        ${showWalletBalances ? "Sembunyikan rincian dompet" : "Lihat sisa tiap dompet"}</button>${showWalletBalances ? `<div class="wallet-balance-list wallet-balance-detail">${scoped.map((wallet) => `<div><span>${escapeHTML(wallet.name)}</span><b>${rupiah(wallet.balance)}</b>${statusBadge(wallet.status)}</div>`).join("")}</div>` : ""}</section>
-      <section class="card quota-card"><div class="card-topline"><label class="quota-wallet-label"><span class="card-label">JATAH HARI INI</span>${selectField("selectedWalletId", selectedWallet.id, allWallets.map((wallet) => ({ value: wallet.id, label: wallet.name })), { ariaLabel: "Pilih dompet untuk melihat jatah harian" })}</label>${statusBadge(display.status)}</div><div class="quota-value">${rupiah(display.amount)}<small> ${display.isBalanceLimited ? "saldo" : "sisa"}</small></div><div class="quota-spent"><span>Jatah ${rupiah(selectedWallet.dailyAllowance)} Terpakai ${rupiah(selectedWallet.spentToday)}</span><b>${fill}%</b></div><div class="quota-track"><i class="fill-${display.status}" style="width:${fill}%"></i></div><div class="quota-foot"><span>${display.isBalanceLimited ? `Sisa jatah ${rupiah(selectedWallet.remainingToday)}` : display.label === "Lebih" ? `Melebihi ${rupiah(Math.abs(selectedWallet.remainingToday))}` : `Sisa ${rupiah(selectedWallet.remainingToday)}`}</span><span>${dateLabel(today, { day: "numeric", month: "short" })}</span></div><div class="quota-days">Perkiraan dompet ini cukup <b>${selectedWallet.remainingDays} hari lagi</b></div></section>
+    </div></section>
+      <div class="dashboard-full">${walletStack(view)}</div>
+      <section class="card quota-card dashboard-full"><div class="card-topline"><label class="quota-wallet-label"><span class="card-label">JATAH HARI INI</span>${selectField("selectedWalletId", selectedWallet.id, allWallets.map((wallet) => ({ value: wallet.id, label: wallet.name })), { ariaLabel: "Pilih dompet untuk melihat jatah harian" })}</label>${statusBadge(display.status)}</div><div class="quota-value">${rupiah(display.amount)}<small> ${display.isBalanceLimited ? "saldo" : "sisa"}</small></div><div class="quota-spent"><span>Jatah ${rupiah(selectedWallet.dailyAllowance)} Terpakai ${rupiah(selectedWallet.spentToday)}</span><b>${fill}%</b></div><div class="quota-track"><i class="fill-${display.status}" style="width:${fill}%"></i></div><div class="quota-foot"><span>${display.isBalanceLimited ? `Sisa jatah ${rupiah(selectedWallet.remainingToday)}` : display.label === "Lebih" ? `Melebihi ${rupiah(Math.abs(selectedWallet.remainingToday))}` : `Sisa ${rupiah(selectedWallet.remainingToday)}`}</span><span>${dateLabel(today, { day: "numeric", month: "short" })}</span></div><div class="quota-days">Perkiraan dompet ini cukup <b>${selectedWallet.remainingDays} hari lagi</b></div></section>
       <section class="card overview-card">
-      <div class="section-title"><h2>Jatah per dompet</h2><span class="period-chip">${scoped.length} dompet</span>
-      </div>${scoped.map((wallet) => { const item = getWalletDisplay(wallet); return `<div class="wallet-quota-row"><div class="wallet-quota-head"><b>${escapeHTML(wallet.name)}</b>${statusBadge(item.status)}</div>
-            <div class="wallet-quota-values">
-                <p><b>Jatah ${rupiah(wallet.dailyAllowance)}</b></p>
-                <p><b>Pakai ${rupiah(wallet.spentToday)}</b></p>
-                <p><b>Sisa ${rupiah(item.amount)}</b></p>
-            </div>
-      </div>`; }).join("")}<div class="overview-row"><span>Total pengeluaran</span><b>${rupiah(budget.totalSpent)}</b></div><div class="overview-row"><span>Total pemasukan</span><b>${rupiah(budget.totalIncome)}</b></div><div class="overview-row"><span>Kondisi hari ini</span>${statusBadge(budget.status)}</div></section>
+      <div class="section-title"><h2>Ringkasan hari ini</h2><span class="period-chip">${dateLabel(today, { day: "numeric", month: "short" })}</span>
+      </div><div class="overview-row"><span>Total pengeluaran</span><b>${rupiah(budget.totalSpent)}</b></div><div class="overview-row"><span>Total pemasukan</span><b>${rupiah(budget.totalIncome)}</b></div><div class="overview-row"><span>Kondisi hari ini</span>${statusBadge(budget.status)}</div></section>
       <section class="card recent-card"><div class="section-title"><h2>Pengeluaran terbaru</h2><button class="link-button" data-view="reports">Lihat semua ${icon("arrow", 15)}</button></div>${recentExpenses.length ? `<div class="expense-list compact-list">${recentExpenses.map((entry) => expenseRow(entry, state.wallets)).join("")}</div>` : `<div class="empty-inline"><span class="empty-icon">${icon("wallet", 21)}</span><div><b>Belum ada pengeluaran</b><small>Catat yang pertama, biar jatahmu terpantau.</small></div></div>`}</section>
       <section class="card recent-card"><div class="section-title"><h2>Pemasukan terbaru</h2><button class="link-button" data-view="reports">Lihat semua ${icon("arrow", 15)}</button></div>${recentIncome.length ? `<div class="expense-list compact-list">${recentIncome.map((entry) => expenseRow(entry, state.wallets)).join("")}</div>` : `<div class="empty-inline"><span class="empty-icon">${icon("wallet", 21)}</span><div><b>Belum ada pemasukan</b><small>Pemasukan yang kamu catat akan tampil di sini.</small></div></div>`}</section>
     </div>`;

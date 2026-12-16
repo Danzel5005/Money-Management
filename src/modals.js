@@ -1,23 +1,23 @@
 import { getTransferBalances, getWalletBalance, getWalletDisplay, toDateKey } from "./budget.js";
-import { dateLabel, escapeHTML, formatCurrencyInput, icon, modalShell, monthLabel, renderThemeChoice, renderTimePicker, rupiah, selectField, statusBadge, timeField } from "./ui.js";
+import { choiceField, dateLabel, escapeHTML, formatCurrencyInput, icon, modalShell, monthLabel, renderThemeChoice, renderTimePicker, rupiah, selectField, statusBadge, timeField } from "./ui.js";
 
 export function renderTransactionModal(ctx) {
   const { state, editingExpenseId, draft } = ctx;
   const expense = editingExpenseId ? state.expenses.find((item) => item.id === editingExpenseId) : null;
   const entryType = expense?.type || draft.entryType || "expense";
   const walletId = expense?.walletId || draft.walletId || state.wallets[0].id;
-  const category = expense?.category || draft.category || state.categories[entryType][0];  const wallet = state.wallets.find((item) => item.id === walletId) || state.wallets[0];
+  const category = expense?.category || draft.category || state.categories[entryType][0];
+  const wallet = state.wallets.find((item) => item.id === walletId) || state.wallets[0];
   const available = getWalletBalance(wallet, state.expenses.filter((entry) => entry.id !== editingExpenseId));
   const amount = Number(draft.amount || 0);
   const fromCapture = Boolean(draft.acId);
 
-  const content = `<form id="expense-form" class="form-stack" novalidate>
-    <div class="form-control"><span>Jenis transaksi</span>${selectField("entryType", entryType, [{ value: "expense", label: "Pengeluaran" }, { value: "income", label: "Pemasukan" }], { label: "Jenis transaksi" })}</div>
-    <div class="form-control"><span>Dompet</span>${selectField("walletId", walletId, state.wallets.map((item) => ({ value: item.id, label: item.name })), { label: "Dompet" })}</div>
-    <p class="available-note">Saldo tersedia <b>${rupiah(available)}</b> di ${escapeHTML(wallet.name)}</p>
-    <label>Nominal<div class="money-input"><span>Rp</span><input name="amount" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(expense?.amount ?? draft.amount ?? "")}" placeholder="10.000" required></div></label>
-    <div class="form-control"><span>Kategori</span>${selectField("category", category, state.categories[entryType].map((name) => ({ value: name, label: name })), { label: "Kategori" })}</div>
-    <label>Catatan <span class="optional">(opsional)</span><input name="note" maxlength="80" value="${escapeHTML(draft.note ?? expense?.note ?? "")}" placeholder="Contoh: makan siang"></label>
+  const content = `<form id="expense-form" class="form-stack transaction-form" novalidate>
+    <label class="amount-field">Nominal<div class="money-input transaction-amount"><span>Rp</span><input name="amount" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" autofocus data-currency-input value="${formatCurrencyInput(expense?.amount ?? draft.amount ?? "")}" placeholder="10.000" required></div></label>
+    <fieldset class="transaction-type-field"><legend>Jenis transaksi</legend>${choiceField("entryType", entryType, [{ value: "expense", label: "Pengeluaran" }, { value: "income", label: "Pemasukan" }], { ariaLabel: "Jenis transaksi", className: "segmented-control", optionClass: "segment" })}</fieldset>
+    <div class="form-control"><span>Kategori</span>${choiceField("category", category, state.categories[entryType].map((name) => ({ value: name, label: name })), { ariaLabel: "Kategori transaksi", className: "category-chip-field", optionClass: "chip" })}</div>
+    <div class="form-control transaction-wallet-field"><span>Dompet</span>${selectField("walletId", walletId, state.wallets.map((item) => ({ value: item.id, label: item.name })), { ariaLabel: "Pilih dompet transaksi", className: "transaction-wallet-select" })}<p class="available-note">Saldo tersedia <b>${rupiah(available)}</b> di ${escapeHTML(wallet.name)}</p></div>
+    <label class="note-field"><span>Catatan <span class="optional">(opsional)</span></span><input name="note" maxlength="80" value="${escapeHTML(draft.note ?? expense?.note ?? "")}" placeholder="Contoh: makan siang"></label>
     <p class="form-error" aria-live="polite">${escapeHTML(draft.error || "")}</p>
     <div class="modal-actions">${expense ? `<button class="danger-button" type="button" data-action="delete-expense" data-id="${expense.id}">${icon("trash", 17)} Hapus</button>` : ""}<button class="primary-button" type="submit" ${entryType === "expense" && amount > available ? "disabled" : ""}>${expense ? "Simpan perubahan" : "Simpan transaksi"}</button></div></form>`;
   return modalShell(expense ? "Edit transaksi" : fromCapture ? "Konfirmasi transaksi" : "Catat transaksi", "TRANSAKSI", content);
@@ -40,6 +40,9 @@ export function renderTransferModal(ctx) {
   const transferEffectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
   const selectedDate = draft.date || transfer?.date || toDateKey(new Date());
   const balances = getTransferBalances(state.wallets, transferEffectEntries, { fromWalletId: fromId, toWalletId: toId, amount, fee });
+  const transferError = draft.error || (amount > 0 && !balances.sufficient
+    ? `Saldo ${from?.name || "dompet asal"} tidak cukup untuk nominal dan biaya admin.`
+    : "");
   const fromOptions = state.wallets.filter((item) => item.id !== toId).map((item) => ({ value: item.id, label: item.name }));
   const toOptions = state.wallets.filter((item) => item.id !== fromId).map((item) => ({ value: item.id, label: item.name }));
 
@@ -49,18 +52,18 @@ export function renderTransferModal(ctx) {
 
   return modalShell(transfer ? "Edit transfer" : "Transfer antar dompet", "TRANSFER", `<form id="transfer-form" class="transfer-form" novalidate>
     <div class="transfer-wallets">
-      <div class="transfer-wallet-card"><span>DARI</span>${selectField("fromWalletId", fromId, fromOptions, { ariaLabel: "Dompet asal" })}<b>${from ? rupiah(balances.fromBalance) : ""}</b></div>
+      <div class="transfer-wallet-card"><span>DARI</span>${selectField("fromWalletId", fromId, fromOptions, { ariaLabel: "Dompet asal" })}<span class="transfer-balance-label">Saldo saat ini</span><b>${from ? rupiah(balances.fromBalance) : ""}</b></div>
       <button class="swap-button" type="button" data-action="swap-transfer" aria-label="Tukar dompet asal dan tujuan">${icon("swap", 19)}</button>
-      <div class="transfer-wallet-card"><span>KE</span>${selectField("toWalletId", toId, toOptions, { ariaLabel: "Dompet tujuan" })}<b>${to ? rupiah(balances.toBalance) : ""}</b></div>
+      <div class="transfer-wallet-card"><span>KE</span>${selectField("toWalletId", toId, toOptions, { ariaLabel: "Dompet tujuan" })}<span class="transfer-balance-label">Saldo saat ini</span><b>${to ? rupiah(balances.toBalance) : ""}</b></div>
     </div>
     <label>Nominal<div class="money-input transfer-money"><span>Rp</span><input name="amount" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(draft.amount ?? transfer?.amount ?? "")}" placeholder="1.500.000" required></div></label>
     <div class="quick-amounts"><button type="button" data-quick-amount="10000">+10rb</button><button type="button" data-quick-amount="50000">+50rb</button><button type="button" data-quick-amount="100000">+100rb</button><button type="button" data-quick-all="true">Semua saldo</button></div>
-    <details class="fee-details" ${fee ? "open" : ""}><summary>Biaya admin <span>${fee ? rupiah(fee) : "Rp0"}</span></summary><label>Biaya admin<div class="money-input"><span>Rp</span><input name="fee" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(fee)}" placeholder="0"></div></label><div class="quick-fees"><button type="button" data-fee="0">Rp0</button><button type="button" data-fee="1000">Rp1.000</button><button type="button" data-fee="2500">Rp2.500</button></div></details>
+    <details class="fee-details" ${fee ? "open" : ""}><summary><span>Biaya admin</span><b data-transfer-fee>${rupiah(fee)}</b></summary><label>Biaya admin<div class="money-input"><span>Rp</span><input name="fee" type="text" inputmode="numeric" data-currency-input value="${formatCurrencyInput(fee)}" placeholder="0"></div></label><div class="quick-fees"><button type="button" data-fee="0">Rp0</button><button type="button" data-fee="1000">Rp1.000</button><button type="button" data-fee="2500">Rp2.500</button></div></details>
     <div class="transfer-date-field"><span>Tanggal</span><input type="hidden" name="date" value="${escapeHTML(selectedDate)}"><button class="transfer-date-trigger" type="button" data-action="toggle-transfer-date" aria-haspopup="dialog" aria-expanded="${transferDatePickerOpen}" aria-label="Pilih tanggal transfer">${icon("calendar", 17)}<span>${dateLabel(new Date(`${selectedDate}T12:00:00`), { day: "numeric", month: "long", year: "numeric" })}</span>${icon("chevron", 16)}</button></div>
     ${transferDatePickerOpen ? renderTransferDatePicker(selectedDate, transferDatePickerMonth) : ""}
-    <label>Catatan <span class="optional">(opsional)</span><input name="note" maxlength="80" value="${escapeHTML(draft.note ?? transfer?.note ?? "")}" placeholder="Contoh: isi e-wallet"></label>
-    <div class="transfer-preview"><span>Pratinjau</span><b>${escapeHTML(from?.name || "Dompet asal")}: ${rupiah(balances.fromBalance)} → ${rupiah(balances.fromAfter)}<br>${escapeHTML(to?.name || "Dompet tujuan")}: ${rupiah(balances.toBalance)} → ${rupiah(balances.toAfter)}</b></div>
-    <p class="form-error" aria-live="polite">${escapeHTML(draft.error || "")}</p>
+    <label class="note-field"><span>Catatan <span class="optional">(opsional)</span></span><input name="note" maxlength="80" value="${escapeHTML(draft.note ?? transfer?.note ?? "")}" placeholder="Contoh: isi e-wallet"></label>
+    <div class="transfer-preview" aria-live="polite"><span>Saldo sebelum → sesudah transfer</span><b>${escapeHTML(from?.name || "Dompet asal")}: ${rupiah(balances.fromBalance)} → ${rupiah(balances.fromAfter)}<br>${escapeHTML(to?.name || "Dompet tujuan")}: ${rupiah(balances.toBalance)} → ${rupiah(balances.toAfter)}</b></div>
+    <p class="form-error" aria-live="polite">${escapeHTML(transferError)}</p>
     <div class="modal-actions">${transfer ? `<button class="danger-button" type="button" data-action="delete-transfer" data-id="${transfer.id}">${icon("trash", 17)} Hapus</button>` : ""}<button class="primary-button" type="submit" ${amount <= 0 || !balances.sufficient ? "disabled" : ""}>${transfer ? "Simpan perubahan" : "Simpan transfer"}</button></div>
   </form>`);
 }

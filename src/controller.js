@@ -1,6 +1,7 @@
 import "./fonts.css";
 import "./style.css";
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { App as CapacitorApp } from "@capacitor/app";
 import { CapacitorCalendar } from "@ebarooni/capacitor-calendar";
 import {
   buildNotificationSnapshot, calculateWalletsBudget, DEFAULT_CATEGORIES, DEFAULT_INCOME_CATEGORIES,
@@ -11,7 +12,7 @@ import {
   renderCategoriesModal, renderCategoryForm, renderConfirmation, renderGreetingModal,
   renderTransactionChoiceModal, renderTransactionModal, renderTransferModal, renderWalletForm, renderWalletsModal,
 } from "./modals.js";
-import { dateLabel, escapeHTML, icon, parseCurrencyInput, rupiah, sidebarSwipeTarget } from "./ui.js";
+import { choiceField, dateLabel, escapeHTML, icon, parseCurrencyInput, rupiah, sidebarSwipeTarget, walletStack } from "./ui.js";
 import { toExpenseEntry } from "./auto-capture.js";
 import { renderAutoCaptureSettings, renderInbox, renderOnboarding, renderParserTest } from "./auto-capture-view.js";
 
@@ -56,8 +57,10 @@ let greetingDraft = { header: "", footer: "" };
 let addTimeDraft = "12:00";
 let timePicker = null;
 let lastRenderedModal = null;
+let modalDirty = false;
 let modalDraft = {};
 let dragStart = null;
+let sheetGesture = null;
 let swipeOnCalendar = false;
 let sidebarGesture = null;
 let cardSwipe = null;
@@ -172,9 +175,16 @@ function render({ motion = "" } = {}) {
   };
   // Modal yang sama dirender ulang (time picker, pilih tema, dll): jaga posisi gulir
   // dan jangan putar ulang animasi, supaya tidak terasa "restart".
+  const enteringModal = Boolean(modalType) && modalType !== lastRenderedModal;
+  if (enteringModal) modalDirty = false;
   const prevCard = modalType ? app.querySelector(".modal-card") : null;
   const keepModal = Boolean(prevCard) && modalType === lastRenderedModal;
   const modalScroll = keepModal ? prevCard.scrollTop : 0;
+  // app.innerHTML rebuilds the whole page, which would otherwise throw the user
+  // back to the top on every toggle/date tap. Restore it after the swap, and keep
+  // the focused control focused so typing is not interrupted.
+  const restoreScroll = !modalType ? window.scrollY : 0;
+  const focus = captureFocus();
   app.innerHTML = `
     <div class="app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}">
       <aside class="sidebar">
@@ -203,7 +213,182 @@ function render({ motion = "" } = {}) {
       card.scrollTop = modalScroll;
     }
   }
+  if (restoreScroll) window.scrollTo(0, restoreScroll);
+  if (enteringModal && modalType === "transaction") {
+    app.querySelector('#expense-form [name="amount"]')?.focus({ preventScroll: true });
+  } else {
+    restoreFocus(focus);
+  }
 }
+
+app.addEventListener("touchstart", (event) => {
+  sheetGesture = null;
+  if (!modalType || !window.matchMedia("(max-width: 760px)").matches || event.touches.length !== 1) return;
+  if (!event.target.closest(".modal-head") || event.target.closest("button")) return;
+  const card = event.target.closest(".modal-card");
+  if (card) sheetGesture = { card, y: event.touches[0].clientY };
+}, { passive: true });
+
+app.addEventListener("touchmove", (event) => {
+  if (!sheetGesture || event.touches.length !== 1) return;
+  const delta = Math.max(0, event.touches[0].clientY - sheetGesture.y);
+  sheetGesture.card.classList.add("is-dragging");
+  sheetGesture.card.style.transform = `translateY(${delta}px)`;
+}, { passive: true });
+
+app.addEventListener("touchend", (event) => {
+  if (!sheetGesture) return;
+  const { card, y } = sheetGesture;
+  const delta = event.changedTouches[0].clientY - y;
+  sheetGesture = null;
+  card.classList.remove("is-dragging");
+  card.style.transition = "";
+  card.style.transform = "";
+  if (delta > 120) closeModal();
+}, { passive: true });
+
+app.addEventListener("touchcancel", () => {
+  if (!sheetGesture) return;
+  sheetGesture.card.classList.remove("is-dragging");
+  sheetGesture.card.style.transition = "";
+  sheetGesture.card.style.transform = "";
+  sheetGesture = null;
+}, { passive: true });
+
+function walletStackElement(expanded) {
+  const template = document.createElement("template");
+  template.innerHTML = walletStack({
+    allWallets: currentBudget().wallets,
+    homeWalletId,
+    showWalletBalances: expanded,
+  });
+  return template.content.querySelector(".wallet-stack");
+}
+
+function copyElement(target, source) {
+  for (const attribute of [...target.attributes]) target.removeAttribute(attribute.name);
+  for (const attribute of source.attributes) target.setAttribute(attribute.name, attribute.value);
+  target.replaceChildren(...[...source.childNodes].map((node) => node.cloneNode(true)));
+}
+
+function expandWalletStack() {
+  const section = app.querySelector("[data-wallet-stack-section]");
+  const stack = section?.querySelector("[data-wallet-stack]");
+  if (!stack || stack.classList.contains("is-expanded")) return;
+  const nextStack = walletStackElement(true);
+  const nextCards = [...nextStack.querySelectorAll(".wallet-card")];
+  const currentCard = stack.querySelector(".wallet-card");
+  if (!nextCards.length || !currentCard) return;
+
+  copyElement(currentCard, nextCards[0]);
+  const enteringCards = nextCards.slice(1).map((card) => {
+    card.classList.add("wallet-card-entering");
+    return card;
+  });
+  const peeks = [...nextStack.querySelectorAll(".wallet-peek")];
+  stack.replaceChildren(currentCard, ...enteringCards, ...peeks);
+  stack.classList.remove("is-stacked");
+  stack.classList.add("is-expanding");
+  showWalletBalances = true;
+  stack.getBoundingClientRect();
+  requestAnimationFrame(() => {
+    stack.classList.add("is-expanded");
+    stack.classList.remove("is-expanding");
+    stack.querySelectorAll(".wallet-card-entering").forEach((card) => card.classList.remove("wallet-card-entering"));
+  });
+}
+
+function collapseWalletStack(walletId = homeWalletId === "all" ? currentBudget().wallets[0]?.id : homeWalletId) {
+  const section = app.querySelector("[data-wallet-stack-section]");
+  const stack = section?.querySelector("[data-wallet-stack]");
+  if (!stack || !stack.classList.contains("is-expanded")) return;
+  const nextStack = walletStackElement(false);
+  const nextCard = nextStack.querySelector(`.wallet-card[data-id="${CSS.escape(walletId)}"]`) || nextStack.querySelector(".wallet-card");
+  const currentCard = stack.querySelector(`.wallet-card[data-id="${CSS.escape(walletId)}"]`) || stack.querySelector(".wallet-card");
+  if (!nextCard || !currentCard) return;
+
+  const index = [...stack.querySelectorAll(".wallet-card")].indexOf(currentCard);
+  copyElement(currentCard, nextCard);
+  currentCard.style.transition = "none";
+  currentCard.style.transform = `translateY(${16 + index * 76 - 30}px)`;
+  currentCard.getBoundingClientRect();
+  const peeks = [...nextStack.querySelectorAll(".wallet-peek")];
+  stack.replaceChildren(currentCard, ...peeks);
+  stack.classList.remove("is-expanded", "is-expanding");
+  if (currentBudget().wallets.length > 1) stack.classList.add("is-stacked");
+  else stack.classList.remove("is-stacked");
+  showWalletBalances = false;
+  requestAnimationFrame(() => {
+    currentCard.style.transition = "";
+    currentCard.style.transform = "";
+  });
+}
+
+/**
+ * Remembers enough about the focused control to find it again after
+ * app.innerHTML replaces the DOM, so a re-render never loses your place.
+ */
+function captureFocus() {
+  const el = document.activeElement;
+  if (!el || el === document.body || !app.contains(el)) return null;
+  const field = el.closest("[data-select]");
+  const name = el.getAttribute("name");
+  const action = el.dataset.action;
+  const id = el.dataset.id;
+  return {
+    name, action, id,
+    select: field?.dataset.select || null,
+    tag: el.tagName,
+    selectionStart: typeof el.selectionStart === "number" ? el.selectionStart : null,
+    value: el.value ?? null,
+  };
+}
+
+function restoreFocus(focus) {
+  if (!focus) return;
+  let el = null;
+  if (focus.select) el = app.querySelector(`[data-select="${focus.select}"] .select-trigger`);
+  else if (focus.name) el = app.querySelector(`[name="${focus.name}"]`);
+  else if (focus.action && focus.id) el = app.querySelector(`[data-action="${focus.action}"][data-id="${CSS.escape(focus.id)}"]`);
+  else if (focus.action) el = app.querySelector(`[data-action="${focus.action}"]`);
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  if (focus.selectionStart !== null && typeof el.setSelectionRange === "function") {
+    try { el.setSelectionRange(focus.selectionStart, focus.selectionStart); } catch { /* not a text input */ }
+  }
+}
+
+/** Light haptic for confirmations, deletions and toggles. Already used app-wide. */
+function haptic() {
+  try { navigator.vibrate?.(12); } catch { /* unsupported */ }
+}
+
+// ---------------------------------------------------------------------------
+// Android Back: picker -> sheet -> wallet stack -> Beranda -> exit.
+// Returns true when the press was consumed, so the app only closes at the root.
+// ---------------------------------------------------------------------------
+
+function handleBack() {
+  if (app.querySelector(".select-field.is-open")) { closeSelects(); return true; }
+  if (timePicker) { timePicker = null; rerenderModalInPlace(); return true; }
+  if (transferDatePickerOpen) { transferDatePickerOpen = false; render(); return true; }
+  if (modalType) { closeModal(); return true; }
+  if (showWalletBalances) { collapseWalletStack(); return true; }
+  if (activeView !== "home") { setView("home"); return true; }
+  return false;
+}
+
+if (Capacitor.isNativePlatform()) {
+  CapacitorApp.addListener("backButton", () => {
+    if (!handleBack()) CapacitorApp.exitApp();
+  });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (!handleBack()) return;
+  event.preventDefault();
+});
 
 /**
  * Render ulang HANYA isi modal yang sedang terbuka (time picker, tambah/hapus jam, dll).
@@ -368,18 +553,21 @@ window.addEventListener("resize", repositionOpenSelect);
 
 function applySelectChoice(field, value, label) {
   field.dataset.value = value;
-  field.querySelector(".select-trigger span").textContent = label;
-  field.querySelectorAll(".select-option").forEach((option) => {
+  const triggerLabel = field.querySelector(".select-trigger span");
+  if (triggerLabel) triggerLabel.textContent = label;
+  field.querySelectorAll(".select-option, [data-choice-option]").forEach((option) => {
     const selected = option.dataset.value === value;
     option.classList.toggle("is-selected", selected);
-    option.setAttribute("aria-selected", String(selected));
+    if (option.hasAttribute("aria-selected")) option.setAttribute("aria-selected", String(selected));
+    if (option.hasAttribute("aria-pressed")) option.setAttribute("aria-pressed", String(selected));
   });
 }
 
 function handleSelectChoice(name, value, field) {
-  const choice = field.querySelector(`.select-option[data-value="${CSS.escape(value)}"]`);
+  const choice = field.querySelector(`.select-option[data-value="${CSS.escape(value)}"], [data-choice-option][data-value="${CSS.escape(value)}"]`);
   applySelectChoice(field, value, choice?.textContent.trim() || value);
   closeSelects();
+  if (field.closest("#expense-form, #transfer-form")) modalDirty = true;
   if (name === "homeWalletId") { homeWalletId = value; state.homeWalletId = value; saveState(); render(); }
   else if (name === "reportWalletId") { reportWalletId = value; state.reportWalletId = value; saveState(); render(); }
   else if (name === "selectedWalletId") { selectedWalletId = value; render(); }
@@ -428,8 +616,11 @@ function refreshExpenseForm(changed) {
     const entryType = selectValue(form, "entryType") || "expense";
     const categories = state.categories[entryType] || [];
     const field = form.querySelector('[data-select="category"]');
-    field.querySelector(".select-menu").innerHTML = categories.map((category) => `<button type="button" class="select-option ${category === state.categories[entryType][0] ? "is-selected" : ""}" role="option" aria-selected="${category === state.categories[entryType][0]}" data-action="select-choose" data-name="category" data-value="${escapeHTML(category)}">${escapeHTML(category)}</button>`).join("");
-    applySelectChoice(field, categories[0], categories[0]);
+    const template = document.createElement("template");
+    template.innerHTML = choiceField("category", categories[0], categories.map((name) => ({ value: name, label: name })), {
+      ariaLabel: "Kategori transaksi", className: "category-chip-field", optionClass: "chip",
+    });
+    field.replaceWith(template.content.firstElementChild);
   }
   updateExpenseValidation();
 }
@@ -464,7 +655,8 @@ function updateTransferValidation() {
   const validation = transferValidation(transferDraft);
   const effectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
   const balances = getTransferBalances(state.wallets, effectEntries, transferDraft);
-  if (error) error.textContent = validation || (!balances.sufficient ? "Saldo asal atau tujuan tidak boleh minus setelah transfer." : "");
+  const from = state.wallets.find((wallet) => wallet.id === transferDraft.fromWalletId);
+  if (error) error.textContent = validation || (!balances.sufficient ? `Saldo ${from?.name || "dompet asal"} tidak cukup untuk nominal dan biaya admin.` : "");
   if (submit) submit.disabled = Boolean(validation) || !balances.sufficient;
   const preview = form.querySelector(".transfer-preview b");
   if (preview) {
@@ -473,6 +665,8 @@ function updateTransferValidation() {
     const effectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
     preview.innerHTML = `${escapeHTML(from?.name || "Dompet asal")}: ${rupiah(balances.fromBalance)} → ${rupiah(balances.fromAfter)}<br>${escapeHTML(to?.name || "Dompet tujuan")}: ${rupiah(balances.toBalance)} → ${rupiah(balances.toAfter)}`;
   }
+  const feeSummary = form.querySelector("[data-transfer-fee]");
+  if (feeSummary) feeSummary.textContent = rupiah(transferDraft.fee);
 }
 
 // ---------------------------------------------------------------------------
@@ -480,6 +674,8 @@ function updateTransferValidation() {
 // ---------------------------------------------------------------------------
 
 function closeModal() {
+  if (modalDirty && !window.confirm("Perubahan belum disimpan. Buang perubahan ini?")) return;
+  modalDirty = false;
   const backdrop = app.querySelector(".modal-backdrop");
   const finish = () => {
     modalType = "";
@@ -487,6 +683,7 @@ function closeModal() {
     editingTransferId = null;
     transferDraft = null;
     transferDatePickerOpen = false;
+    modalDirty = false;
     confirmationAction = null;
     render();
   };
@@ -587,6 +784,7 @@ async function toggleMonitoredApp(packageName) {
   try {
     await AutoCapture.setMonitoredApp({ packageName, enabled: !app_.enabled });
     app_.enabled = !app_.enabled;
+    haptic();
     if (modalType) render();
     else refreshAutoCaptureUi();
     // Turning the first app on should reveal the inbox immediately.
@@ -1369,6 +1567,7 @@ app.addEventListener("click", (event) => {
   if (target.dataset.quickAmount || target.dataset.quickAll || target.dataset.fee !== undefined) {
     const form = app.querySelector("#transfer-form");
     if (!form) return;
+    modalDirty = true;
     if (target.dataset.quickAmount) {
       const amountInput = form.querySelector('[name="amount"]');
       const current = parseCurrencyInput(amountInput.value);
@@ -1405,12 +1604,26 @@ app.addEventListener("click", (event) => {
     openExpense();
   } else if (target.dataset.action === "open-transfer") {
     openTransfer();
-  } else if (target.dataset.action === "toggle-wallet-balances") {
-    showWalletBalances = !showWalletBalances;
-    render();
+  } else if (target.dataset.action === "wallet-stack-open") {
+    expandWalletStack();
+  } else if (target.dataset.action === "wallet-stack-pick") {
+    if (showWalletBalances) {
+      const changed = homeWalletId !== target.dataset.id;
+      if (changed) {
+        homeWalletId = target.dataset.id;
+        state.homeWalletId = homeWalletId;
+        saveState();
+      }
+      collapseWalletStack(homeWalletId);
+      if (changed) {
+        const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320;
+        window.setTimeout(() => render(), delay);
+      }
+    }
   } else if (target.dataset.action === "swap-transfer") {
     const form = app.querySelector("#transfer-form");
     if (!form) return;
+    modalDirty = true;
     const from = selectValue(form, "fromWalletId");
     const to = selectValue(form, "toWalletId");
     transferDraft = {
@@ -1438,6 +1651,7 @@ app.addEventListener("click", (event) => {
   } else if (target.dataset.action === "choose-transfer-date") {
     const form = app.querySelector("#transfer-form");
     if (!form) return;
+    modalDirty = true;
     transferDraft = {
       fromWalletId: selectValue(form, "fromWalletId"),
       toWalletId: selectValue(form, "toWalletId"),
@@ -1534,6 +1748,7 @@ app.addEventListener("click", (event) => {
     saveState();
     showToast("Teks sambutan kembali ke default.");
   } else if (target.dataset.action === "toggle-notifications") {
+    haptic();
     state.notifications.enabled = !state.notifications.enabled;
     saveState();
     rerenderModalInPlace();
@@ -1599,6 +1814,7 @@ function shiftCalendarMonth(delta) {
 function runConfirmation() {
   const confirmation = confirmationAction;
   if (!confirmation) return;
+  haptic();
   confirmationAction = null;
   modalType = "wallets";
   if (confirmation.action === "delete-pending") {
@@ -1881,6 +2097,7 @@ app.addEventListener("submit", (event) => {
 // ---------------------------------------------------------------------------
 
 app.addEventListener("input", (event) => {
+  if (event.target.closest(".modal-card form")) modalDirty = true;
   if (event.target.matches("[data-currency-input]")) {
     const digits = String(event.target.value).replace(/\D/g, "");
     event.target.value = digits ? new Intl.NumberFormat("id-ID").format(Number(digits)) : "";

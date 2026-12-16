@@ -1,4 +1,4 @@
-import { formatRupiah } from "./budget.js";
+import { formatRupiah, getWalletDisplay } from "./budget.js";
 
 export const labels = {
   safe: ["Aman", "✓"],
@@ -55,6 +55,93 @@ export function statusBadge(status) {
   return `<span class="status status-${status}"><span aria-hidden="true">${symbol}</span>${text}</span>`;
 }
 
+// Six gradients live in CSS as --wallet-1..6; this only picks one. Hashing the id
+// keeps a dompet's colour stable when other dompet are added or removed.
+export function walletGradient(id = "") {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return `var(--wallet-${(hash % 6) + 1})`;
+}
+
+const monogram = (name = "") => {
+  const words = String(name).trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[1][0] : String(words[0] || "?").slice(0, 2);
+  return escapeHTML(letters.toUpperCase());
+};
+
+/**
+ * "Dompet saya": one card per dompet, collapsed into a stack that fans open.
+ * The stack only exists with more than one dompet — a single card is just a card.
+ * Peeks are decorative plates, never focusable or announced.
+ */
+export function walletStack(view) {
+  const { allWallets, homeWalletId, showWalletBalances } = view;
+  if (!allWallets.length) return "";
+  const byId = new Map(allWallets.map((wallet) => [wallet.id, wallet]));
+  const frontId = homeWalletId !== "all" && byId.has(homeWalletId) ? homeWalletId : allWallets[0].id;
+  // Front card first, the rest keep their stored order behind it.
+  const ordered = [byId.get(frontId), ...allWallets.filter((wallet) => wallet.id !== frontId)].filter(Boolean);
+  const extra = Math.max(0, ordered.length - 4);
+  const multi = ordered.length > 1;
+  const expanded = showWalletBalances && multi;
+
+  const card = (wallet, index) => {
+    const display = getWalletDisplay(wallet);
+    const selected = wallet.id === frontId;
+    const balance = wallet.balance;
+    const face = `--wallet-face: ${walletGradient(wallet.id)}`;
+    const monogramMark = `<span class="wallet-monogram" aria-hidden="true">${monogram(wallet.name)}</span>`;
+
+    if (expanded) {
+      // Only the final card shows its details; the earlier cards expose a header.
+      return `<button type="button" class="wallet-card is-fan${selected ? " is-front" : ""}"
+        style="${face}" data-action="wallet-stack-pick" data-id="${escapeHTML(wallet.id)}"
+        aria-pressed="${selected}"${selected ? ' aria-expanded="true"' : ""} aria-label="${escapeHTML(wallet.name)}, ${rupiah(balance)}${selected ? ", terpilih, semua dompet terbuka" : ""}">
+        <span class="wallet-fan-head"><span class="wallet-card-name"><b>${escapeHTML(wallet.name)}</b><span class="wallet-card-balance${balance < 0 ? " is-negative" : ""}">${rupiah(balance)}</span></span>${monogramMark}</span>
+        ${index === allWallets.length - 1 ? `<span class="wallet-fan-body">${walletCardFoot({ wallet, display })}</span>` : ""}
+      </button>`;
+    }
+
+    // Collapsed: one real card. Everything else is a painted plate behind it.
+    if (index > 0) return "";
+    return `<button type="button" class="wallet-card is-front" style="${face}"
+      data-action="${multi ? "wallet-stack-open" : "wallet-stack-pick"}" data-id="${escapeHTML(wallet.id)}"
+      ${multi ? 'aria-expanded="false"' : `aria-pressed="${selected}"`} aria-label="${escapeHTML(wallet.name)}, ${rupiah(balance)}${multi ? ". Ketuk untuk melihat semua dompet." : ""}">
+      <span class="wallet-card-top"><span class="wallet-card-name"><b>${escapeHTML(wallet.name)}</b><span class="wallet-card-balance${balance < 0 ? " is-negative" : ""}">${rupiah(balance)}</span></span>${monogramMark}</span>
+      ${walletCardFoot({ wallet, display })}
+    </button>`;
+  };
+
+  // Decor plates for the collapsed stack: pure geometry, no text, no focus.
+  const peeks = !expanded && multi
+    ? [1, 2, 3].slice(0, Math.min(3, ordered.length - 1)).map((depth) => {
+      const wallet = ordered[depth];
+      return `<span class="wallet-peek is-behind-${depth}" aria-hidden="true" style="--wallet-face: ${walletGradient(wallet.id)}"></span>`;
+    }).join("")
+    : "";
+
+  return `<section class="wallet-stack-section" data-wallet-stack-section aria-labelledby="wallet-stack-title">
+    <div class="wallet-stack-head">
+      <h2 id="wallet-stack-title">Dompet saya</h2>
+      <span class="wallet-stack-count">${ordered.length} dompet${extra ? ` · +${extra}` : ""}</span>
+    </div>
+    <div class="wallet-stack${expanded ? " is-expanded" : multi ? " is-stacked" : ""}" data-wallet-stack id="wallet-stack-list">${card(ordered[0], 0)}${expanded ? ordered.slice(1).map((wallet, index) => card(wallet, index + 1)).join("") : ""}${peeks}</div>
+  </section>`;
+}
+
+function walletCardFoot({ wallet, display }) {
+  const [statusText, statusSymbol] = labels[display.status];
+  const allowanceLeft = display.isBalanceLimited ? wallet.balance : wallet.remainingToday;
+  return `<span class="wallet-card-foot">
+    <span>${walletFootText({ wallet, display, allowanceLeft })}</span>
+    <span class="wallet-card-status"><span aria-hidden="true">${statusSymbol}</span>${statusText}</span>
+  </span>`;
+}
+
+function walletFootText({ wallet, display, allowanceLeft = display.isBalanceLimited ? wallet.balance : wallet.remainingToday }) {
+  return `Cukup <b>${wallet.remainingDays} hari</b> · sisa jatah <b>${rupiah(allowanceLeft)}</b>`;
+}
+
 export function expenseRow(expense, wallets) {
   if (expense.type === "transfer") {
     const from = wallets.find((item) => item.id === expense.fromWalletId);
@@ -80,6 +167,13 @@ export function selectField(name, value, options, { label, ariaLabel, className 
     <button type="button" class="select-trigger" data-action="select-toggle" data-name="${name}" aria-haspopup="listbox" aria-expanded="false" aria-label="${escapeHTML(ariaLabel || label || name)}"><span>${escapeHTML(current?.label ?? "")}</span>${icon("chevron", 15)}</button>
     <div class="select-menu" role="listbox" aria-label="${escapeHTML(ariaLabel || label || name)}">${options.map((option) => `<button type="button" class="select-option ${String(option.value) === String(value) ? "is-selected" : ""}" role="option" aria-selected="${String(option.value) === String(value)}" data-action="select-choose" data-name="${name}" data-value="${escapeHTML(option.value)}">${escapeHTML(option.label)}${String(option.value) === String(value) ? icon("check", 15) : ""}</button>`).join("")}</div>
   </div>`;
+}
+
+export function choiceField(name, value, options, { ariaLabel, className = "", optionClass = "chip" } = {}) {
+  return `<div class="select-field ${className}" data-select="${name}" data-value="${escapeHTML(String(value))}" role="group" aria-label="${escapeHTML(ariaLabel || name)}">${options.map((option) => {
+    const selected = String(option.value) === String(value);
+    return `<button type="button" class="${optionClass} choice-option${selected ? " is-selected" : ""}" data-choice-option data-action="select-choose" data-name="${escapeHTML(name)}" data-value="${escapeHTML(String(option.value))}" aria-pressed="${selected}">${escapeHTML(option.label)}</button>`;
+  }).join("")}</div>`;
 }
 /**
  * A themed time control. Replaces <input type="time"> so the picker matches the

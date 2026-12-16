@@ -25,6 +25,12 @@ test("transaction modal renders for income and expense entries", () => {
     assert.ok(html.includes('id="expense-form"'));
     assert.ok(html.includes(`data-value="${entryType}"`));
     assert.ok(html.includes("Saldo tersedia"));
+    assert.ok(html.includes('inputmode="numeric" enterkeyhint="done" autocomplete="off" autofocus'));
+    assert.ok(html.includes('data-select="entryType"'));
+    assert.ok(html.includes('data-select="category"'));
+    assert.ok(html.includes('class="segment choice-option'));
+    assert.ok(html.includes('class="chip choice-option'));
+    assert.ok(html.indexOf('name="amount"') < html.indexOf("Jenis transaksi"), "nominal harus menjadi kontrol pertama");
   }
 });
 
@@ -48,4 +54,19 @@ test("editing transfer honors swapped wallets and renders themed date picker", (
   assert.ok(html.includes('data-action="choose-transfer-date"'));
   assert.ok(!html.includes('type="date"'));
   assert.ok(html.includes('value="Catatan baru"'));
+  assert.ok(html.includes("Saldo sebelum → sesudah transfer"));
+  assert.ok(html.includes('data-transfer-fee'));
+});
+
+test("transfer dengan saldo tidak cukup memberi pesan spesifik dan menonaktifkan simpan", () => {
+  const html = renderTransferModal({
+    state,
+    editingTransferId: null,
+    transferDraft: { fromWalletId: "bank", toWalletId: "ewallet", amount: 2_000_000, fee: 10_000 },
+    transferDatePickerOpen: false,
+    transferDatePickerMonth: "2026-12",
+  });
+
+  assert.ok(html.includes("Saldo Bank tidak cukup untuk nominal dan biaya admin."));
+  assert.match(html, /<button class="primary-button" type="submit" disabled>/);
 });
