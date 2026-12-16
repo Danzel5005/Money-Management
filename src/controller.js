@@ -64,6 +64,7 @@ let autoCapture = { loading: false, loaded: false, transactions: [], permission:
 let autoCaptureDebugEnabled = false;
 let currentTheme = loadTheme();
 let undoAction = null;
+const acceptingCaptures = new Set();
 let sidebarCollapsed = state.sidebarCollapsed === true;
 
 function validTimes(times) {
@@ -95,14 +96,21 @@ function loadState() {
   return merged;
 }
 
+// Mengembalikan true bila data benar-benar tersimpan di perangkat.
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    syncNotifications();
   } catch (error) {
     console.error("Data Dompet Jatah tidak dapat disimpan.", error);
     showToast("Penyimpanan gagal. Periksa ruang perangkat.");
+    return false;
   }
+  try {
+    syncNotifications();
+  } catch (error) {
+    console.error("Jadwal notifikasi tidak dapat diperbarui.", error);
+  }
+  return true;
 }
 
 function loadTheme() {
@@ -663,6 +671,11 @@ function openAutoCaptureSettings() {
  * If that fails the claim is reverted so the capture is never lost.
  */
 async function acceptCapture(id) {
+  // Tap ganda / geser + tap pada baris yang sama tidak boleh berjalan bersamaan.
+  if (acceptingCaptures.has(id)) return;
+  acceptingCaptures.add(id);
+  let saved = false;
+  const revert = () => AutoCapture.revertAccept({ id }).catch((error) => console.error("Konfirmasi tidak dapat dikembalikan.", error));
   try {
     const { accepted, transaction } = await AutoCapture.acceptTransaction({ id });
     if (!accepted || !transaction) {
@@ -672,13 +685,13 @@ async function acceptCapture(id) {
     }
     const walletId = state.wallets[0]?.id;
     if (!walletId) {
-      await AutoCapture.revertAccept({ id });
+      await revert();
       showToast("Buat dompet terlebih dahulu.");
       return;
     }
     const category = resolveAutoCategory(transaction);
     if (!category) {
-      await AutoCapture.revertAccept({ id });
+      await revert();
       showToast("Kategori transaksi tidak tersedia.");
       return;
     }
@@ -688,18 +701,31 @@ async function acceptCapture(id) {
       const wallet = state.wallets.find((item) => item.id === walletId);
       const available = getWalletBalance(wallet, state.expenses);
       if (entry.amount > available) {
-        await AutoCapture.revertAccept({ id });
-        showToast(`Nominal melebihi saldo ${rupiah(available)} di ${wallet.name}. Ubah dulu nominalnya.`);
+        await revert();
+        showToast("Nominal melebihi saldo " + rupiah(available) + " di " + wallet.name + ". Ubah dulu nominalnya.");
         return;
       }
     }
 
+    const previousExpenses = state.expenses;
     state.expenses = [...state.expenses, entry];
-    saveState();
-    if (entry.type === "expense") {
-      AutoCapture.learnMerchantRule({ merchant: entry.note, category }).catch((error) => console.error("Aturan merchant tidak tersimpan.", error));
+    if (!saveState()) {
+      // Gagal menyimpan: batalkan di memori dan kembalikan ke kotak masuk, jangan hilang.
+      state.expenses = previousExpenses;
+      await revert();
+      return;
     }
+    saved = true;
     undoAction = { type: "accept", pendingId: id, expenseId: entry.id };
+
+    // Berurutan (bukan bersamaan dengan loadAutoCapture) agar akses database native tidak berebut.
+    if (entry.type === "expense") {
+      try {
+        await AutoCapture.learnMerchantRule({ merchant: entry.note, category });
+      } catch (error) {
+        console.error("Aturan merchant tidak tersimpan.", error);
+      }
+    }
     await loadAutoCapture({ silent: true });
     // The toast markup lives inside the re-rendered tree, so render first and
     // show the undo toast afterwards. Showing it first would be wiped by render().
@@ -707,8 +733,20 @@ async function acceptCapture(id) {
     showUndoToast(entry.type === "income" ? "Pemasukan tersimpan." : "Pengeluaran tersimpan.");
   } catch (error) {
     console.error("Transaksi tidak dapat dikonfirmasi.", error);
-    await AutoCapture.revertAccept({ id }).catch(() => {});
-    showToast("Transaksi gagal disimpan.");
+    if (saved) {
+      // Sudah tercatat. Jangan dikembalikan ke kotak masuk (akan terhitung dua kali).
+      try {
+        await loadAutoCapture({ silent: true });
+      } catch (reloadError) {
+        console.error("Kotak konfirmasi tidak dapat diperbarui.", reloadError);
+      }
+      showToast("Transaksi tersimpan.");
+    } else {
+      await revert();
+      showToast("Transaksi gagal disimpan.");
+    }
+  } finally {
+    acceptingCaptures.delete(id);
   }
 }
 

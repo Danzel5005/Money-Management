@@ -15,7 +15,7 @@ const row = (overrides = {}) => ({
 });
 
 test("every verified provider has a distinct package name", () => {
-  assert.equal(AUTO_CAPTURE_PROVIDERS.length, 8);
+  assert.equal(AUTO_CAPTURE_PROVIDERS.length, 9);
   const packages = AUTO_CAPTURE_PROVIDERS.map((item) => item.packageName);
   assert.equal(new Set(packages).size, packages.length);
 });

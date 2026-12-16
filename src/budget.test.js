@@ -96,7 +96,7 @@ test("legacy migration keeps wallet settings and attaches old transactions", () 
   assert.deepEqual(migrated.categories.expense, ["Makanan", "Lainnya"]);
 });
 
-test("multiple wallets add balances and daily allowances before estimating remaining days", () => {
+test("multiple wallets add balances and daily allowances; remaining days sum each wallet", () => {
   const wallets = [
     { id: "cash", amount: 60_000, dailyAllowance: 10_000 },
     { id: "bank", amount: 40_000, dailyAllowance: 10_000 },
@@ -108,8 +108,8 @@ test("multiple wallets add balances and daily allowances before estimating remai
   const result = calculateWalletsBudget(wallets, expenses, new Date(2026, 10, 7));
   assert.equal(result.dailyAllowance, 20_000);
   assert.equal(result.totalBalance, 90_000);
-  assert.equal(result.remainingDays, 3);
-  assert.equal(result.expectedExhaustionDate.toDateString(), new Date(2026, 10, 10).toDateString());
+  assert.equal(result.remainingDays, 6);
+  assert.equal(result.expectedExhaustionDate.toDateString(), new Date(2026, 10, 13).toDateString());
 });
 
 test("special-category spending reduces wallet balance but not daily quota usage", () => {
@@ -240,4 +240,19 @@ test("notification snapshot keeps one raw entry per wallet so alarm time can for
   assert.equal(snapshot.wallets.length, 2);
   assert.deepEqual(Object.keys(snapshot.wallets[0]).sort(), ["balance", "dailyAllowance", "name", "spentToday"]);
   assert.equal(snapshot.wallets[0].balance, 5_000);
+});
+
+test("Semua Dompet menjumlahkan sisa hari tiap dompet", () => {
+  const now = new Date(2026, 10, 7);
+  const wallets = [
+    { id: "a", amount: 100_000, dailyAllowance: 10_000 },
+    { id: "b", amount: 35_000, dailyAllowance: 10_000 },
+    { id: "c", amount: 5_000, dailyAllowance: 10_000 },
+  ];
+  const result = calculateWalletsBudget(wallets, [], now);
+  assert.deepEqual(result.wallets.map((wallet) => wallet.remainingDays), [9, 2, 0]);
+  assert.equal(result.remainingDays, 11);
+  assert.equal(result.expectedExhaustionDate.toDateString(), new Date(2026, 10, 18).toDateString());
+  // Satu dompet tetap memakai angkanya sendiri.
+  assert.equal(scopeWalletBudget(result, "b", now).remainingDays, 2);
 });

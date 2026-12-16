@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderTransferModal } from "./modals.js";
+import { renderTransactionModal, renderTransferModal } from "./modals.js";
 
 const state = {
+  categories: { expense: ["Makanan"], income: ["Gaji"] },
   wallets: [
     { id: "bank", name: "Bank", amount: 1_000_000 },
     { id: "ewallet", name: "E-Wallet", amount: 100_000 },
@@ -12,6 +13,20 @@ const state = {
     { id: "fee", type: "expense", walletId: "bank", amount: 1_000, linkedTransferId: "transfer" },
   ],
 };
+
+test("transaction modal renders for income and expense entries", () => {
+  for (const entryType of ["income", "expense"]) {
+    const html = renderTransactionModal({
+      state,
+      editingExpenseId: null,
+      draft: { entryType },
+    });
+
+    assert.ok(html.includes('id="expense-form"'));
+    assert.ok(html.includes(`data-value="${entryType}"`));
+    assert.ok(html.includes("Saldo tersedia"));
+  }
+});
 
 test("editing transfer honors swapped wallets and renders themed date picker", () => {
   const html = renderTransferModal({

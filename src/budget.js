@@ -274,7 +274,9 @@ export function calculateWalletsBudget(wallets, expenses = [], date = new Date()
     .reduce((sum, entry) => sum + entry.amount, 0);
   const totalSpent = expenses.filter((entry) => entry.type === "expense").reduce((sum, entry) => sum + entry.amount, 0);
   const totalIncome = expenses.filter((entry) => entry.type === "income").reduce((sum, entry) => sum + entry.amount, 0);
-  const remainingDays = calculateRemainingDays(totalBalance, dailyAllowance);
+  // Gabungan = sisa hari Dompet 1 + Dompet 2 + ... (bukan saldo total dibagi jatah total),
+  // supaya angkanya sama dengan yang tampil di kartu tiap dompet.
+  const remainingDays = walletBudgets.reduce((sum, wallet) => sum + wallet.remainingDays, 0);
   const expectedExhaustionDate = new Date(date);
   expectedExhaustionDate.setDate(expectedExhaustionDate.getDate() + remainingDays);
   const remainingToday = dailyAllowance - spentToday;

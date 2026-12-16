@@ -1,4 +1,4 @@
-import { getTransferBalances, getWalletDisplay, toDateKey } from "./budget.js";
+import { getTransferBalances, getWalletBalance, getWalletDisplay, toDateKey } from "./budget.js";
 import { dateLabel, escapeHTML, formatCurrencyInput, icon, modalShell, monthLabel, renderThemeChoice, renderTimePicker, rupiah, selectField, statusBadge, timeField } from "./ui.js";
 
 export function renderTransactionModal(ctx) {
