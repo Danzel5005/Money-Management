@@ -1,3 +1,4 @@
+import "./fonts.css";
 import "./style.css";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { CapacitorCalendar } from "@ebarooni/capacitor-calendar";
