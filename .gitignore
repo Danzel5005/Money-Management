@@ -3,6 +3,9 @@
 tools/parity/out/
 tools/parity/before*/
 tools/parity/stage*/
+tools/parity/orig/
+tools/parity/final/
+tools/parity/run*/
 tmp-*.log
 tmp-probe.cjs
 src/*.orig.js
