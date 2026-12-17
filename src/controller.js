@@ -1,20 +1,33 @@
 import "./fonts.css";
 import "./style.css";
-import { AutoCapture, CapacitorApp, CapacitorCalendar, DailyNotifications, FinanceExport, isNativePlatform } from "./native.js";
-import { dateLabel, escapeHTML, formatCurrencyInput, icon, parseCurrencyInput, permissionStatus, rupiah, sidebarSwipeTarget, walletStack } from "./ui.js";
+import { CapacitorApp, isNativePlatform } from "./native.js";
+import { AutoCapture, DailyNotifications, FinanceExport } from "./native.js";
+import { app, showToast } from "./dom.js";
+import { dateLabel, formatCurrencyInput, escapeHTML, icon, parseCurrencyInput, permissionStatus, rupiah, sidebarSwipeTarget, walletStack } from "./ui.js";
+import { renderAutoCaptureSettings, renderParserTest } from "./auto-capture-view.js";
+import { backupSummary } from "./backup.js";
+import { renderBackupModal } from "./backup-view.js";
 import { renderCalendar, renderHome, renderReports } from "./views.js";
 import {
   renderCategoriesModal, renderCategoryForm, renderConfirmation, renderGreetingModal,
   renderTransactionChoiceModal, renderTransactionModal, renderTransferModal, renderWalletForm, renderWalletsModal,
 } from "./modals.js";
-import { toExpenseEntry } from "./auto-capture.js";
-import { renderAutoCaptureSettings, renderInbox, renderOnboarding, renderParserTest } from "./auto-capture-view.js";
-import { backupFilename, backupSummary, createBackup, parseBackup, serializeBackup } from "./backup.js";
-import { renderBackupModal } from "./backup-view.js";
 import { DEFAULT_GREETING, DEFAULT_NOTIFICATION_TIMES, VIEWS, acceptingCaptures, autoCapture, currentBudget, greetingText, normaliseState, saveState, setAfterSave, state, ui } from "./store.js";
-import { app, showToast } from "./dom.js";
-import { applyFont, applyTheme, initAppearance, setFont, setTheme } from "./appearance.js";
-import { buildNotificationSnapshot, getTransferBalances, getWalletBalance, getWalletDailyAllowance, replaceTransferEntries, scopeWalletBudget, toDateKey, transferValidation } from "./budget.js";
+import { getTransferBalances, getWalletBalance, getWalletDailyAllowance, replaceTransferEntries, scopeWalletBudget, toDateKey, transferValidation } from "./budget.js";
+import { initAppearance, setFont, setTheme, applyFont, applyTheme } from "./appearance.js";
+import { setRenderers } from "./repaint.js";
+import { askConfirmation, isPortraitMobile, setView } from "./navigation.js";
+import {
+  acceptCapture, acceptAllCaptures, autoCaptureAvailable, handleAutoCaptureAction, ignoreCapture,
+  loadAutoCapture, openAutoCaptureSettings, openCaptureEditor, refreshAutoCaptureUi,
+  renderAutoCaptureView, runAutoCaptureConfirmation, toggleMonitoredApp, undoCaptureAction,
+} from "./auto-capture-flow.js";
+import { openTimePicker, pickTime, applyTimePicker } from "./time-picker.js";
+import { refreshPermission, requestNotifications, settingsPermission, syncNotifications } from "./notifications.js";
+import { createCalendarReminder } from "./calendar-reminder.js";
+import { exportReportPdf } from "./report-pdf.js";
+import { downloadBackup, restoreBackupFile } from "./backup-flow.js";
+
 
 const isPortraitQuery = window.matchMedia("(orientation: portrait) and (max-width: 900px)");
 const isSidebarSwipeQuery = window.matchMedia("(orientation: landscape) and (min-width: 761px)");
@@ -231,7 +244,7 @@ function restoreFocus(focus) {
 }
 
 /** Light haptic for confirmations, deletions and toggles. Already used app-wide. */
-function haptic() {
+export function haptic() {
   try { navigator.vibrate?.(12); } catch { /* unsupported */ }
 }
 
@@ -310,31 +323,7 @@ function renderView(view) {
   return renderHome(view);
 }
 
-function renderAutoCaptureView() {
-  const granted = Boolean(autoCapture.permission?.granted);
-  const apps = autoCapture.apps.filter((app) => app.enabled);
-  if (!autoCaptureAvailable()) {
-    // Auto-catat needs the native notification listener; say so instead of spinning.
-    return `<div class="ac-inbox"><div class="card ac-empty">
-      <div class="ac-empty-art">${icon("bell", 30)}</div>
-      <h2>Hanya di aplikasi Android</h2>
-      <p class="muted">Auto-catat membaca notifikasi bank dan e-wallet langsung di perangkat. Buka Dompet Jatah versi Android untuk memakainya.</p>
-      <button class="primary-button" type="button" data-action="add-expense">Catat transaksi manual</button>
-    </div></div>`;
-  }
-  if (!autoCapture.loaded && !autoCapture.error) return `<div class="ac-inbox">${renderInbox({ loading: true, transactions: [], permission: autoCapture.permission })}</div>`;
-  if (autoCapture.error) {
-    return `<div class="ac-inbox"><div class="card ac-empty"><h2>Kotak konfirmasi tidak tersedia</h2><p class="muted" role="alert">${escapeHTML(autoCapture.error)}</p><button class="primary-button" type="button" data-action="retry-autocapture">Coba lagi</button></div></div>`;
-  }
-  // Permission and app selection are part of onboarding, not a separate page.
-  if (!granted || !apps.length) return renderOnboarding(autoCapture.permission, autoCapture.apps);
-  return renderInbox({
-    loading: autoCapture.loading,
-    transactions: autoCapture.transactions,
-    permission: autoCapture.permission,
-    categories: state.categories,
-  });
-}
+
 
 function renderSetup() {
   app.innerHTML = `
@@ -573,11 +562,7 @@ function openSettings() {
   loadAutoCapture({ silent: true });
 }
 
-function askConfirmation({ title, message, action, payload = {}, danger = false, confirmLabel }) {
-  ui.confirmationAction = { title, message, action, payload, danger, confirmLabel };
-  ui.modalType = "confirmation";
-  render();
-}
+
 
 function openExpense(id = null) {
   const current = new Date();
@@ -601,650 +586,10 @@ function openTransfer(id = null) {
   render();
 }
 
-// ---------------------------------------------------------------------------
-// Auto-catat dari notifikasi
-// ---------------------------------------------------------------------------
 
-function autoCaptureAvailable() {
-  return isNativePlatform();
-}
 
-async function loadAutoCapture({ silent = false } = {}) {
-  if (!autoCaptureAvailable()) return;
-  if (!silent) autoCapture.loading = true;
-  try {
-    const [permission, appsResult, pending] = await Promise.all([
-      AutoCapture.getPermissionStatus(),
-      AutoCapture.getMonitoredApps(),
-      AutoCapture.getPendingTransactions(),
-    ]);
-    autoCapture.permission = permission;
-    autoCapture.apps = appsResult.apps || [];
-    autoCapture.transactions = pending.transactions || [];
-    autoCapture.pendingCount = pending.count || 0;
-    autoCapture.error = "";
-    autoCapture.loaded = true;
-  } catch (error) {
-    console.error("Data auto-catat tidak dapat dibaca.", error);
-    autoCapture.error = "Data auto-catat tidak dapat dibaca dari perangkat ini.";
-  } finally {
-    autoCapture.loading = false;
-    refreshPermissionLabels();
-    refreshAutoCaptureUi();
-  }
-}
 
-/** Repaints only the pieces that changed, so the inbox item scroll position survives. */
-function refreshAutoCaptureUi() {
-  document.querySelectorAll('[data-view="inbox"]').forEach((button) => {
-    const existing = button.querySelector(".nav-badge");
-    const count = autoCapture.pendingCount;
-    if (!count) { if (existing) existing.remove(); return; }
-    const label = count > 99 ? "99+" : String(count);
-    if (existing) { existing.textContent = label; return; }
-    const span = document.createElement("span");
-    span.className = "nav-badge";
-    span.setAttribute("aria-label", `${count} transaksi menunggu`);
-    span.textContent = label;
-    button.appendChild(span);
-  });
-  if (ui.activeView === "inbox") {
-    const container = app.querySelector(".page-content");
-    if (container) container.innerHTML = `<div class="pager">${renderAutoCaptureView()}</div>`;
-  }
-}
 
-async function toggleMonitoredApp(packageName) {
-  const app_ = autoCapture.apps.find((item) => item.packageName === packageName);
-  if (!app_) return;
-  try {
-    await AutoCapture.setMonitoredApp({ packageName, enabled: !app_.enabled });
-    app_.enabled = !app_.enabled;
-    haptic();
-    if (ui.modalType) render();
-    else refreshAutoCaptureUi();
-    // Turning the first app on should reveal the inbox immediately.
-    if (app_.enabled && !autoCapture.transactions.length) loadAutoCapture({ silent: true });
-  } catch (error) {
-    console.error("Pilihan aplikasi tidak dapat disimpan.", error);
-    showToast("Pilihan aplikasi gagal disimpan.");
-  }
-}
-
-function handleAutoCaptureAction(action, id) {
-  if (action === "accept") return acceptCapture(id);
-  if (action === "ignore") return ignoreCapture(id);
-  if (action === "edit") return openCaptureEditor(id);
-  if (action === "undo") return undoCaptureAction();
-  if (action === "accept-all") return acceptAllCaptures();
-  if (action === "open-permission") {
-    AutoCapture.openNotificationAccessSettings()
-      .catch((error) => {
-        console.error("Pengaturan akses notifikasi tidak dapat dibuka.", error);
-        showToast("Buka Pengaturan > Aplikasi > Akses khusus > Akses notifikasi.");
-      });
-    return;
-  }
-  if (action === "open-settings") return openAutoCaptureSettings();
-  if (action === "open-autocapture-settings") return openAutoCaptureSettings();
-  if (action === "open-inbox") { ui.modalType = ""; setView("inbox"); return; }
-  if (action === "open-battery") {
-    AutoCapture.openBatterySettings()
-      .catch(() => {
-        showToast("Buka Pengaturan > Baterai > Optimasi baterai, lalu izinkan Dompet Jatah.");
-      });
-    return;
-  }
-  if (action === "toggle-raw") {
-    const enabled = !autoCapture.permission?.rawLoggingEnabled;
-    AutoCapture.setRawLogging({ enabled })
-      .then(() => loadAutoCapture({ silent: true }))
-      .then(() => { if (ui.modalType) render(); })
-      .catch((error) => console.error("Preferensi teks mentah gagal disimpan.", error));
-    return;
-  }
-  if (action === "delete-pending") {
-    askConfirmation({
-      title: "Hapus semua transaksi menunggu?",
-      message: "Transaksi yang belum dikonfirmasi akan dihapus. Transaksi yang sudah tercatat tidak terpengaruh.",
-      action: "delete-pending",
-      danger: true,
-      confirmLabel: "Hapus semua",
-    });
-    return;
-  }
-  if (action === "open-parser-test") { ui.modalType = "parser-test"; render(); return; }
-}
-
-async function runAutoCaptureConfirmation(action) {
-  if (action === "delete-pending") {
-    try {
-      const { deleted } = await AutoCapture.deleteAllPendingTransactions();
-      ui.undoAction = null;
-      await loadAutoCapture({ silent: true });
-      ui.modalType = "";
-      render();
-      showToast(`${deleted} transaksi menunggu dihapus.`);
-    } catch (error) {
-      console.error("Transaksi menunggu tidak dapat dihapus.", error);
-      showToast("Gagal menghapus transaksi menunggu.");
-    }
-  }
-}
-
-function openAutoCaptureSettings() {
-  ui.modalType = "auto-capture-settings";
-  render();
-  loadAutoCapture({ silent: true });
-}
-
-/**
- * Accepts one capture.
- *
- * The native side claims the row exactly once, then the final transaction is
- * created through the existing validated path and persisted with saveState().
- * If that fails the claim is reverted so the capture is never lost.
- */
-async function acceptCapture(id) {
-  // Tap ganda / geser + tap pada baris yang sama tidak boleh berjalan bersamaan.
-  if (acceptingCaptures.has(id)) return;
-  acceptingCaptures.add(id);
-  let saved = false;
-  const revert = () => AutoCapture.revertAccept({ id }).catch((error) => console.error("Konfirmasi tidak dapat dikembalikan.", error));
-  try {
-    const { accepted, transaction } = await AutoCapture.acceptTransaction({ id });
-    if (!accepted || !transaction) {
-      showToast("Transaksi ini sudah diproses.");
-      loadAutoCapture({ silent: true });
-      return;
-    }
-    const walletId = state.wallets[0]?.id;
-    if (!walletId) {
-      await revert();
-      showToast("Buat dompet terlebih dahulu.");
-      return;
-    }
-    const category = resolveAutoCategory(transaction);
-    if (!category) {
-      await revert();
-      showToast("Kategori transaksi tidak tersedia.");
-      return;
-    }
-    const entry = { ...toExpenseEntry(transaction, { walletId, category, now: new Date() }), id: crypto.randomUUID() };
-
-    if (entry.type === "expense") {
-      const wallet = state.wallets.find((item) => item.id === walletId);
-      const available = getWalletBalance(wallet, state.expenses);
-      if (entry.amount > available) {
-        await revert();
-        showToast("Nominal melebihi saldo " + rupiah(available) + " di " + wallet.name + ". Ubah dulu nominalnya.");
-        return;
-      }
-    }
-
-    const previousExpenses = state.expenses;
-    state.expenses = [...state.expenses, entry];
-    if (!saveState()) {
-      // Gagal menyimpan: batalkan di memori dan kembalikan ke kotak masuk, jangan hilang.
-      state.expenses = previousExpenses;
-      await revert();
-      return;
-    }
-    saved = true;
-    ui.undoAction = { type: "accept", pendingId: id, expenseId: entry.id };
-
-    // Berurutan (bukan bersamaan dengan loadAutoCapture) agar akses database native tidak berebut.
-    if (entry.type === "expense") {
-      try {
-        await AutoCapture.learnMerchantRule({ merchant: entry.note, category });
-      } catch (error) {
-        console.error("Aturan merchant tidak tersimpan.", error);
-      }
-    }
-    await loadAutoCapture({ silent: true });
-    // The toast markup lives inside the re-rendered tree, so render first and
-    // show the undo toast afterwards. Showing it first would be wiped by render().
-    if (!ui.modalType) render();
-    showUndoToast(entry.type === "income" ? "Pemasukan tersimpan." : "Pengeluaran tersimpan.");
-  } catch (error) {
-    console.error("Transaksi tidak dapat dikonfirmasi.", error);
-    if (saved) {
-      // Sudah tercatat. Jangan dikembalikan ke kotak masuk (akan terhitung dua kali).
-      try {
-        await loadAutoCapture({ silent: true });
-      } catch (reloadError) {
-        console.error("Kotak konfirmasi tidak dapat diperbarui.", reloadError);
-      }
-      showToast("Transaksi tersimpan.");
-    } else {
-      await revert();
-      showToast("Transaksi gagal disimpan.");
-    }
-  } finally {
-    acceptingCaptures.delete(id);
-  }
-}
-
-/** Category for a capture: merchant rule, else parser suggestion, else first valid. */
-function resolveAutoCategory(transaction) {
-  const list = state.categories[transaction.type] || [];
-  if (!list.length) return null;
-  const suggested = transaction.suggestedCategory;
-  if (suggested && list.includes(suggested)) return suggested;
-  return transaction.type === "income" ? (list.includes("Lainnya") ? "Lainnya" : list[0]) : (list.includes("Lainnya") ? "Lainnya" : list[0]);
-}
-
-async function ignoreCapture(id) {
-  try {
-    await AutoCapture.ignoreTransaction({ id });
-    ui.undoAction = { type: "ignore", pendingId: id };
-    await loadAutoCapture({ silent: true });
-    if (!ui.modalType) render();
-    showUndoToast("Transaksi diabaikan.");
-  } catch (error) {
-    console.error("Transaksi tidak dapat diabaikan.", error);
-    showToast("Gagal mengabaikan transaksi.");
-  }
-}
-
-async function undoCaptureAction() {
-  if (!ui.undoAction) return;
-  const action = ui.undoAction;
-  ui.undoAction = null;
-  try {
-    if (action.type === "accept") {
-      // Reverse both sides so the record and the inbox stay consistent.
-      state.expenses = state.expenses.filter((entry) => entry.id !== action.expenseId);
-      saveState();
-      await AutoCapture.restoreTransaction({ id: action.pendingId });
-      showToast("Konfirmasi dibatalkan.");
-    } else if (action.type === "ignore") {
-      await AutoCapture.restoreTransaction({ id: action.pendingId });
-      showToast("Transaksi dikembalikan.");
-    }
-    await loadAutoCapture({ silent: true });
-    render();
-  } catch (error) {
-    console.error("Tindakan tidak dapat dibatalkan.", error);
-    showToast("Tidak dapat membatalkan tindakan.");
-  }
-}
-
-async function acceptAllCaptures() {
-  const eligible = autoCapture.transactions.filter((item) => !item.possibleDuplicate && item.confidence >= 60);
-  if (!eligible.length) {
-    showToast("Tidak ada transaksi yang aman diterima sekaligus.");
-    return;
-  }
-  let accepted = 0;
-  for (const item of eligible) {
-    await acceptCapture(item.id);
-    accepted += 1;
-  }
-  showToast(`${accepted} transaksi dikonfirmasi.`);
-}
-
-function showUndoToast(message) {
-  const toast = app.querySelector(".toast");
-  if (!toast) return;
-  toast.innerHTML = `<span>${escapeHTML(message)}</span><button class="toast-undo" type="button" data-ac-action="undo">Urungkan</button>`;
-  toast.classList.add("visible");
-  clearTimeout(showUndoToast.timer);
-  showUndoToast.timer = setTimeout(() => {
-    toast.classList.remove("visible");
-    ui.undoAction = null;
-  }, 5000);
-}
-
-function openCaptureEditor(id) {
-  const item = autoCapture.transactions.find((row) => row.id === id);
-  if (!item) return;
-  ui.modalDraft = {
-    acId: item.id,
-    entryType: item.type,
-    amount: item.amount,
-    category: resolveAutoCategory(item),
-    note: item.merchant || "",
-    walletId: state.wallets[0]?.id,
-  };
-  ui.modalType = "transaction";
-  ui.editingExpenseId = null;
-  render();
-}
-
-// ---------------------------------------------------------------------------
-// Pemilih waktu kustom (pengganti <input type="time">)
-// ---------------------------------------------------------------------------
-
-function openTimePicker(target, key) {
-  const current = target === "draft" ? ui.addTimeDraft : key;
-  const time = /^\d{2}:\d{2}$/.test(current) ? current : "12:00";
-  ui.timePicker = { target, key, time };
-  rerenderModalInPlace();
-  // Jump the columns to the selected row once the markup exists.
-  requestAnimationFrame(() => {
-    scrollPickerToSelected();
-    app.querySelector(".time-picker")?.scrollIntoView({ block: "nearest" });
-  });
-}
-
-/** Re-renders the picker columns in place so the scroll position is not lost. */
-function repaintTimePicker() {
-  const host = app.querySelector(".time-picker");
-  if (!host || !ui.timePicker) return;
-  const hours = host.querySelector('[data-column="hour"]');
-  const minutes = host.querySelector('[data-column="minute"]');
-  const [hour, minute] = ui.timePicker.time.split(":");
-  for (const [column, selected] of [[hours, hour], [minutes, minute]]) {
-    if (!column) continue;
-    column.querySelectorAll(".time-option").forEach((option) => {
-      const active = option.dataset.value === selected;
-      option.classList.toggle("is-selected", active);
-      option.setAttribute("aria-selected", String(active));
-    });
-    const target = column.querySelector(`[data-value="${selected}"]`);
-    if (target) column.scrollTop = target.offsetTop - column.clientHeight / 2 + target.offsetHeight / 2;
-  }
-  const label = host.querySelector(".time-picker-value");
-  if (label) label.textContent = ui.timePicker.time;
-  const confirm = host.querySelector('[data-action="confirm-time-picker"]');
-  if (confirm) confirm.textContent = `Pakai ${ui.timePicker.time}`;
-}
-
-function scrollPickerToSelected() {
-  const host = app.querySelector(".time-picker");
-  if (!host || !ui.timePicker) return;
-  const [hour, minute] = ui.timePicker.time.split(":");
-  for (const [columnName, selected] of [["hour", hour], ["minute", minute]]) {
-    const column = host.querySelector(`[data-column="${columnName}"]`);
-    const target = column?.querySelector(`[data-value="${selected}"]`);
-    if (column && target) column.scrollTop = target.offsetTop - column.clientHeight / 2 + target.offsetHeight / 2;
-  }
-}
-
-function pickTime(kind, value) {
-  if (!ui.timePicker) return;
-  const [hour, minute] = ui.timePicker.time.split(":");
-  ui.timePicker.time = kind === "hour" ? `${value}:${minute}` : `${hour}:${value}`;
-  repaintTimePicker();
-}
-
-function applyTimePicker() {
-  if (!ui.timePicker) return;
-  const { target, key, time } = ui.timePicker;
-  ui.timePicker = null;
-  if (target === "draft") {
-    ui.addTimeDraft = time;
-  } else {
-    state.notifications.times = [...new Set(state.notifications.times.map((item) => (item === key ? time : item)))].sort();
-    saveState();
-    showToast("Jam pengingat diperbarui.");
-  }
-  rerenderModalInPlace();
-}
-
-// ---------------------------------------------------------------------------
-// Notifications
-// ---------------------------------------------------------------------------
-
-function syncNotifications() {
-  if (!isNativePlatform() || !state.wallets.length) return;
-  const budget = currentBudget();
-  const snapshot = buildNotificationSnapshot(budget.wallets, toDateKey(new Date()));
-  DailyNotifications.updateSnapshot({
-    wallets: snapshot.wallets,
-    dateKey: snapshot.dateKey,
-    times: state.notifications.times,
-    enabled: state.notifications.enabled,
-  }).catch((error) => console.error("Jadwal notifikasi tidak dapat diperbarui.", error));
-}
-
-function settingsPermission() {
-  if (!ui.notifyPermission) return null;
-  if (!autoCaptureAvailable()) return ui.notifyPermission;
-  if (autoCapture.error) return { checkFailed: true };
-  if (!autoCapture.loaded || !autoCapture.permission) return null;
-  return {
-    notificationsAllowed: Boolean(ui.notifyPermission.notificationsAllowed && autoCapture.permission.granted),
-  };
-}
-
-function refreshPermissionLabels() {
-  const status = permissionStatus(settingsPermission());
-  app.querySelectorAll("[data-permission-label], [data-ac-permission-label]").forEach((label) => {
-    label.textContent = status.text;
-    label.classList.toggle("permission-ok", status.allowed);
-    label.classList.toggle("permission-warn", !status.allowed);
-  });
-}
-
-async function refreshPermission() {
-  try {
-    if (isNativePlatform()) {
-      ui.notifyPermission = await DailyNotifications.getStatus();
-    } else if (typeof Notification !== "undefined") {
-      ui.notifyPermission = { notificationsAllowed: Notification.permission === "granted", exactAlarmAllowed: true };
-    } else {
-      ui.notifyPermission = { notificationsAllowed: false, exactAlarmAllowed: false };
-    }
-  } catch (error) {
-    console.error("Status izin notifikasi tidak dapat dibaca.", error);
-    ui.notifyPermission = { notificationsAllowed: false, exactAlarmAllowed: false };
-  }
-  refreshPermissionLabels();
-  const button = app.querySelector('[data-action="request-notifications"]');
-  if (button) button.hidden = Boolean(ui.notifyPermission.notificationsAllowed);
-  return ui.notifyPermission;
-}
-
-async function requestNotifications() {
-  try {
-    if (!isNativePlatform()) {
-      if (typeof Notification === "undefined") {
-        showToast("Peramban ini tidak mendukung notifikasi.");
-      } else {
-        const permission = await Notification.requestPermission();
-        ui.notifyPermission = { notificationsAllowed: permission === "granted", exactAlarmAllowed: true };
-        showToast(permission === "granted" ? "Izin notifikasi aktif." : "Izin notifikasi belum diberikan.");
-      }
-      await refreshPermission();
-      if (ui.modalType === "wallets") render();
-      return;
-    }
-    const result = await DailyNotifications.requestPermissions();
-    ui.notifyPermission = result;
-    if (!result.notificationsAllowed) {
-      // Sudah ditolak permanen: satu-satunya jalan adalah pengaturan sistem.
-      await DailyNotifications.openSettings();
-      showToast("Aktifkan izin notifikasi di pengaturan sistem.");
-    } else if (!result.exactAlarmAllowed) {
-      showToast("Notifikasi aktif. Aktifkan alarm tepat pada pengaturan Android.");
-    } else {
-      showToast("Izin notifikasi dan alarm aktif.");
-    }
-  } catch (error) {
-    console.error("Izin notifikasi tidak dapat diminta.", error);
-    showToast("Pengaturan notifikasi tidak dapat dibuka.");
-  }
-  await refreshPermission();
-  if (ui.modalType === "wallets") render();
-}
-
-// ---------------------------------------------------------------------------
-// Kalender perangkat
-// ---------------------------------------------------------------------------
-
-async function createCalendarReminder() {
-  try {
-    if (isNativePlatform()) {
-      const { result } = await CapacitorCalendar.requestFullCalendarAccess();
-      if (result !== "granted") {
-        showToast("Izin kalender belum diberikan.");
-        return;
-      }
-    }
-    const budget = currentBudget();
-    const startDate = new Date(budget.expectedExhaustionDate);
-    startDate.setHours(20, 0, 0, 0);
-    const endDate = new Date(startDate.getTime() + 30 * 60 * 1000);
-    const title = "Hari terakhir jatah habis";
-    const reminderDate = dateLabel(startDate, { day: "2-digit", month: "short", year: "numeric" });
-    const description = `Saldo saat ini: ${rupiah(budget.totalBalance)}\nJatah harian: ${rupiah(budget.dailyAllowance)}\nPerkiraan habis: ${reminderDate}\nKurangi pengeluaran harian atau tambah pemasukan sebelum tanggal ini.`;
-    if (isNativePlatform()) {
-      const from = new Date();
-      const to = new Date(from);
-      to.setFullYear(to.getFullYear() + 10);
-      const { result: events } = await CapacitorCalendar.listEventsInRange({ from: from.getTime(), to: to.getTime() });
-      const matches = events.filter((event) => event.title === title);
-      const existing = matches[0];
-      if (existing) {
-        await CapacitorCalendar.modifyEvent({ id: existing.id, calendarId: existing.calendarId || undefined, title, description, startDate: startDate.getTime(), endDate: endDate.getTime() });
-        for (const duplicate of matches.slice(1)) await CapacitorCalendar.deleteEvent({ id: duplicate.id, calendarId: duplicate.calendarId || undefined });
-      } else {
-        await CapacitorCalendar.createEvent({ title, description, startDate: startDate.getTime(), endDate: endDate.getTime() });
-      }
-      showToast(existing ? "Pengingat kalender diperbarui." : "Pengingat kalender dibuat.");
-    } else {
-      await CapacitorCalendar.createEvent({ title, description, startDate: startDate.getTime(), endDate: endDate.getTime(), autoDownloadIcsFile: true });
-      showToast("Berkas pengingat kalender disiapkan.");
-    }
-  } catch (error) {
-    console.error("Pengingat kalender tidak dapat dibuat.", error);
-    showToast("Kalender tidak dapat dibuka.");
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Laporan & PDF
-// ---------------------------------------------------------------------------
-
-function reportRangeKeys() {
-  if (ui.reportRange === "today") {
-    const key = toDateKey(ui.today);
-    return { from: key, to: key };
-  }
-  if (ui.reportRange === "month") return { from: `${toDateKey(ui.today).slice(0, 7)}-01`, to: toDateKey(ui.today) };
-  return { from: ui.reportFrom, to: ui.reportTo };
-}
-
-function reportEntries() {
-  const { from, to } = reportRangeKeys();
-  const walletFilter = ui.reportWalletId === "all" ? null : ui.reportWalletId;
-  return state.expenses.filter((entry) => entry.date >= from && entry.date <= to && (
-    !walletFilter ||
-    (entry.type === "transfer"
-      ? entry.fromWalletId === walletFilter || entry.toWalletId === walletFilter
-      : entry.walletId === walletFilter)
-  ));
-}
-
-function exportReportPdf() {
-  const entries = reportEntries();
-  const timeOf = (entry) => new Date(`${entry.date}T${entry.time || "12:00"}`);
-  const rows = entries.map((entry) => ({
-    type: entry.type === "income" ? "Pemasukan" : entry.type === "transfer" ? "Transfer" : "Pengeluaran",
-    date: `${dateLabel(timeOf(entry), { day: "2-digit", month: "short", year: "numeric" })} ${entry.time || ""}`.trim(),
-    category: entry.type === "transfer" ? "Transfer" : entry.category,
-    wallet: entry.type === "transfer"
-      ? `${state.wallets.find((wallet) => wallet.id === entry.fromWalletId)?.name || "Dompet"} → ${state.wallets.find((wallet) => wallet.id === entry.toWalletId)?.name || "Dompet"}`
-      : state.wallets.find((wallet) => wallet.id === entry.walletId)?.name || "Dompet",
-    note: entry.note || "-",
-    amount: rupiah(entry.amount),
-  }));
-  const income = entries.filter((entry) => entry.type === "income").reduce((sum, entry) => sum + entry.amount, 0);
-  const expense = entries.filter((entry) => entry.type === "expense").reduce((sum, entry) => sum + entry.amount, 0);
-  const { from, to } = reportRangeKeys();
-  const walletLabel = ui.reportWalletId === "all" ? "Semua Dompet" : state.wallets.find((wallet) => wallet.id === ui.reportWalletId)?.name || "Semua Dompet";
-  const report = { rows, from, to, walletLabel, totalIncome: rupiah(income), totalExpense: rupiah(expense), difference: rupiah(income - expense) };
-  if (isNativePlatform()) {
-    FinanceExport.exportPdf({ report }).catch((error) => {
-      console.error("Laporan PDF tidak dapat dibagikan.", error);
-      showToast("Laporan PDF tidak dapat dibuat.");
-    });
-    return;
-  }
-  const printWindow = window.open("", "_blank");
-  if (!printWindow) {
-    showToast("Izinkan pop-up untuk menyiapkan PDF.");
-    return;
-  }
-  printWindow.document.write(buildPrintableReport(report));
-  printWindow.document.close();
-  printWindow.focus();
-  printWindow.print();
-}
-
-function buildPrintableReport(report) {
-  const table = (type) => report.rows.filter((row) => row.type === type).map((row) => `<tr><td>${escapeHTML(row.date)}</td><td>${escapeHTML(row.category)}</td><td>${escapeHTML(row.wallet)}</td><td>${escapeHTML(row.note)}</td><td>${escapeHTML(row.amount)}</td></tr>`).join("");
-  return `<!doctype html><html lang="id"><meta charset="utf-8"><title>Laporan keuangan</title><style>body{font:12px Arial,sans-serif;color:#222}h1{font-size:20px}table{width:100%;border-collapse:collapse;margin:12px 0 24px}th,td{border:1px solid #bbb;padding:6px;text-align:left}th:last-child,td:last-child{text-align:right}.totals{margin-top:24px;text-align:right}</style><h1>Laporan keuangan</h1><p>${escapeHTML(report.from)} - ${escapeHTML(report.to)} · ${escapeHTML(report.walletLabel)}</p><h2>Pemasukan</h2><table><thead><tr><th>Tanggal & jam</th><th>Kategori</th><th>Dompet</th><th>Keterangan</th><th>Nominal</th></tr></thead><tbody>${table("Pemasukan")}</tbody></table><h2>Pengeluaran</h2><table><thead><tr><th>Tanggal & jam</th><th>Kategori</th><th>Dompet</th><th>Keterangan</th><th>Nominal</th></tr></thead><tbody>${table("Pengeluaran")}</tbody></table><h2>Transfer</h2><table><thead><tr><th>Tanggal & jam</th><th>Kategori</th><th>Dompet</th><th>Keterangan</th><th>Nominal</th></tr></thead><tbody>${table("Transfer")}</tbody></table><div class="totals">Total pemasukan: ${report.totalIncome}<br>Total pengeluaran: ${report.totalExpense}<br>Selisih: ${report.difference}</div></html>`;
-}
-
-// ---------------------------------------------------------------------------
-// Backup catatan
-// ---------------------------------------------------------------------------
-
-function setBackupStatus(message) {
-  ui.backupStatus = message;
-  const status = app.querySelector("[data-backup-status]");
-  if (status) status.textContent = message;
-}
-
-function downloadBackup() {
-  const filename = backupFilename(new Date());
-  const data = serializeBackup(createBackup(state));
-  if (isNativePlatform()) {
-    FinanceExport.saveBackup({ filename, data }).then(() => {
-      setBackupStatus("File backup siap dibagikan.");
-    }).catch((error) => {
-      console.error("Backup tidak dapat disimpan.", error);
-      setBackupStatus("Backup tidak dapat disimpan.");
-    });
-    return;
-  }
-  try {
-    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setBackupStatus("File backup diunduh.");
-  } catch (error) {
-    console.error("Backup tidak dapat diunduh.", error);
-    setBackupStatus("Backup tidak dapat disimpan.");
-  }
-}
-
-async function restoreBackupFile(input) {
-  const file = input.files?.[0];
-  if (!file) return;
-  let text = "";
-  try {
-    text = await file.text();
-  } catch (error) {
-    console.error("File backup tidak dapat dibaca.", error);
-    setBackupStatus("File backup tidak dapat dibaca.");
-    input.value = "";
-    return;
-  }
-  const parsed = parseBackup(text);
-  input.value = "";
-  if (!parsed.ok) {
-    setBackupStatus(parsed.error);
-    return;
-  }
-  ui.backupStatus = "";
-  askConfirmation({
-    title: "Pulihkan backup?",
-    message: "Semua catatan, dompet, dan pengaturan yang ada sekarang akan diganti dengan isi file backup.",
-    action: "restore-backup",
-    payload: { state: parsed.state },
-    danger: true,
-    confirmLabel: "Pulihkan",
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Waktu & navigasi
@@ -1273,16 +618,9 @@ window.addEventListener("focus", () => {
 });
 setInterval(refreshToday, 60_000);
 
-function isPortraitMobile() {
-  return isPortraitQuery.matches;
-}
 
-function setView(view, motion = "") {
-  if (view === ui.activeView || !VIEWS.includes(view)) return;
-  const previous = VIEWS.indexOf(ui.activeView);
-  ui.activeView = view;
-  render({ motion: motion || (VIEWS.indexOf(view) > previous ? "slide-in-right" : "slide-in-left") });
-}
+
+
 
 // ---------------------------------------------------------------------------
 // Geser horizontal. Satu gestur, satu arti, ditentukan oleh tempat sentuhan
@@ -2110,6 +1448,7 @@ app.addEventListener("change", (event) => {
 });
 
 setAfterSave(syncNotifications);
+setRenderers({ render, rerenderModalInPlace });
 render();
 refreshPermission();
 syncNotifications();
