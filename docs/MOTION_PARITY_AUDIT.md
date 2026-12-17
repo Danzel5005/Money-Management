@@ -67,3 +67,9 @@ Phases 0-4 completed on branch `rewrite/kotlin`:
 - **2**: `WalletStack` scroll stack (pin under top bar, scale 1.00->0.92, 12dp peek, 7% dim, max 3 layers, release after last card, graphicsLayer/draw-only reads, hidden cards not composed).
 - **3**: collapsing large title into top bar; inset cards with 0.5dp hairline + soft shadow; translucent bottom bar; iOS segmented control with sliding thumb; wheel time picker with snap; destructive confirmation as action sheet; press scale/highlight instead of ripple; predictive back; edge-to-edge.
 - **4**: `haze` 1.7.1 via single `GlassSurface` (blur 26-28dp, tint, gradient hairline, 3% noise; API 31+ real blur, API 24-30 solid tint) on top bar, bottom tab bar, sheets (choice/entry/transfer/confirmation + headers), and select menu. No glass on scrolled list cards.
+
+
+## Verification notes (emulator API 37, SwiftShader software GL)
+
+- `adb shell dumpsys gfxinfo com.dompetjatah.app` on this emulator reports high frame times because it renders with SwiftShader (software GLES), not a hardware GPU; it is not representative of a real phone. The per-frame work in the stack reads only Compose state inside `graphicsLayer`/`drawWithContent`.
+- Tested flows on emulator: install-over keeps `firstInstallTime` and `state.json`/`auto_capture.db`; FAB choice sheet opens as a bottom sheet and drags down from header and from content at scroll top; Konfirmasi accept is guarded against repeated taps and the "Urungkan" toast restores the pending row and removes the expense; scroll stack pins with 1, 2, 5 and 10 wallets and releases past the last card; wheel picker snaps; action sheet, segmented control, dark mode and `animator_duration_scale=0` render.
