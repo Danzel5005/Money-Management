@@ -8,17 +8,17 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -117,6 +116,8 @@ fun SelectField(
             exit = fadeOut(tween(motionDuration(Motion.press, reduce))) +
                 slideOutVertically(tween(motionDuration(Motion.press, reduce))) { (-6 * density.density).toInt() },
         ) {
+            val haze = LocalHazeState.current
+            val menuShape = RoundedCornerShape(Radius.control)
             Column(
                 modifier = Modifier
                     .padding(top = 6.dp)
@@ -128,9 +129,23 @@ fun SelectField(
                         scaleY = s
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
                     }
-                    .clip(RoundedCornerShape(Radius.control))
-                    .background(colors.field)
-                    .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.control))
+                    .clip(menuShape)
+                    .then(
+                        if (haze != null) {
+                            Modifier.hazeEffect(
+                                state = haze,
+                                style = HazeStyle(
+                                    backgroundColor = colors.field,
+                                    tint = HazeTint(colors.field.copy(alpha = 0.9f)),
+                                    blurRadius = 24.dp,
+                                    noiseFactor = 0.03f,
+                                ),
+                            )
+                        } else {
+                            Modifier.background(colors.field)
+                        },
+                    )
+                    .border(0.5.dp, colors.fieldLine, menuShape)
                     .verticalScroll(rememberScrollState())
                     .padding(5.dp),
             ) {
@@ -247,10 +262,7 @@ fun SegmentedChoice(
                 Modifier
                     .fillMaxWidth(1f / options.size)
                     .heightIn(min = 44.dp)
-                    .graphicsLayer {
-                        val pad = 0f
-                        translationX = (thumb + pad) * size.width
-                    }
+                    .graphicsLayer { translationX = thumb * size.width }
                     .clip(RoundedCornerShape(Radius.small))
                     .background(colors.field)
                     .border(0.5.dp, colors.line, RoundedCornerShape(Radius.small)),
@@ -266,7 +278,7 @@ fun SegmentedChoice(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            role = Role.Tab,
+                            role = Role.RadioButton,
                         ) {
                             if (!active) haptic.performHapticFeedback(Haptic.tap)
                             onSelect(option.value)

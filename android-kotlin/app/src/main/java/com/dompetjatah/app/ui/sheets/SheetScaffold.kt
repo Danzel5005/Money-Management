@@ -8,6 +8,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import com.dompetjatah.app.ui.components.LocalHazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -148,13 +154,39 @@ fun SheetScaffold(
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val maxSheetHeight = maxHeight * 0.92f
+                val haze = LocalHazeState.current
+                val sheetShape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = maxSheetHeight)
                         .graphicsLayer { translationY = dragY }
-                        .clip(RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
-                        .background(colors.field)
+                        .then(
+                            if (haze != null) {
+                                Modifier
+                                    .clip(sheetShape)
+                                    .hazeEffect(
+                                        state = haze,
+                                        style = HazeStyle(
+                                            backgroundColor = colors.field,
+                                            tint = HazeTint(colors.field.copy(alpha = 0.86f)),
+                                            blurRadius = 26.dp,
+                                            noiseFactor = 0.03f,
+                                        ),
+                                    )
+                                    .border(
+                                        0.5.dp,
+                                        Brush.verticalGradient(
+                                            listOf(colors.field.copy(alpha = 0.95f), colors.field.copy(alpha = 0.1f)),
+                                        ),
+                                        sheetShape,
+                                    )
+                            } else {
+                                Modifier
+                                    .clip(sheetShape)
+                                    .background(colors.field)
+                            },
+                        )
                         .navigationBarsPadding(),
                 ) {
                     Column(

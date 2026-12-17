@@ -60,71 +60,84 @@ fun BottomNav(
 ) {
     val colors = AppTheme.colors
     val reduce = LocalReduceMotion.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(colors.navBg)
-            .border(width = 0.5.dp, color = colors.line, shape = RoundedCornerShape(0.dp))
-            .navigationBarsPadding()
-            .height(56.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        for (view in View.entries) {
-            val active = view == current
-            val tint by animateColorAsState(
-                targetValue = if (active) colors.green else colors.text3,
-                animationSpec = tween(motionDuration(Motion.fast, reduce)),
-                label = "navTint",
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(56.dp)
-                    .pointerInput(view) { detectTapGestures { onSelect(view) } }
-                    .semantics { contentDescription = view.title },
-                contentAlignment = Alignment.Center,
-            ) {
-                androidx.compose.foundation.layout.Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+    val haze = LocalHazeState.current
+    val bar: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (view in View.entries) {
+                val active = view == current
+                val tint by animateColorAsState(
+                    targetValue = if (active) colors.green else colors.text3,
+                    animationSpec = tween(motionDuration(Motion.fast, reduce)),
+                    label = "navTint",
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .pointerInput(view) { detectTapGestures { onSelect(view) } }
+                        .semantics { contentDescription = view.title },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box {
-                        Icon(
-                            view.icon,
-                            size = 25.dp,
-                            color = tint,
-                            strokeWidth = 1.6f,
-                        )
-                        if (view == View.Inbox && pendingCount > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(start = 14.dp)
-                                    .size(16.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.red),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = if (pendingCount > 99) "99+" else pendingCount.toString(),
-                                    style = AppTheme.typography.min,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                )
+                    androidx.compose.foundation.layout.Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Box {
+                            Icon(
+                                view.icon,
+                                size = 25.dp,
+                                color = tint,
+                                strokeWidth = 1.6f,
+                            )
+                            if (view == View.Inbox && pendingCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(start = 14.dp)
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.red),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = if (pendingCount > 99) "99+" else pendingCount.toString(),
+                                        style = AppTheme.typography.min,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
+                        Text(
+                            text = view.title,
+                            style = AppTheme.typography.min,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Text(
-                        text = view.title,
-                        style = AppTheme.typography.min,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        color = tint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
         }
+    }
+    if (haze != null) {
+        GlassSurface(
+            hazeState = haze,
+            shape = RoundedCornerShape(topStart = Radius.group, topEnd = Radius.group),
+            modifier = modifier.fillMaxWidth(),
+            tint = colors.navBg,
+            blurRadius = 28,
+            content = { bar() },
+        )
+    } else {
+        Box(modifier.background(colors.navBg)) { bar() }
     }
 }
 

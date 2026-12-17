@@ -69,6 +69,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dompetjatah.app.domain.Dates
+import dev.chrisbanes.haze.rememberHazeState
+import com.dompetjatah.app.ui.components.LocalHazeState
+import com.dompetjatah.app.ui.components.glassSource
+import com.dompetjatah.app.ui.components.GlassSurface
+import com.dompetjatah.app.ui.components.pressClickable
 import com.dompetjatah.app.ui.components.AddFab
 import com.dompetjatah.app.ui.components.BottomNav
 import com.dompetjatah.app.ui.components.Eyebrow
@@ -87,7 +92,6 @@ import com.dompetjatah.app.ui.sheets.CategoryFormSheet
 import com.dompetjatah.app.ui.sheets.ConfirmationSheet
 import com.dompetjatah.app.ui.sheets.GreetingSheet
 import com.dompetjatah.app.ui.sheets.SettingsSheet
-import com.dompetjatah.app.ui.sheets.TimePickerPanel
 import com.dompetjatah.app.ui.sheets.TransactionChoiceSheet
 import com.dompetjatah.app.ui.sheets.TransactionEntrySheet
 import com.dompetjatah.app.ui.sheets.TransferSheet
@@ -210,6 +214,8 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
         if (raw == null) viewModel.toast("File backup tidak dapat dibaca.") else viewModel.chooseBackup(raw)
     }
 
+    val haze = rememberHazeState()
+    CompositionLocalProvider(LocalHazeState provides haze) {
     Box(Modifier.fillMaxSize().imePadding()) {
         val pageScroll = remember { mutableMapOf<View, ScrollState>() }
         val density = LocalDensity.current
@@ -220,7 +226,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                 View.Home -> ui.state.greeting.headerOr()
                 else -> ui.view.title
             }
-            TopBar(ui, currentScroll, compactTitle, viewModel::openSettings)
+            TopBar(currentScroll, compactTitle, viewModel::openSettings)
             AnimatedContent(
                 targetState = ui.view,
                 modifier = Modifier
@@ -247,6 +253,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .glassSource(haze)
                         .onGloballyPositioned { viewportTop = it.positionInRoot().y }
                         .verticalScroll(scroll)
                         .padding(horizontal = Spacing.s4)
@@ -322,97 +329,115 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
 
         ToastHost(ui, viewModel::undo)
     }
+    }
 }
 
 @Composable
 private fun TopBar(
-    ui: UiState,
     scroll: ScrollState,
     compactTitle: String,
     onSettings: () -> Unit,
 ) {
     val colors = AppTheme.colors
     val reduce = LocalReduceMotion.current
+    val haze = LocalHazeState.current
     // Collapses once the large heading has scrolled away (64dp).
     val collapse by remember(scroll) {
-        derivedStateOf { (scroll.value / 64f).coerceIn(0f, 1f) }
+        derivedStateOf { (scroll.value / 96f).coerceIn(0f, 1f) }
     }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .height(56.dp),
-    ) {
-        Row(
+    val bar: @Composable () -> Unit = {
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = Spacing.s4),
-            verticalAlignment = Alignment.CenterVertically,
+                .statusBarsPadding()
+                .height(56.dp),
         ) {
-            Box(
-                Modifier
-                    .size(29.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(colors.green),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(horizontal = Spacing.s4),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(AppIcon.Wallet, size = 18.dp, color = Color.White)
+                Box(
+                    Modifier
+                        .size(29.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(colors.green),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(AppIcon.Wallet, size = 18.dp, color = Color.White)
+                }
+                Spacer(Modifier.width(Spacing.s2))
+                Row {
+                    Text(
+                        "dompet",
+                        style = AppTheme.typography.body,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colors.ink,
+                        letterSpacing = (-0.7).sp,
+                    )
+                    Text(
+                        "jatah",
+                        style = AppTheme.typography.body,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colors.green,
+                        letterSpacing = (-0.7).sp,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                if (collapse < 0.5f) {
+                    Text(
+                        text = Dates.weekdayDayMonth(Dates.now()),
+                        style = AppTheme.typography.foot,
+                        color = colors.text3,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(Spacing.s2))
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(Radius.control))
+                        .pressClickable(onClick = onSettings)
+                        .semantics { contentDescription = "Pengaturan dompet" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(AppIcon.Settings, size = 20.dp, color = colors.text3)
+                }
             }
-            Spacer(Modifier.width(Spacing.s2))
-            Row {
+            // Compact title fades in as the large heading scrolls under the bar.
+            if (collapse > 0f) {
                 Text(
-                    "dompet",
-                    style = AppTheme.typography.body,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.ink,
-                    letterSpacing = (-0.7).sp,
-                )
-                Text(
-                    "jatah",
-                    style = AppTheme.typography.body,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.green,
-                    letterSpacing = (-0.7).sp,
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            if (collapse < 0.5f) {
-                Text(
-                    text = Dates.weekdayDayMonth(Dates.now()),
+                    text = compactTitle,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(start = 124.dp, end = 56.dp)
+                        .graphicsLayer {
+                            alpha = if (reduce) (if (collapse > 0.5f) 1f else 0f) else collapse
+                        },
                     style = AppTheme.typography.foot,
-                    color = colors.text3,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.width(Spacing.s2))
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(Radius.control))
-                    .clickable(role = Role.Button, onClick = onSettings)
-                    .semantics { contentDescription = "Pengaturan dompet" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(AppIcon.Settings, size = 20.dp, color = colors.text3)
-            }
         }
-        // Compact title fades in as the large heading scrolls under the bar.
-        Text(
-            text = compactTitle,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 120.dp)
-                .graphicsLayer {
-                    alpha = if (reduce) (if (collapse > 0.5f) 1f else 0f) else collapse
-                },
-            style = AppTheme.typography.foot,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+    }
+    if (haze != null) {
+        // Blurs the content scrolling under the bar, including behind the status bar.
+        GlassSurface(
+            hazeState = haze,
+            shape = RoundedCornerShape(0.dp),
+            modifier = Modifier.fillMaxWidth().statusBarsPadding(),
+            tint = colors.navBg,
+            blurRadius = 28,
+            content = { bar() },
         )
+    } else {
+        bar()
     }
 }
 

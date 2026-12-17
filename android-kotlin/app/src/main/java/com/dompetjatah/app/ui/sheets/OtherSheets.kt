@@ -7,9 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.border
 import com.dompetjatah.app.ui.components.rememberHaptic
@@ -27,13 +24,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +42,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.backup.Backup
 import com.dompetjatah.app.domain.DEFAULT_GREETING_FOOTER
 import com.dompetjatah.app.domain.DEFAULT_GREETING_HEADER
@@ -55,15 +49,11 @@ import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.AutoCaptureUi
 import com.dompetjatah.app.ui.CAPTURE_PROVIDERS
-import com.dompetjatah.app.ui.ConfirmAction
 import com.dompetjatah.app.ui.Icon
-import com.dompetjatah.app.ui.MonitoredAppRow
 import com.dompetjatah.app.ui.Sheet
-import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.components.AppTextField
 import com.dompetjatah.app.ui.components.DangerButton
 import com.dompetjatah.app.ui.components.FieldLabel
-import com.dompetjatah.app.ui.components.FormError
 import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.components.SettingsActionButton
@@ -406,41 +396,30 @@ private fun TimeColumn(
 ) {
     val colors = AppTheme.colors
     val reduce = LocalReduceMotion.current
-    val rowHeight = 44.dp
+    val rowHeight = 48.dp
     val state = rememberLazyListState()
     val index = (selected.toIntOrNull() ?: 0).coerceIn(0, count - 1)
-    var settled by remember { mutableIntStateOf(index) }
-    val itemHeightPx = with(LocalDensity.current) { rowHeight.toPx() }
 
-    // Keep the chosen value centered, including after a tap or preset.
+    // Centre the chosen row whenever selection changes from outside (tap/preset).
     LaunchedEffect(index) {
-        if (settled != index) {
-            settled = index
-            state.animateScrollToItem(index, scrollOffset = 0)
+        if (state.firstVisibleItemIndex != index || state.firstVisibleItemScrollOffset != 0) {
+            state.animateScrollToItem(index)
         }
     }
-    // Snap to the nearest row after a drag and report it.
-    val settledIndex by remember {
-        derivedStateOf {
-            val layout = state.layoutInfo
-            val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
-            val closest = layout.visibleItemsInfo.minByOrNull { item ->
-                kotlin.math.abs((item.offset + item.size / 2) - center)
+    // After a drag or fling settles, snap to the centred row and report it.
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrollInProgress }
+            .collect { scrolling ->
+                if (scrolling) return@collect
+                val layout = state.layoutInfo
+                val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
+                val closest = layout.visibleItemsInfo.minByOrNull { item ->
+                    kotlin.math.abs((item.offset + item.size / 2) - center)
+                } ?: return@collect
+                val target = closest.index
+                if (reduce) state.scrollToItem(target) else state.animateScrollToItem(target)
+                if (target != index) onPick(String.format(java.util.Locale.US, "%02d", target))
             }
-            closest?.index ?: index
-        }
-    }
-    LaunchedEffect(settledIndex, state.isScrollInProgress) {
-        if (!state.isScrollInProgress && settledIndex != index) {
-            onPick(String.format(java.util.Locale.US, "%02d", settledIndex))
-        }
-    }
-    LaunchedEffect(state.isScrollInProgress) {
-        if (!state.isScrollInProgress) {
-            val target = settledIndex
-            if (reduce) state.scrollToItem(target, scrollOffset = 0)
-            else state.animateScrollToItem(target, scrollOffset = 0)
-        }
     }
     Column(modifier) {
         Text(label, style = AppTheme.typography.foot, color = colors.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())

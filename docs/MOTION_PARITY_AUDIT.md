@@ -56,3 +56,14 @@ Native: `android-kotlin/app/src/main/java/com/dometjatah/app/ui/`.
 | Time picker | two scroll columns | plain scroll list | Wheel picker with snap | 3 |
 | Destructive confirm | bottom sheet | sheet | iOS action sheet layout | 3 |
 | Glass | top bar/tab bar blur 20px, sheet scrim blur 12px | none | `haze` 1.7.x via single `GlassSurface`; API 31+ blur, 24–30 solid tint; never on scrolled list cards | 4 |
+
+
+## Status after implementation
+
+Phases 0-4 completed on branch `rewrite/kotlin`:
+
+- **0**: undo toast wired (transfer, capture accept/ignore); in-tree bottom sheet with BackHandler and header + scroll-top drag; Inter weights via FontVariation; double-tap accept guard.
+- **1**: Motion tokens + easing + spring in `ui/theme/Motion.kt`; directional page `AnimatedContent` (26dp, alpha .35, 260ms) with per-page scroll state; calendar grid slide 28dp/240ms; select menu + chevron; switch 180ms; toast fade+slide; inbox card fade+6dp + spring swipe + haptic; skeleton pulse 1.4s; backup bar stagger 60ms; saldo count; reduce motion via animator scale.
+- **2**: `WalletStack` scroll stack (pin under top bar, scale 1.00->0.92, 12dp peek, 7% dim, max 3 layers, release after last card, graphicsLayer/draw-only reads, hidden cards not composed).
+- **3**: collapsing large title into top bar; inset cards with 0.5dp hairline + soft shadow; translucent bottom bar; iOS segmented control with sliding thumb; wheel time picker with snap; destructive confirmation as action sheet; press scale/highlight instead of ripple; predictive back; edge-to-edge.
+- **4**: `haze` 1.7.1 via single `GlassSurface` (blur 26-28dp, tint, gradient hairline, 3% noise; API 31+ real blur, API 24-30 solid tint) on top bar, bottom tab bar, sheets (choice/entry/transfer/confirmation + headers), and select menu. No glass on scrolled list cards.

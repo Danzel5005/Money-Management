@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,7 +35,6 @@ import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.TYPE_TRANSFER
 import com.dompetjatah.app.domain.getWalletDisplay
 import com.dompetjatah.app.ui.AppIcon
-import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.components.Card
 import com.dompetjatah.app.ui.components.EmptyInline
@@ -168,7 +166,7 @@ fun ReportsScreen(
                 Text(
                     "Laporan",
                     modifier = Modifier.weight(1f),
-                    style = AppTheme.typography.title,
+                    style = AppTheme.typography.large,
                     fontWeight = FontWeight.Bold,
                     color = colors.ink,
                     letterSpacing = (-1).sp,

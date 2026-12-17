@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -14,7 +13,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -65,7 +62,6 @@ import com.dompetjatah.app.ui.PendingCaptureRow
 import com.dompetjatah.app.ui.components.Card
 import com.dompetjatah.app.ui.components.Eyebrow
 import com.dompetjatah.app.ui.components.PrimaryButton
-import com.dompetjatah.app.ui.components.SettingsActionButton
 import com.dompetjatah.app.ui.components.ToggleSwitch
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
@@ -77,7 +73,6 @@ import kotlinx.coroutines.launch
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import com.dompetjatah.app.ui.components.pressClickable
 
 /** Avatar tones, copied from `AVATAR_TONE` in `auto-capture-view.js`. */
@@ -219,7 +214,7 @@ private fun InboxHeader(auto: AutoCaptureUi, onAcceptAll: () -> Unit) {
                 Spacer(Modifier.height(Spacing.s2))
                 Text(
                     "Perlu dikonfirmasi",
-                    style = AppTheme.typography.title,
+                    style = AppTheme.typography.large,
                     fontWeight = FontWeight.Bold,
                     color = colors.ink,
                     letterSpacing = (-0.9).sp,

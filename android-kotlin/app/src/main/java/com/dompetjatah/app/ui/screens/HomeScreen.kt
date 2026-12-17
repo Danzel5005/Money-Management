@@ -2,7 +2,6 @@ package com.dompetjatah.app.ui.screens
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +39,6 @@ import com.dompetjatah.app.ui.components.rememberCounted
 import com.dompetjatah.app.ui.components.EmptyInline
 import com.dompetjatah.app.ui.components.ExpenseList
 import com.dompetjatah.app.ui.components.Eyebrow
-import com.dompetjatah.app.ui.components.SectionTitle
 import com.dompetjatah.app.ui.components.WalletStack
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Radius
@@ -164,10 +161,11 @@ private fun PageHeading(
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),
-                style = AppTheme.typography.title,
+                style = AppTheme.typography.large,
                 fontWeight = FontWeight.Bold,
                 color = colors.ink,
-                letterSpacing = (-1).sp,
+                letterSpacing = (-1.2).sp,
+                lineHeight = AppTheme.typography.large.lineHeight,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
