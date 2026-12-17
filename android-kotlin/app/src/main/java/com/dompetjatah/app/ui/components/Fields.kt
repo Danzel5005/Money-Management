@@ -116,7 +116,8 @@ fun SelectField(
             exit = fadeOut(tween(motionDuration(Motion.press, reduce))) +
                 slideOutVertically(tween(motionDuration(Motion.press, reduce))) { (-6 * density.density).toInt() },
         ) {
-            val haze = LocalHazeState.current
+            val insideSheet = com.dompetjatah.app.ui.sheets.LocalInsideSheet.current
+            val haze = if (insideSheet) null else LocalHazeState.current
             val menuShape = RoundedCornerShape(Radius.control)
             Column(
                 modifier = Modifier

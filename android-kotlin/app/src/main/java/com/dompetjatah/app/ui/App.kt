@@ -431,7 +431,7 @@ private fun TopBar(
         GlassSurface(
             hazeState = haze,
             shape = RoundedCornerShape(0.dp),
-            modifier = Modifier.fillMaxWidth().statusBarsPadding(),
+            modifier = Modifier.fillMaxWidth(),
             tint = colors.navBg,
             blurRadius = 28,
             content = { bar() },
@@ -532,6 +532,7 @@ private fun SheetHost(
     if (!visible && ui.sheet != null) return
     CompositionLocalProvider(
         com.dompetjatah.app.ui.sheets.LocalSheetVisible provides visible,
+        com.dompetjatah.app.ui.sheets.LocalInsideSheet provides true,
     ) {
         SheetContent(viewModel, ui, sheet, requestPermission, pickBackup)
     }

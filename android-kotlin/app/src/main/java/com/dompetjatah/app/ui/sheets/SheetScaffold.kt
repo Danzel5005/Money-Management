@@ -14,6 +14,7 @@ import com.dompetjatah.app.ui.components.LocalHazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import com.dompetjatah.app.ui.components.glassPanelModifier
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -80,6 +81,9 @@ import com.dompetjatah.app.ui.components.pressClickable
 
 /** Set by the sheet host so one sheet can play its exit animation before leaving the tree. */
 val LocalSheetVisible = compositionLocalOf { true }
+
+/** True while rendering inside a sheet, where a nested glass effect would be glass-on-glass. */
+val LocalInsideSheet = compositionLocalOf { false }
 
 private val DISMISS_DISTANCE = 120.dp
 /** dp/s; converted to px/s so a flick threshold feels the same at any density. */
@@ -161,32 +165,7 @@ fun SheetScaffold(
                         .fillMaxWidth()
                         .heightIn(max = maxSheetHeight)
                         .graphicsLayer { translationY = dragY }
-                        .then(
-                            if (haze != null) {
-                                Modifier
-                                    .clip(sheetShape)
-                                    .hazeEffect(
-                                        state = haze,
-                                        style = HazeStyle(
-                                            backgroundColor = colors.field,
-                                            tint = HazeTint(colors.field.copy(alpha = 0.86f)),
-                                            blurRadius = 26.dp,
-                                            noiseFactor = 0.03f,
-                                        ),
-                                    )
-                                    .border(
-                                        0.5.dp,
-                                        Brush.verticalGradient(
-                                            listOf(colors.field.copy(alpha = 0.95f), colors.field.copy(alpha = 0.1f)),
-                                        ),
-                                        sheetShape,
-                                    )
-                            } else {
-                                Modifier
-                                    .clip(sheetShape)
-                                    .background(colors.field)
-                            },
-                        )
+                        .then(glassPanelModifier(haze = haze, shape = sheetShape, tint = colors.field, blurRadius = 26))
                         .navigationBarsPadding(),
                 ) {
                     Column(

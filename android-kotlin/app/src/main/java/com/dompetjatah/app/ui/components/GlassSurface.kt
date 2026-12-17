@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -54,8 +55,8 @@ fun GlassSurface(
     }
     Box(
         modifier = modifier
-            .clip(shape)
             .then(base)
+            .clip(shape)
             .border(
                 width = 0.5.dp,
                 brush = Brush.verticalGradient(
@@ -74,4 +75,40 @@ fun GlassSurface(
 fun Modifier.glassSource(state: HazeState): Modifier = this.hazeSource(state)
 
 /** The blur source for the current screen; null means glass draws solid. */
-val LocalHazeState = androidx.compose.runtime.compositionLocalOf<HazeState?> { null }
+val LocalHazeState = compositionLocalOf<HazeState?> { null }
+
+/**
+ * The same glass recipe as [GlassSurface], as a composable Modifier for panels
+ * that keep their own layout (the sheet column).
+ */
+@Composable
+fun glassPanelModifier(
+    haze: HazeState?,
+    shape: Shape,
+    tint: Color = AppTheme.colors.field,
+    blurRadius: Int = 26,
+): Modifier {
+    val colors = AppTheme.colors
+    val base = if (haze != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Modifier.hazeEffect(
+            state = haze,
+            style = HazeStyle(
+                backgroundColor = tint,
+                tint = HazeTint(tint.copy(alpha = 0.88f)),
+                blurRadius = blurRadius.dp,
+                noiseFactor = 0.03f,
+            ),
+        )
+    } else {
+        Modifier.background(tint.copy(alpha = 0.97f))
+    }
+    return base
+        .clip(shape)
+        .border(
+            width = 0.5.dp,
+            brush = Brush.verticalGradient(
+                listOf(colors.field.copy(alpha = 0.95f), colors.field.copy(alpha = 0.1f)),
+            ),
+            shape = shape,
+        )
+}
