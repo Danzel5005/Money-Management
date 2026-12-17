@@ -19,7 +19,7 @@ native build is `android-kotlin/`.
 | Nav badge with pending count (`99+` cap) | `shell.js` `navItems` | `BottomNav` | ◑ |
 | Add FAB, 51 dp, 15 dp radius | `shell.js` `.fab` | `AddFab` | ✔ |
 | Toast, 2.8 s | `dom.js` `showToast` | `App.kt` `ToastHost` | ✔ |
-| Toast with "Urungkan" (5 s) | `dom.js` `showToast({undo})` | `ToastHost` (no undo button yet) | ◑ |
+| Toast with "Urungkan" (5 s) | `dom.js` `showToast({undo})` | `ToastHost` + `UndoAction` | ✔ |
 | Page transition slide (left/right by index) | `navigation.js` `setView` | `AppViewModel.setView` | ✔ |
 | Swipe left/right between pages | `gestures.js` | `App.kt` `Modifier.pageSwipe` | ✔ |
 | Sidebar (≥761 dp landscape) | `shell.js` `.sidebar` | phone-only layout | — |
@@ -116,7 +116,7 @@ native build is `android-kotlin/`.
 | Swipe in calendar card = month | `gestures.js` | `SwipeableCalendarCard` | ✔ |
 | Swipe outside card = page | `gestures.js` | `Modifier.pageSwipe` | ✔ |
 | Inbox swipe: right accept / left ignore, 96 dp | `inbox-swipe.js` | `SwipeableCaptureCard` | ✔ |
-| Sheet drag-down to dismiss, 120 dp | `sheet.js` | `SheetScaffold` grabber | ✔ |
+| Sheet drag-down to dismiss, 120 dp | `sheet.js` | `SheetScaffold` header + content at scroll top | ✔ |
 | Android Back: picker → sheet → stack → Beranda | `back.js` `handleBack` | `App.kt` `BackHandler` | ✔ |
 | Escape = Back | `back.js` | hardware Back only | — |
 

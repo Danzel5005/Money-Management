@@ -11,6 +11,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.R
@@ -23,12 +24,19 @@ import com.dompetjatah.app.R
  * multiplies the whole scale through [fontScale], exactly like `--font-scale`.
  */
 
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun inter(weight: FontWeight) = Font(
+    resId = R.font.inter_latin,
+    weight = weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+)
+
 val Inter = FontFamily(
-    Font(R.font.inter_latin, FontWeight.Normal),
-    Font(R.font.inter_latin, FontWeight.Medium),
-    Font(R.font.inter_latin, FontWeight.SemiBold),
-    Font(R.font.inter_latin, FontWeight.Bold),
-    Font(R.font.inter_latin, FontWeight.ExtraBold),
+    inter(FontWeight.Normal),
+    inter(FontWeight.Medium),
+    inter(FontWeight.SemiBold),
+    inter(FontWeight.Bold),
+    inter(FontWeight.ExtraBold),
 )
 
 /**
@@ -56,13 +64,6 @@ object Radius {
     val card = 16.dp
     val mark = 12.dp
     val small = 9.dp
-}
-
-object Motion {
-    const val press = 100
-    const val fast = 200
-    const val base = 280
-    const val slow = 350
 }
 
 data class AppTypography(

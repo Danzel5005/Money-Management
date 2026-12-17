@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +79,7 @@ import com.dompetjatah.app.ui.theme.Spacing
 /**
  * The whole app: theme, page, navigation, sheet host and toast.
  *
- * Mirrors the web app's composition root — one place decides what is on screen,
+ * Mirrors the web app's composition root Ã¢â‚¬â€ one place decides what is on screen,
  * and the screens themselves only render and report intent.
  */
 @Composable
@@ -119,12 +124,12 @@ fun DompetJatahApp(viewModel: AppViewModel) {
 @Composable
 private fun LoadingScreen() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Memuat…", style = AppTheme.typography.body, color = AppTheme.colors.muted)
+        Text("MemuatÃ¢â‚¬Â¦", style = AppTheme.typography.body, color = AppTheme.colors.muted)
     }
 }
 
 /**
- * Shown only when the saved document exists but cannot be read — the app must
+ * Shown only when the saved document exists but cannot be read Ã¢â‚¬â€ the app must
  * never fall through to an empty list in that case.
  */
 @Composable
@@ -255,7 +260,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState) {
             )
         }
 
-        ToastHost(ui)
+        ToastHost(ui, viewModel::undo)
 
         SheetHost(viewModel, ui, permissionLauncher::launch, backupPicker::launch)
     }
@@ -307,7 +312,7 @@ private fun TopBar(ui: UiState, onSettings: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
         )
         // On phones the heading's "Atur dompet" label is hidden, so the top bar
-        // carries the settings entry point — exactly what the web app did.
+        // carries the settings entry point Ã¢â‚¬â€ exactly what the web app did.
         Spacer(Modifier.width(Spacing.s2))
         Box(
             modifier = Modifier
@@ -323,7 +328,7 @@ private fun TopBar(ui: UiState, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun ToastHost(ui: UiState) {
+private fun ToastHost(ui: UiState, onUndo: (UndoAction) -> Unit) {
     val toast = ui.toast ?: return
     Box(
         modifier = Modifier
@@ -334,13 +339,33 @@ private fun ToastHost(ui: UiState) {
         Row(
             modifier = Modifier
                 .padding(horizontal = Spacing.s4)
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFF263B2D))
-                .padding(horizontal = Spacing.s4),
+                .padding(start = Spacing.s4, end = if (toast.undo != null) Spacing.s1 else Spacing.s4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(toast.message, style = AppTheme.typography.foot, color = Color.White)
+            val undo = toast.undo
+            if (undo != null) {
+                Spacer(Modifier.width(Spacing.s2))
+                Box(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0x2BFFFFFF))
+                        .clickable(role = Role.Button, onClick = { onUndo(undo) })
+                        .padding(horizontal = Spacing.s3),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "Urungkan",
+                        style = AppTheme.typography.foot,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFBFE8C8),
+                    )
+                }
+            }
         }
     }
 }
@@ -358,8 +383,33 @@ private fun SheetHost(
     requestPermission: (String) -> Unit,
     pickBackup: (Array<String>) -> Unit,
 ) {
-    val sheet = ui.sheet ?: return
-    if (!ui.sheetVisible) return
+    // Keep the last sheet in the tree for the exit animation, then drop it.
+    var lastSheet by remember { mutableStateOf<Sheet?>(null) }
+    if (ui.sheet != null) lastSheet = ui.sheet
+    val visible = ui.sheet != null && ui.sheetVisible
+    LaunchedEffect(ui.sheet, visible) {
+        if (ui.sheet == null) {
+            kotlinx.coroutines.delay(com.dompetjatah.app.ui.theme.Motion.sheetOut.toLong())
+            lastSheet = null
+        }
+    }
+    val sheet = lastSheet ?: return
+    if (!visible && ui.sheet != null) return
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.dompetjatah.app.ui.sheets.LocalSheetVisible provides visible,
+    ) {
+        SheetContent(viewModel, ui, sheet, requestPermission, pickBackup)
+    }
+}
+
+@Composable
+private fun SheetContent(
+    viewModel: AppViewModel,
+    ui: UiState,
+    sheet: Sheet,
+    requestPermission: (String) -> Unit,
+    pickBackup: (Array<String>) -> Unit,
+) {
     when (sheet) {
         is Sheet.TransactionChoice -> TransactionChoiceSheet(
             onDismiss = viewModel::closeSheet,

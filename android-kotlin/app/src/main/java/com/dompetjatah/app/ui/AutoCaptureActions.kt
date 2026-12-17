@@ -101,7 +101,6 @@ object AutoCaptureActions {
      * harmless and a failed write keep the capture.
      */
     fun claimAfterSave(viewModel: AppViewModel, captureId: String, entry: Entry) {
-        if (!accepting.add(captureId)) return
         viewModel.scope().launch {
             val context = viewModel.context()
             val captureStore = store(context)
@@ -123,13 +122,42 @@ object AutoCaptureActions {
                     }
                 }
                 load(viewModel, silent = true)
+                viewModel.toast(
+                    if (entry.type == TYPE_INCOME) "Pemasukan tersimpan." else "Pengeluaran tersimpan.",
+                    UndoAction.CaptureAccept(captureId, entry.id),
+                )
             } catch (error: Exception) {
                 // The transaction is already saved. Reverting would risk recording it
                 // twice, so the row stays claimed and the inbox is simply refreshed.
                 runCatching { load(viewModel, silent = true) }
+                viewModel.toast("Transaksi tersimpan.")
             } finally {
                 accepting.remove(captureId)
             }
+        }
+    }
+
+    fun undoAccept(viewModel: AppViewModel, action: UndoAction.CaptureAccept) {
+        viewModel.scope().launch {
+            val context = viewModel.context()
+            val removed = withContext(Dispatchers.IO) { viewModel.repository().deleteExpense(action.expenseId) }
+            if (!removed) {
+                viewModel.toast("Tidak dapat membatalkan tindakan.")
+                return@launch
+            }
+            withContext(Dispatchers.IO) { runCatching { store(context).restore(action.captureId) } }
+            viewModel.publishState()
+            load(viewModel, silent = true)
+            viewModel.toast("Konfirmasi dibatalkan.")
+        }
+    }
+
+    fun undoIgnore(viewModel: AppViewModel, action: UndoAction.CaptureIgnore) {
+        viewModel.scope().launch {
+            val context = viewModel.context()
+            withContext(Dispatchers.IO) { runCatching { store(context).restore(action.captureId) } }
+            load(viewModel, silent = true)
+            viewModel.toast("Transaksi dikembalikan.")
         }
     }
 
@@ -139,20 +167,28 @@ object AutoCaptureActions {
      * on disk, so a failure never consumes the pending row.
      */
     fun acceptDirect(viewModel: AppViewModel, row: PendingCaptureRow) {
+        // One action per capture until the claim finishes; a double tap or a
+        // swipe followed by a tap must never write two records.
+        if (!accepting.add(row.id)) return
         val state = viewModel.stateSnapshot()
         val walletId = state.wallets.firstOrNull()?.id
         if (walletId == null) {
+            accepting.remove(row.id)
             viewModel.toast("Buat dompet terlebih dahulu.")
             return
         }
         val category = resolveCategory(viewModel, row.type, row.suggestedCategory)
         if (category == null) {
+            accepting.remove(row.id)
             viewModel.toast("Kategori transaksi tidak tersedia.")
             return
         }
-        if (row.type != TYPE_INCOME && !claimingAmountAllowed(viewModel, row, walletId)) return
+        if (row.type != TYPE_INCOME && !claimingAmountAllowed(viewModel, row, walletId)) {
+            accepting.remove(row.id)
+            return
+        }
         val posted = java.util.Calendar.getInstance().apply { timeInMillis = row.postedAt }
-        viewModel.saveExpense(
+        val failure = viewModel.saveExpense(
             AppViewModel.ExpenseInput(
                 amount = row.amount,
                 walletId = walletId,
@@ -168,6 +204,10 @@ object AutoCaptureActions {
                 ),
             ),
         )
+        if (failure != null) {
+            accepting.remove(row.id)
+            viewModel.toast("Transaksi gagal disimpan.")
+        }
     }
 
     private fun claimingAmountAllowed(viewModel: AppViewModel, row: PendingCaptureRow, walletId: String): Boolean {
@@ -188,7 +228,7 @@ object AutoCaptureActions {
             try {
                 withContext(Dispatchers.IO) { store(context).ignore(captureId) }
                 load(viewModel, silent = true)
-                viewModel.toast("Transaksi diabaikan.")
+                viewModel.toast("Transaksi diabaikan.", UndoAction.CaptureIgnore(captureId))
             } catch (error: Exception) {
                 viewModel.toast("Gagal mengabaikan transaksi.")
             }

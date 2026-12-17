@@ -1,53 +1,76 @@
 package com.dompetjatah.app.ui.sheets
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.components.Eyebrow
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.Motion
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
+import kotlinx.coroutines.launch
+
+/** Set by the sheet host so one sheet can play its exit animation before leaving the tree. */
+val LocalSheetVisible = compositionLocalOf { true }
+
+private val DISMISS_DISTANCE = 120.dp
+private val DISMISS_VELOCITY = 1200f
+
 
 /**
  * The one sheet shell every dialog uses, replacing `modalShell()`.
@@ -64,84 +87,174 @@ fun SheetScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = AppTheme.colors
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = true),
-    ) {
-        var dragY by remember { mutableStateOf(0f) }
-        val animatedY by androidx.compose.animation.core.animateFloatAsState(
-            dragY,
-            androidx.compose.animation.core.tween(160),
-            label = "sheet",
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .offset { androidx.compose.ui.unit.IntOffset(0, animatedY.roundToInt()) }
-                .clip(RoundedCornerShape(Radius.sheet))
-                .background(colors.field),
+    val visible = LocalSheetVisible.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val drag = remember { Animatable(0f) }
+    val dismissDistance = with(density) { DISMISS_DISTANCE.toPx() }
+
+    BackHandler(enabled = visible) { onDismiss() }
+
+    LaunchedEffect(visible) {
+        if (visible) drag.snapTo(0f)
+    }
+
+    fun settle(velocityY: Float) {
+        scope.launch {
+            if (drag.value > dismissDistance || velocityY > DISMISS_VELOCITY) {
+                onDismiss()
+            } else {
+                drag.animateTo(0f, Motion.sheetSpring)
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().semantics { paneTitle = title }) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(Motion.fast)),
+            exit = fadeOut(tween(Motion.sheetOut)),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(Spacing.s5),
-            ) {
-                // Grabber: drawing it says "this sheet slides", the same affordance
-                // the web app had. Dragging it more than 120 dp dismisses.
-                Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(bottom = Spacing.s4)
-                        .width(36.dp)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(Radius.pill))
-                        .background(colors.fieldLine)
-                        .pointerInput(onDismiss) {
-                            var dy = 0f
-                            detectVerticalDragGestures(
-                                onDragStart = { dy = 0f },
-                                onVerticalDrag = { change, amount ->
-                                    if (amount > 0) {
-                                        dy += amount
-                                        dragY = dy
-                                        change.consume()
-                                    }
-                                },
-                                onDragEnd = {
-                                    if (dy > 120f) onDismiss() else dragY = 0f
-                                },
-                                onDragCancel = { dragY = 0f },
-                            )
-                        },
-                )
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Eyebrow(eyebrow)
-                        Spacer(Modifier.height(Spacing.s1))
-                        Text(
-                            title,
-                            style = AppTheme.typography.title,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.ink,
-                            letterSpacing = (-0.5).sp,
-                        )
-                    }
-                    Box(
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(colors.overlay)
+                    .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+                    .semantics { contentDescription = "Tutup" },
+            )
+        }
+        AnimatedVisibility(
+            visible = visible,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            enter = slideInVertically(tween(Motion.sheetIn, easing = Motion.easeOut)) { it } +
+                fadeIn(tween(Motion.sheetIn)),
+            exit = slideOutVertically(tween(Motion.sheetOut)) { it } + fadeOut(tween(Motion.sheetOut)),
+        ) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val maxSheetHeight = maxHeight * 0.92f
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxSheetHeight)
+                        .graphicsLayer { translationY = drag.value }
+                        .clip(RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
+                        .background(colors.field)
+                        .navigationBarsPadding(),
+                ) {
+                    Column(
                         modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(Radius.control))
-                            .clickable(role = Role.Button, onClick = onDismiss)
-                            .semantics { contentDescription = "Tutup" },
-                        contentAlignment = Alignment.Center,
+                            .fillMaxWidth()
+                            .pointerInput(dismissDistance) {
+                                sheetDrag(
+                                    onDrag = { delta ->
+                                        scope.launch {
+                                            drag.snapTo((drag.value + delta).coerceAtLeast(0f))
+                                        }
+                                    },
+                                    onEnd = { velocity -> settle(velocity) },
+                                )
+                            }
+                            .padding(horizontal = Spacing.s5)
+                            .padding(top = Spacing.s2),
                     ) {
-                        Icon(AppIcon.Close, size = 20.dp, color = colors.text3)
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(bottom = Spacing.s4)
+                                .width(36.dp)
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(Radius.pill))
+                                .background(colors.fieldLine),
+                        )
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f)) {
+                                Eyebrow(eyebrow)
+                                Spacer(Modifier.height(Spacing.s1))
+                                Text(
+                                    title,
+                                    style = AppTheme.typography.title,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.ink,
+                                    letterSpacing = (-0.5).sp,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(Radius.control))
+                                    .clickable(role = Role.Button, onClick = onDismiss)
+                                    .semantics { contentDescription = "Tutup" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(AppIcon.Close, size = 20.dp, color = colors.text3)
+                            }
+                        }
+                        Spacer(Modifier.height(Spacing.s4))
+                    }
+                    val scrollState = rememberScrollState()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .pointerInput(scrollState, dismissDistance) {
+                                sheetDrag(
+                                    canStart = { scrollState.value == 0 },
+                                    pass = PointerEventPass.Initial,
+                                    onDrag = { delta ->
+                                        scope.launch {
+                                            drag.snapTo((drag.value + delta).coerceAtLeast(0f))
+                                        }
+                                    },
+                                    onEnd = { velocity -> settle(velocity) },
+                                )
+                            }
+                            .verticalScroll(scrollState, overscrollEffect = null)
+                            .padding(horizontal = Spacing.s5)
+                            .padding(bottom = Spacing.s5),
+                    ) {
+                        content()
                     }
                 }
-                Spacer(Modifier.height(Spacing.s4))
-                content()
+            }
+        }
+    }
+}
+
+/**
+ * Vertical drag that only claims downward movement, so a scroll area keeps
+ * owning its own gesture until it reaches the top.
+ */
+private suspend fun PointerInputScope.sheetDrag(
+    canStart: () -> Boolean = { true },
+    pass: PointerEventPass = PointerEventPass.Main,
+    onDrag: (Float) -> Unit,
+    onEnd: (Float) -> Unit,
+) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = pass)
+        if (!canStart()) return@awaitEachGesture
+        val tracker = VelocityTracker()
+        tracker.addPosition(down.uptimeMillis, Offset(0f, down.position.y))
+        var dy = 0f
+        var dragging = false
+        while (true) {
+            val event = awaitPointerEvent(pass)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) {
+                if (dragging) onEnd(tracker.calculateVelocity().y)
+                break
+            }
+            val delta = change.positionChange().y
+            tracker.addPosition(change.uptimeMillis, Offset(0f, change.position.y))
+            if (!dragging) {
+                if (!canStart()) break
+                dy += delta
+                if (dy > viewConfiguration.touchSlop) dragging = true
+                else if (dy < -viewConfiguration.touchSlop) break
+            }
+            if (dragging) {
+                change.consume()
+                onDrag(delta)
             }
         }
     }

@@ -361,13 +361,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Toasts
     // -----------------------------------------------------------------------
 
-    fun toast(message: String, undo: Boolean = false) {
+    fun toast(message: String, undo: UndoAction? = null) {
         toastCounter += 1
         val id = toastCounter
         _ui.update { it.copy(toast = Toast(message, undo, id)) }
         viewModelScope.launch {
-            delay(if (undo) 5_000 else 2_800)
+            delay(if (undo != null) 5_000 else 2_800)
             _ui.update { current -> if (current.toast?.id == id) current.copy(toast = null) else current }
+        }
+    }
+
+    fun undo(action: UndoAction) {
+        dismissToast()
+        when (action) {
+            is UndoAction.Transfer -> undoLastTransfer(action.transferId)
+            is UndoAction.CaptureAccept -> AutoCaptureActions.undoAccept(this, action)
+            is UndoAction.CaptureIgnore -> AutoCaptureActions.undoIgnore(this, action)
         }
     }
 
@@ -492,12 +501,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         syncNotifications()
         if (input.captureId != null) {
             // Claimed only after the record is on disk, so a cancelled or failed
-            // edit never consumes the pending row.
+            // edit never consumes the pending row. The claim path owns the toast so
+            // the undo action is only offered once the row really is claimed.
             viewModelScope.launch {
                 AutoCaptureActions.claimAfterSave(this@AppViewModel, input.captureId, entry)
             }
+        } else {
+            toast(if (input.entryType == TYPE_INCOME) "Pemasukan tersimpan dan menambah saldo." else "Pengeluaran tersimpan.")
         }
-        toast(if (input.entryType == TYPE_INCOME) "Pemasukan tersimpan dan menambah saldo." else "Pengeluaran tersimpan.")
         return null
     }
 
@@ -560,7 +571,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         syncNotifications()
-        toast("Transfer tersimpan", undo = true)
+        toast("Transfer tersimpan", UndoAction.Transfer(transfer.id))
         return null
     }
 
@@ -915,6 +926,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Placeholders filled in by the auto-capture module.
     internal fun updateAutoCapture(transform: (AutoCaptureUi) -> AutoCaptureUi) {
         _ui.update { it.copy(autoCapture = transform(it.autoCapture)) }
+    }
+
+    internal fun publishState() {
+        val current = repository.current()
+        _ui.update { it.copy(state = current, budget = budgetOf(current)) }
     }
 
     internal fun context(): Context = getApplication()

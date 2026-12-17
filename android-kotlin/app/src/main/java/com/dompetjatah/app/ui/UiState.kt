@@ -88,7 +88,14 @@ data class UiState(
         get() = (com.dompetjatah.app.data.AppearancePrefs.FONT_SCALES[font] ?: 1.0).toFloat()
 }
 
-data class Toast(val message: String, val undo: Boolean = false, val id: Long = 0)
+/** Undo target attached to a toast; mirrors the web's `ui.undoAction`. */
+sealed class UndoAction {
+    data class Transfer(val transferId: String) : UndoAction()
+    data class CaptureAccept(val captureId: String, val expenseId: String) : UndoAction()
+    data class CaptureIgnore(val captureId: String) : UndoAction()
+}
+
+data class Toast(val message: String, val undo: UndoAction? = null, val id: Long = 0)
 
 /** The Konfirmasi page's five states, mirroring `renderAutoCaptureView`. */
 data class AutoCaptureUi(
