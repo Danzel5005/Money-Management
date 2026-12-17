@@ -1,195 +1,31 @@
 import "./fonts.css";
 import "./style.css";
-import { Capacitor, registerPlugin } from "@capacitor/core";
-import { App as CapacitorApp } from "@capacitor/app";
-import { CapacitorCalendar } from "@ebarooni/capacitor-calendar";
-import {
-  buildNotificationSnapshot, calculateWalletsBudget, DEFAULT_CATEGORIES, DEFAULT_INCOME_CATEGORIES,
-  getTransferBalances, getWalletBalance, getWalletDailyAllowance, migrateLegacyState, replaceTransferEntries, scopeWalletBudget, toDateKey, transferValidation,
-} from "./budget.js";
+import { AutoCapture, CapacitorApp, CapacitorCalendar, DailyNotifications, FinanceExport, isNativePlatform } from "./native.js";
+import { dateLabel, escapeHTML, formatCurrencyInput, icon, parseCurrencyInput, permissionStatus, rupiah, sidebarSwipeTarget, walletStack } from "./ui.js";
 import { renderCalendar, renderHome, renderReports } from "./views.js";
 import {
   renderCategoriesModal, renderCategoryForm, renderConfirmation, renderGreetingModal,
   renderTransactionChoiceModal, renderTransactionModal, renderTransferModal, renderWalletForm, renderWalletsModal,
 } from "./modals.js";
-import { dateLabel, escapeHTML, icon, parseCurrencyInput, permissionStatus, rupiah, sidebarSwipeTarget, walletStack, FONT_SCALE, FONT_STEPS } from "./ui.js";
 import { toExpenseEntry } from "./auto-capture.js";
 import { renderAutoCaptureSettings, renderInbox, renderOnboarding, renderParserTest } from "./auto-capture-view.js";
 import { backupFilename, backupSummary, createBackup, parseBackup, serializeBackup } from "./backup.js";
 import { renderBackupModal } from "./backup-view.js";
+import { DEFAULT_GREETING, DEFAULT_NOTIFICATION_TIMES, VIEWS, acceptingCaptures, autoCapture, currentBudget, greetingText, normaliseState, saveState, setAfterSave, state, ui } from "./store.js";
+import { app, showToast } from "./dom.js";
+import { applyFont, applyTheme, initAppearance, setFont, setTheme } from "./appearance.js";
+import { buildNotificationSnapshot, getTransferBalances, getWalletBalance, getWalletDailyAllowance, replaceTransferEntries, scopeWalletBudget, toDateKey, transferValidation } from "./budget.js";
 
-const STORAGE_KEY = "dompet-jatah-v1";
-const THEME_KEY = "dompet-jatah-theme";
-const FONT_KEY = "dompet-jatah-font";
-const DEFAULT_NOTIFICATION_TIMES = ["10:00", "15:00", "19:00", "23:00"];
-const DEFAULT_GREETING = {
-  header: "Halo, tetap di jalur",
-  footer: "Setiap keputusan kecil bikin uangmu bertahan lebih lama",
-};
-const VIEWS = ["home", "inbox", "calendar", "reports"];
-const app = document.querySelector("#app");
-const FinanceExport = registerPlugin("FinanceExport");
-const DailyNotifications = registerPlugin("DailyNotifications");
-const AutoCapture = registerPlugin("AutoCapture");
+const isPortraitQuery = window.matchMedia("(orientation: portrait) and (max-width: 900px)");
+const isSidebarSwipeQuery = window.matchMedia("(orientation: landscape) and (min-width: 761px)");
 
-let today = new Date();
-const state = loadState();
-let activeView = "home";
-let calendarDate = new Date(today.getFullYear(), today.getMonth(), 1);
-let editingExpenseId = null;
-let editingTransferId = null;
-let transferDraft = null;
-let transferDatePickerOpen = false;
-let transferDatePickerMonth = "";
-let modalType = "";
-let editingWalletId = null;
-let editingCategoryType = "expense";
-let editingCategoryName = null;
-let confirmationAction = null;
-let selectedWalletId = null;
-let homeWalletId = state.homeWalletId || "all";
-let reportWalletId = state.reportWalletId || "all";
-let showWalletBalances = false;
-let reportRange = "month";
-let reportPeriod = "week";
-let listLimit = 30;
-let reportType = "all";
-let reportFrom = `${toDateKey(today).slice(0, 7)}-01`;
-let reportTo = toDateKey(today);
-let notifyPermission = null;
-let greetingDraft = { header: "", footer: "" };
-let addTimeDraft = "12:00";
-let timePicker = null;
-let lastRenderedModal = null;
-let modalDirty = false;
-let modalDraft = {};
+initAppearance();
+
 let dragStart = null;
 let sheetGesture = null;
 let swipeOnCalendar = false;
 let sidebarGesture = null;
 let cardSwipe = null;
-let autoCapture = { loading: false, loaded: false, transactions: [], permission: null, apps: [], pendingCount: 0, error: "", parserResult: null };
-let autoCaptureDebugEnabled = false;
-let currentTheme = loadTheme();
-let currentFont = loadFont();
-let undoAction = null;
-const acceptingCaptures = new Set();
-let sidebarCollapsed = state.sidebarCollapsed === true;
-let backupStatus = "";
-
-function validTimes(times) {
-  if (!Array.isArray(times)) return null;
-  const valid = times.filter((time) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(time)));
-  return valid.length ? [...new Set(valid)].sort() : null;
-}
-
-function loadState() {
-  let saved = null;
-  try {
-    saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-  } catch (error) {
-    console.error("Data Dompet Jatah tidak dapat dibaca.", error);
-  }
-  return normaliseState(saved);
-}
-
-// Bawaan yang sama dipakai saat memuat perangkat dan saat memulihkan backup.
-function normaliseState(saved) {
-  const base = saved && Array.isArray(saved.expenses)
-    ? migrateLegacyState(saved)
-    : null;
-  const fallback = { wallets: [], expenses: [], categories: { expense: DEFAULT_CATEGORIES, income: DEFAULT_INCOME_CATEGORIES, specialExpense: [] } };
-  const merged = { ...fallback, ...(base || {}) };
-  merged.notifications = {
-    enabled: merged.notifications?.enabled !== false,
-    times: validTimes(merged.notifications?.times) || [...DEFAULT_NOTIFICATION_TIMES],
-  };
-  merged.greeting = { header: merged.greeting?.header || "", footer: merged.greeting?.footer || "" };
-  if (merged.expenses.some((entry) => entry.linkedTransferId) && !merged.categories.expense.includes("Biaya Admin")) {
-    merged.categories.expense = [...merged.categories.expense, "Biaya Admin"];
-  }
-  return merged;
-}
-
-// Mengembalikan true bila data benar-benar tersimpan di perangkat.
-function saveState() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (error) {
-    console.error("Data Dompet Jatah tidak dapat disimpan.", error);
-    showToast("Penyimpanan gagal. Periksa ruang perangkat.");
-    return false;
-  }
-  try {
-    syncNotifications();
-  } catch (error) {
-    console.error("Jadwal notifikasi tidak dapat diperbarui.", error);
-  }
-  return true;
-}
-
-function loadTheme() {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    return saved === "light" || saved === "dark" ? saved : "system";
-  } catch (error) {
-    return "system";
-  }
-}
-
-/** Applies the stored choice. "system" removes the override so the OS decides. */
-function applyTheme(theme) {
-  const root = document.documentElement;
-  if (theme === "light" || theme === "dark") root.setAttribute("data-theme", theme);
-  else root.removeAttribute("data-theme");
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) {
-    const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    meta.setAttribute("content", dark ? "#121914" : "#f6f7f4");
-  }
-}
-
-function setTheme(theme) {
-  currentTheme = theme;
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-  } catch (error) {
-    console.error("Pilihan tema tidak dapat disimpan.", error);
-  }
-  applyTheme(theme);
-}
-
-function loadFont() {
-  try {
-    const saved = localStorage.getItem(FONT_KEY);
-    return FONT_STEPS.some((step) => step.value === saved) ? saved : "md";
-  } catch (error) {
-    return "md";
-  }
-}
-
-// One token scales every --text-* step, so the whole scale moves together and
-// no component needs its own size.
-function applyFont(font) {
-  document.documentElement.style.setProperty("--font-scale", String(FONT_SCALE[font] || 1));
-}
-
-function setFont(font) {
-  currentFont = FONT_STEPS.some((step) => step.value === font) ? font : "md";
-  try {
-    localStorage.setItem(FONT_KEY, currentFont);
-  } catch (error) {
-    console.error("Pilihan ukuran teks tidak dapat disimpan.", error);
-  }
-  applyFont(currentFont);
-}
-
-function greetingText(key) {  return (state.greeting?.[key] || "").trim() || DEFAULT_GREETING[key];
-}
-
-function currentBudget() {
-  return calculateWalletsBudget(state.wallets, state.expenses, today, state.categories.specialExpense);
-}
 
 // ---------------------------------------------------------------------------
 // Render
@@ -202,27 +38,27 @@ function render({ motion = "" } = {}) {
   }
   const budget = currentBudget();
   const view = {
-    state, today, greeting: { header: greetingText("header"), footer: greetingText("footer") },
-    homeWalletId, reportWalletId, selectedWalletId, showWalletBalances, allWallets: budget.wallets,
-    homeBudget: scopeWalletBudget(budget, homeWalletId, today),
-    reportBudget: scopeWalletBudget(budget, reportWalletId, today),
+    state, today: ui.today, greeting: { header: greetingText("header"), footer: greetingText("footer") },
+    homeWalletId: ui.homeWalletId, reportWalletId: ui.reportWalletId, selectedWalletId: ui.selectedWalletId, showWalletBalances: ui.showWalletBalances, allWallets: budget.wallets,
+    homeBudget: scopeWalletBudget(budget, ui.homeWalletId, ui.today),
+    reportBudget: scopeWalletBudget(budget, ui.reportWalletId, ui.today),
     calendarBudget: budget,
-    calendarDate, reportRange, reportFrom, reportTo, listLimit, reportType, reportPeriod,
+    calendarDate: ui.calendarDate, reportRange: ui.reportRange, reportFrom: ui.reportFrom, reportTo: ui.reportTo, listLimit: ui.listLimit, reportType: ui.reportType, reportPeriod: ui.reportPeriod,
   };
   // Modal yang sama dirender ulang (time picker, pilih tema, dll): jaga posisi gulir
   // dan jangan putar ulang animasi, supaya tidak terasa "restart".
-  const enteringModal = Boolean(modalType) && modalType !== lastRenderedModal;
-  if (enteringModal) modalDirty = false;
-  const prevCard = modalType ? app.querySelector(".modal-card") : null;
-  const keepModal = Boolean(prevCard) && modalType === lastRenderedModal;
+  const enteringModal = Boolean(ui.modalType) && ui.modalType !== ui.lastRenderedModal;
+  if (enteringModal) ui.modalDirty = false;
+  const prevCard = ui.modalType ? app.querySelector(".modal-card") : null;
+  const keepModal = Boolean(prevCard) && ui.modalType === ui.lastRenderedModal;
   const modalScroll = keepModal ? prevCard.scrollTop : 0;
   // app.innerHTML rebuilds the whole page, which would otherwise throw the user
   // back to the top on every toggle/date tap. Restore it after the swap, and keep
   // the focused control focused so typing is not interrupted.
-  const restoreScroll = !modalType ? window.scrollY : 0;
+  const restoreScroll = !ui.modalType ? window.scrollY : 0;
   const focus = captureFocus();
   app.innerHTML = `
-    <div class="app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}">
+    <div class="app-shell ${ui.sidebarCollapsed ? "sidebar-collapsed" : ""}">
       <aside class="sidebar">
         <div class="sidebar-head"><a class="brand" href="#" aria-label="Dompet Jatah beranda"><span class="brand-mark">${icon("wallet", 21)}</span><span>dompet<span class="brand-soft">jatah</span></span></a></div>
         <div class="sidebar-label">MENU</div>
@@ -232,15 +68,15 @@ function render({ motion = "" } = {}) {
         <button class="wallet-mini" data-action="settings" aria-label="Pengaturan dan dompet"><span class="mini-avatar">${icon("wallet", 19)}</span><span><b>${state.wallets.length} dompet</b><small>Jatah harian per dompet</small></span>${icon("right", 17)}</button>
       </aside>
       <main class="main-content">
-        <header class="topbar"><div class="mobile-brand" aria-label="Dompet Jatah"><span class="brand-mark">${icon("wallet", 18)}</span><span>dompet<span class="brand-soft">jatah</span></span></div><div class="topbar-date">${dateLabel(today, { weekday: "long", day: "numeric", month: "long" })}</div><button class="icon-button settings-button" aria-label="Pengaturan dompet" data-action="settings">${icon("settings")}</button></header>
+        <header class="topbar"><div class="mobile-brand" aria-label="Dompet Jatah"><span class="brand-mark">${icon("wallet", 18)}</span><span>dompet<span class="brand-soft">jatah</span></span></div><div class="topbar-date">${dateLabel(ui.today, { weekday: "long", day: "numeric", month: "long" })}</div><button class="icon-button settings-button" aria-label="Pengaturan dompet" data-action="settings">${icon("settings")}</button></header>
         <section class="page-content"><div class="pager ${motion}">${renderView(view)}</div></section>
       </main>
       <nav class="bottom-nav" aria-label="Navigasi utama">${navItems("bottom")}</nav>
       <button class="fab" data-action="add-expense" aria-label="Catat transaksi" title="Catat transaksi">${icon("plus", 24)}</button>
-      ${modalType ? renderModal(budget) : ""}
+      ${ui.modalType ? renderModal(budget) : ""}
       <div class="toast" role="status" aria-live="polite"></div>
     </div>`;
-  lastRenderedModal = modalType || null;
+  ui.lastRenderedModal = ui.modalType || null;
   if (keepModal) {
     const backdrop = app.querySelector(".modal-backdrop");
     const card = app.querySelector(".modal-card");
@@ -250,7 +86,7 @@ function render({ motion = "" } = {}) {
     }
   }
   if (restoreScroll) window.scrollTo(0, restoreScroll);
-  if (enteringModal && modalType === "transaction") {
+  if (enteringModal && ui.modalType === "transaction") {
     app.querySelector('#expense-form [name="amount"]')?.focus({ preventScroll: true });
   } else {
     restoreFocus(focus);
@@ -259,7 +95,7 @@ function render({ motion = "" } = {}) {
 
 app.addEventListener("touchstart", (event) => {
   sheetGesture = null;
-  if (!modalType || !window.matchMedia("(max-width: 760px)").matches || event.touches.length !== 1) return;
+  if (!ui.modalType || !window.matchMedia("(max-width: 760px)").matches || event.touches.length !== 1) return;
   if (!event.target.closest(".modal-head") || event.target.closest("button")) return;
   const card = event.target.closest(".modal-card");
   if (card) sheetGesture = { card, y: event.touches[0].clientY };
@@ -295,7 +131,7 @@ function walletStackElement(expanded) {
   const template = document.createElement("template");
   template.innerHTML = walletStack({
     allWallets: currentBudget().wallets,
-    homeWalletId,
+    homeWalletId: ui.homeWalletId,
     showWalletBalances: expanded,
   });
   return template.content.querySelector(".wallet-stack");
@@ -325,7 +161,7 @@ function expandWalletStack() {
   stack.replaceChildren(currentCard, ...enteringCards, ...peeks);
   stack.classList.remove("is-stacked");
   stack.classList.add("is-expanding");
-  showWalletBalances = true;
+  ui.showWalletBalances = true;
   stack.getBoundingClientRect();
   requestAnimationFrame(() => {
     stack.classList.add("is-expanded");
@@ -334,7 +170,7 @@ function expandWalletStack() {
   });
 }
 
-function collapseWalletStack(walletId = homeWalletId === "all" ? currentBudget().wallets[0]?.id : homeWalletId) {
+function collapseWalletStack(walletId = ui.homeWalletId === "all" ? currentBudget().wallets[0]?.id : ui.homeWalletId) {
   const section = app.querySelector("[data-wallet-stack-section]");
   const stack = section?.querySelector("[data-wallet-stack]");
   if (!stack || !stack.classList.contains("is-expanded")) return;
@@ -353,7 +189,7 @@ function collapseWalletStack(walletId = homeWalletId === "all" ? currentBudget()
   stack.classList.remove("is-expanded", "is-expanding");
   if (currentBudget().wallets.length > 1) stack.classList.add("is-stacked");
   else stack.classList.remove("is-stacked");
-  showWalletBalances = false;
+  ui.showWalletBalances = false;
   requestAnimationFrame(() => {
     currentCard.style.transition = "";
     currentCard.style.transform = "";
@@ -406,15 +242,15 @@ function haptic() {
 
 function handleBack() {
   if (app.querySelector(".select-field.is-open")) { closeSelects(); return true; }
-  if (timePicker) { timePicker = null; rerenderModalInPlace(); return true; }
-  if (transferDatePickerOpen) { transferDatePickerOpen = false; render(); return true; }
-  if (modalType) { closeModal(); return true; }
-  if (showWalletBalances) { collapseWalletStack(); return true; }
-  if (activeView !== "home") { setView("home"); return true; }
+  if (ui.timePicker) { ui.timePicker = null; rerenderModalInPlace(); return true; }
+  if (ui.transferDatePickerOpen) { ui.transferDatePickerOpen = false; render(); return true; }
+  if (ui.modalType) { closeModal(); return true; }
+  if (ui.showWalletBalances) { collapseWalletStack(); return true; }
+  if (ui.activeView !== "home") { setView("home"); return true; }
   return false;
 }
 
-if (Capacitor.isNativePlatform()) {
+if (isNativePlatform()) {
   CapacitorApp.addListener("backButton", () => {
     if (!handleBack()) CapacitorApp.exitApp();
   });
@@ -447,7 +283,7 @@ document.addEventListener("keydown", (event) => {
  */
 function rerenderModalInPlace() {
   const card = app.querySelector(".modal-card");
-  if (!modalType || !card) return render();
+  if (!ui.modalType || !card) return render();
   const holder = document.createElement("template");
   holder.innerHTML = renderModal(currentBudget());
   const next = holder.content.querySelector(".modal-card");
@@ -463,14 +299,14 @@ function navItems(place) {
   const pending = autoCapture.pendingCount;
   return VIEWS.map((view) => {
     const badge = view === "inbox" && pending ? `<span class="nav-badge" aria-label="${pending} transaksi menunggu">${pending > 99 ? "99+" : pending}</span>` : "";
-    return `<button class="${place === "bottom" ? "bottom-item" : "nav-item"} ${activeView === view ? "active" : ""}" data-view="${view}" aria-label="${titles[view]}" title="${place === "side" && sidebarCollapsed ? titles[view] : ""}">${icon(icons[view])}${badge}<span>${titles[view]}</span></button>`;
+    return `<button class="${place === "bottom" ? "bottom-item" : "nav-item"} ${ui.activeView === view ? "active" : ""}" data-view="${view}" aria-label="${titles[view]}" title="${place === "side" && ui.sidebarCollapsed ? titles[view] : ""}">${icon(icons[view])}${badge}<span>${titles[view]}</span></button>`;
   }).join("");
 }
 
 function renderView(view) {
-  if (activeView === "calendar") return renderCalendar(view);
-  if (activeView === "reports") return renderReports(view);
-  if (activeView === "inbox") return renderAutoCaptureView();
+  if (ui.activeView === "calendar") return renderCalendar(view);
+  if (ui.activeView === "reports") return renderReports(view);
+  if (ui.activeView === "inbox") return renderAutoCaptureView();
   return renderHome(view);
 }
 
@@ -523,42 +359,34 @@ function renderSetup() {
 
 function renderModal(budget) {
   const ctx = {
-    state, budget, editingExpenseId, editingWalletId, editingCategoryType, editingCategoryName,
-    confirmationAction, permission: notifyPermission, sharedPermission: settingsPermission(), greetingDraft, greetingDefaults: DEFAULT_GREETING,
-    addTimeDraft, draft: modalDraft, transferDraft, editingTransferId, timePicker,
-    transferDatePickerOpen, transferDatePickerMonth,
-    autoCapturePermission: autoCapture.permission, autoCaptureApps: autoCapture.apps, theme: currentTheme, font: currentFont,
+    state, budget, editingExpenseId: ui.editingExpenseId, editingWalletId: ui.editingWalletId, editingCategoryType: ui.editingCategoryType, editingCategoryName: ui.editingCategoryName,
+    confirmationAction: ui.confirmationAction, permission: ui.notifyPermission, sharedPermission: settingsPermission(), greetingDraft: ui.greetingDraft, greetingDefaults: DEFAULT_GREETING,
+    addTimeDraft: ui.addTimeDraft, draft: ui.modalDraft, transferDraft: ui.transferDraft, editingTransferId: ui.editingTransferId, timePicker: ui.timePicker,
+    transferDatePickerOpen: ui.transferDatePickerOpen, transferDatePickerMonth: ui.transferDatePickerMonth,
+    autoCapturePermission: autoCapture.permission, autoCaptureApps: autoCapture.apps, theme: ui.theme, font: ui.font,
     autoCaptureAvailable: autoCaptureAvailable(),
-    autoCapturePending: autoCapture.pendingCount, autoCaptureDebug: autoCaptureDebugEnabled,
+    autoCapturePending: autoCapture.pendingCount, autoCaptureDebug: ui.autoCaptureDebugEnabled,
     parserResult: autoCapture.parserResult || null,
   };
-  if (modalType === "transaction") return renderTransactionModal(ctx);
-  if (modalType === "transaction-choice") return renderTransactionChoiceModal();
-  if (modalType === "transfer") return renderTransferModal(ctx);
-  if (modalType === "wallets") return renderWalletsModal(ctx);
-  if (modalType === "wallet-form") return renderWalletForm(ctx);
-  if (modalType === "categories") return renderCategoriesModal(ctx);
-  if (modalType === "category-form") return renderCategoryForm(ctx);
-  if (modalType === "greeting") return renderGreetingModal(ctx);
-  if (modalType === "confirmation") return renderConfirmation(ctx);
-  if (modalType === "auto-capture-settings") return renderAutoCaptureSettings({
+  if (ui.modalType === "transaction") return renderTransactionModal(ctx);
+  if (ui.modalType === "transaction-choice") return renderTransactionChoiceModal();
+  if (ui.modalType === "transfer") return renderTransferModal(ctx);
+  if (ui.modalType === "wallets") return renderWalletsModal(ctx);
+  if (ui.modalType === "wallet-form") return renderWalletForm(ctx);
+  if (ui.modalType === "categories") return renderCategoriesModal(ctx);
+  if (ui.modalType === "category-form") return renderCategoryForm(ctx);
+  if (ui.modalType === "greeting") return renderGreetingModal(ctx);
+  if (ui.modalType === "confirmation") return renderConfirmation(ctx);
+  if (ui.modalType === "auto-capture-settings") return renderAutoCaptureSettings({
     permission: autoCapture.permission,
     apps: autoCapture.apps,
     pendingCount: autoCapture.pendingCount,
-    debug: autoCaptureDebugEnabled,
-    theme: currentTheme,
+    debug: ui.autoCaptureDebugEnabled,
+    theme: ui.theme,
   });
-  if (modalType === "parser-test") return renderParserTest(autoCapture.parserResult, autoCapture.apps);
-  if (modalType === "backup") return renderBackupModal({ summary: backupSummary(state), status: backupStatus });
+  if (ui.modalType === "parser-test") return renderParserTest(autoCapture.parserResult, autoCapture.apps);
+  if (ui.modalType === "backup") return renderBackupModal({ summary: backupSummary(state), status: ui.backupStatus });
   return "";
-}
-
-function showToast(message, { undo = false } = {}) {
-  const toast = app.querySelector(".toast");
-  if (!toast) return;
-  toast.innerHTML = `${escapeHTML(message)}${undo ? '<button type="button" data-action="undo-last">Urungkan</button>' : ""}`;
-  toast.classList.add("visible");
-  setTimeout(() => toast.classList.remove("visible"), 2800);
 }
 
 // ---------------------------------------------------------------------------
@@ -620,12 +448,12 @@ function handleSelectChoice(name, value, field) {
   const choice = field.querySelector(`.select-option[data-value="${CSS.escape(value)}"], [data-choice-option][data-value="${CSS.escape(value)}"]`);
   applySelectChoice(field, value, choice?.textContent.trim() || value);
   closeSelects();
-  if (field.closest("#expense-form, #transfer-form")) modalDirty = true;
-  if (name === "homeWalletId") { homeWalletId = value; state.homeWalletId = value; saveState(); render(); }
-  else if (name === "reportWalletId") { reportWalletId = value; state.reportWalletId = value; saveState(); render(); }
-  else if (name === "selectedWalletId") { selectedWalletId = value; render(); }
-  else if (name === "reportRange") { reportRange = value; listLimit = 30; render(); }
-  else if (name === "categoryType") { editingCategoryType = value; render(); }
+  if (field.closest("#expense-form, #transfer-form")) ui.modalDirty = true;
+  if (name === "homeWalletId") { ui.homeWalletId = value; state.homeWalletId = value; saveState(); render(); }
+  else if (name === "reportWalletId") { ui.reportWalletId = value; state.reportWalletId = value; saveState(); render(); }
+  else if (name === "selectedWalletId") { ui.selectedWalletId = value; render(); }
+  else if (name === "reportRange") { ui.reportRange = value; ui.listLimit = 30; render(); }
+  else if (name === "categoryType") { ui.editingCategoryType = value; render(); }
   else if (name === "walletId" || name === "category") refreshExpenseForm();
   else if (name === "fromWalletId" || name === "toWalletId") updateTransferSelect(name, value);
 }
@@ -645,7 +473,7 @@ function expenseFormState() {
   const entryType = expenseEntryType(form);
   const amount = parseCurrencyInput(form.querySelector('[name="amount"]').value);
   const wallet = state.wallets.find((item) => item.id === walletId) || state.wallets[0];
-  const available = getWalletBalance(wallet, state.expenses.filter((entry) => entry.id !== editingExpenseId));
+  const available = getWalletBalance(wallet, state.expenses.filter((entry) => entry.id !== ui.editingExpenseId));
   return { form, wallet, entryType, amount, available };
 }
 
@@ -673,7 +501,7 @@ function refreshExpenseForm() {
 function updateTransferSelect(name, value) {
   const form = app.querySelector("#transfer-form");
   if (!form) return;
-  transferDraft = {
+  ui.transferDraft = {
     fromWalletId: name === "fromWalletId" ? value : selectValue(form, "fromWalletId"),
     toWalletId: name === "toWalletId" ? value : selectValue(form, "toWalletId"),
     amount: parseCurrencyInput(form.querySelector('[name="amount"]').value),
@@ -687,7 +515,7 @@ function updateTransferSelect(name, value) {
 function updateTransferValidation() {
   const form = app.querySelector("#transfer-form");
   if (!form) return;
-  transferDraft = {
+  ui.transferDraft = {
     fromWalletId: selectValue(form, "fromWalletId"),
     toWalletId: selectValue(form, "toWalletId"),
     amount: parseCurrencyInput(form.querySelector('[name="amount"]').value),
@@ -697,21 +525,21 @@ function updateTransferValidation() {
   };
   const error = app.querySelector("#transfer-form .form-error");
   const submit = app.querySelector('#transfer-form button[type="submit"]');
-  const validation = transferValidation(transferDraft);
-  const effectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
-  const balances = getTransferBalances(state.wallets, effectEntries, transferDraft);
-  const from = state.wallets.find((wallet) => wallet.id === transferDraft.fromWalletId);
+  const validation = transferValidation(ui.transferDraft);
+  const effectEntries = state.expenses.filter((entry) => entry.id !== ui.editingTransferId && entry.linkedTransferId !== ui.editingTransferId);
+  const balances = getTransferBalances(state.wallets, effectEntries, ui.transferDraft);
+  const from = state.wallets.find((wallet) => wallet.id === ui.transferDraft.fromWalletId);
   if (error) error.textContent = validation || (!balances.sufficient ? `Saldo ${from?.name || "dompet asal"} tidak cukup untuk nominal dan biaya admin.` : "");
   if (submit) submit.disabled = Boolean(validation) || !balances.sufficient;
   const preview = form.querySelector(".transfer-preview b");
   if (preview) {
-    const from = state.wallets.find((wallet) => wallet.id === transferDraft.fromWalletId);
-    const to = state.wallets.find((wallet) => wallet.id === transferDraft.toWalletId);
-    const effectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
+    const from = state.wallets.find((wallet) => wallet.id === ui.transferDraft.fromWalletId);
+    const to = state.wallets.find((wallet) => wallet.id === ui.transferDraft.toWalletId);
+    const effectEntries = state.expenses.filter((entry) => entry.id !== ui.editingTransferId && entry.linkedTransferId !== ui.editingTransferId);
     preview.innerHTML = `${escapeHTML(from?.name || "Dompet asal")}: ${rupiah(balances.fromBalance)} → ${rupiah(balances.fromAfter)}<br>${escapeHTML(to?.name || "Dompet tujuan")}: ${rupiah(balances.toBalance)} → ${rupiah(balances.toAfter)}`;
   }
   const feeSummary = form.querySelector("[data-transfer-fee]");
-  if (feeSummary) feeSummary.textContent = rupiah(transferDraft.fee);
+  if (feeSummary) feeSummary.textContent = rupiah(ui.transferDraft.fee);
 }
 
 // ---------------------------------------------------------------------------
@@ -719,18 +547,18 @@ function updateTransferValidation() {
 // ---------------------------------------------------------------------------
 
 function closeModal() {
-  if (modalDirty && !window.confirm("Perubahan belum disimpan. Buang perubahan ini?")) return;
-  modalDirty = false;
+  if (ui.modalDirty && !window.confirm("Perubahan belum disimpan. Buang perubahan ini?")) return;
+  ui.modalDirty = false;
   const backdrop = app.querySelector(".modal-backdrop");
   const finish = () => {
-    modalType = "";
-    editingExpenseId = null;
-    editingTransferId = null;
-    transferDraft = null;
-    transferDatePickerOpen = false;
-    modalDirty = false;
-    confirmationAction = null;
-    backupStatus = "";
+    ui.modalType = "";
+    ui.editingExpenseId = null;
+    ui.editingTransferId = null;
+    ui.transferDraft = null;
+    ui.transferDatePickerOpen = false;
+    ui.modalDirty = false;
+    ui.confirmationAction = null;
+    ui.backupStatus = "";
     render();
   };
   if (!backdrop) return finish();
@@ -739,37 +567,37 @@ function closeModal() {
 }
 
 function openSettings() {
-  modalType = "wallets";
+  ui.modalType = "wallets";
   render();
   refreshPermission();
   loadAutoCapture({ silent: true });
 }
 
 function askConfirmation({ title, message, action, payload = {}, danger = false, confirmLabel }) {
-  confirmationAction = { title, message, action, payload, danger, confirmLabel };
-  modalType = "confirmation";
+  ui.confirmationAction = { title, message, action, payload, danger, confirmLabel };
+  ui.modalType = "confirmation";
   render();
 }
 
 function openExpense(id = null) {
   const current = new Date();
-  if (toDateKey(current) !== toDateKey(today)) {
-    calendarDate = new Date(current.getFullYear(), current.getMonth(), 1);
+  if (toDateKey(current) !== toDateKey(ui.today)) {
+    ui.calendarDate = new Date(current.getFullYear(), current.getMonth(), 1);
   }
-  today = current;
-  editingExpenseId = id;
-  modalType = "transaction";
+  ui.today = current;
+  ui.editingExpenseId = id;
+  ui.modalType = "transaction";
   render();
 }
 
 function openTransfer(id = null) {
-  editingExpenseId = null;
-  editingTransferId = id;
-  transferDraft = null;
+  ui.editingExpenseId = null;
+  ui.editingTransferId = id;
+  ui.transferDraft = null;
   const transfer = id && state.expenses.find((entry) => entry.id === id && entry.type === "transfer");
-  transferDatePickerMonth = transfer?.date || toDateKey(today);
-  transferDatePickerOpen = false;
-  modalType = "transfer";
+  ui.transferDatePickerMonth = transfer?.date || toDateKey(ui.today);
+  ui.transferDatePickerOpen = false;
+  ui.modalType = "transfer";
   render();
 }
 
@@ -778,7 +606,7 @@ function openTransfer(id = null) {
 // ---------------------------------------------------------------------------
 
 function autoCaptureAvailable() {
-  return Capacitor.isNativePlatform();
+  return isNativePlatform();
 }
 
 async function loadAutoCapture({ silent = false } = {}) {
@@ -820,7 +648,7 @@ function refreshAutoCaptureUi() {
     span.textContent = label;
     button.appendChild(span);
   });
-  if (activeView === "inbox") {
+  if (ui.activeView === "inbox") {
     const container = app.querySelector(".page-content");
     if (container) container.innerHTML = `<div class="pager">${renderAutoCaptureView()}</div>`;
   }
@@ -833,7 +661,7 @@ async function toggleMonitoredApp(packageName) {
     await AutoCapture.setMonitoredApp({ packageName, enabled: !app_.enabled });
     app_.enabled = !app_.enabled;
     haptic();
-    if (modalType) render();
+    if (ui.modalType) render();
     else refreshAutoCaptureUi();
     // Turning the first app on should reveal the inbox immediately.
     if (app_.enabled && !autoCapture.transactions.length) loadAutoCapture({ silent: true });
@@ -859,7 +687,7 @@ function handleAutoCaptureAction(action, id) {
   }
   if (action === "open-settings") return openAutoCaptureSettings();
   if (action === "open-autocapture-settings") return openAutoCaptureSettings();
-  if (action === "open-inbox") { modalType = ""; setView("inbox"); return; }
+  if (action === "open-inbox") { ui.modalType = ""; setView("inbox"); return; }
   if (action === "open-battery") {
     AutoCapture.openBatterySettings()
       .catch(() => {
@@ -871,7 +699,7 @@ function handleAutoCaptureAction(action, id) {
     const enabled = !autoCapture.permission?.rawLoggingEnabled;
     AutoCapture.setRawLogging({ enabled })
       .then(() => loadAutoCapture({ silent: true }))
-      .then(() => { if (modalType) render(); })
+      .then(() => { if (ui.modalType) render(); })
       .catch((error) => console.error("Preferensi teks mentah gagal disimpan.", error));
     return;
   }
@@ -885,16 +713,16 @@ function handleAutoCaptureAction(action, id) {
     });
     return;
   }
-  if (action === "open-parser-test") { modalType = "parser-test"; render(); return; }
+  if (action === "open-parser-test") { ui.modalType = "parser-test"; render(); return; }
 }
 
 async function runAutoCaptureConfirmation(action) {
   if (action === "delete-pending") {
     try {
       const { deleted } = await AutoCapture.deleteAllPendingTransactions();
-      undoAction = null;
+      ui.undoAction = null;
       await loadAutoCapture({ silent: true });
-      modalType = "";
+      ui.modalType = "";
       render();
       showToast(`${deleted} transaksi menunggu dihapus.`);
     } catch (error) {
@@ -905,7 +733,7 @@ async function runAutoCaptureConfirmation(action) {
 }
 
 function openAutoCaptureSettings() {
-  modalType = "auto-capture-settings";
+  ui.modalType = "auto-capture-settings";
   render();
   loadAutoCapture({ silent: true });
 }
@@ -963,7 +791,7 @@ async function acceptCapture(id) {
       return;
     }
     saved = true;
-    undoAction = { type: "accept", pendingId: id, expenseId: entry.id };
+    ui.undoAction = { type: "accept", pendingId: id, expenseId: entry.id };
 
     // Berurutan (bukan bersamaan dengan loadAutoCapture) agar akses database native tidak berebut.
     if (entry.type === "expense") {
@@ -976,7 +804,7 @@ async function acceptCapture(id) {
     await loadAutoCapture({ silent: true });
     // The toast markup lives inside the re-rendered tree, so render first and
     // show the undo toast afterwards. Showing it first would be wiped by render().
-    if (!modalType) render();
+    if (!ui.modalType) render();
     showUndoToast(entry.type === "income" ? "Pemasukan tersimpan." : "Pengeluaran tersimpan.");
   } catch (error) {
     console.error("Transaksi tidak dapat dikonfirmasi.", error);
@@ -1009,9 +837,9 @@ function resolveAutoCategory(transaction) {
 async function ignoreCapture(id) {
   try {
     await AutoCapture.ignoreTransaction({ id });
-    undoAction = { type: "ignore", pendingId: id };
+    ui.undoAction = { type: "ignore", pendingId: id };
     await loadAutoCapture({ silent: true });
-    if (!modalType) render();
+    if (!ui.modalType) render();
     showUndoToast("Transaksi diabaikan.");
   } catch (error) {
     console.error("Transaksi tidak dapat diabaikan.", error);
@@ -1020,9 +848,9 @@ async function ignoreCapture(id) {
 }
 
 async function undoCaptureAction() {
-  if (!undoAction) return;
-  const action = undoAction;
-  undoAction = null;
+  if (!ui.undoAction) return;
+  const action = ui.undoAction;
+  ui.undoAction = null;
   try {
     if (action.type === "accept") {
       // Reverse both sides so the record and the inbox stay consistent.
@@ -1064,14 +892,14 @@ function showUndoToast(message) {
   clearTimeout(showUndoToast.timer);
   showUndoToast.timer = setTimeout(() => {
     toast.classList.remove("visible");
-    undoAction = null;
+    ui.undoAction = null;
   }, 5000);
 }
 
 function openCaptureEditor(id) {
   const item = autoCapture.transactions.find((row) => row.id === id);
   if (!item) return;
-  modalDraft = {
+  ui.modalDraft = {
     acId: item.id,
     entryType: item.type,
     amount: item.amount,
@@ -1079,8 +907,8 @@ function openCaptureEditor(id) {
     note: item.merchant || "",
     walletId: state.wallets[0]?.id,
   };
-  modalType = "transaction";
-  editingExpenseId = null;
+  ui.modalType = "transaction";
+  ui.editingExpenseId = null;
   render();
 }
 
@@ -1089,9 +917,9 @@ function openCaptureEditor(id) {
 // ---------------------------------------------------------------------------
 
 function openTimePicker(target, key) {
-  const current = target === "draft" ? addTimeDraft : key;
+  const current = target === "draft" ? ui.addTimeDraft : key;
   const time = /^\d{2}:\d{2}$/.test(current) ? current : "12:00";
-  timePicker = { target, key, time };
+  ui.timePicker = { target, key, time };
   rerenderModalInPlace();
   // Jump the columns to the selected row once the markup exists.
   requestAnimationFrame(() => {
@@ -1103,10 +931,10 @@ function openTimePicker(target, key) {
 /** Re-renders the picker columns in place so the scroll position is not lost. */
 function repaintTimePicker() {
   const host = app.querySelector(".time-picker");
-  if (!host || !timePicker) return;
+  if (!host || !ui.timePicker) return;
   const hours = host.querySelector('[data-column="hour"]');
   const minutes = host.querySelector('[data-column="minute"]');
-  const [hour, minute] = timePicker.time.split(":");
+  const [hour, minute] = ui.timePicker.time.split(":");
   for (const [column, selected] of [[hours, hour], [minutes, minute]]) {
     if (!column) continue;
     column.querySelectorAll(".time-option").forEach((option) => {
@@ -1118,15 +946,15 @@ function repaintTimePicker() {
     if (target) column.scrollTop = target.offsetTop - column.clientHeight / 2 + target.offsetHeight / 2;
   }
   const label = host.querySelector(".time-picker-value");
-  if (label) label.textContent = timePicker.time;
+  if (label) label.textContent = ui.timePicker.time;
   const confirm = host.querySelector('[data-action="confirm-time-picker"]');
-  if (confirm) confirm.textContent = `Pakai ${timePicker.time}`;
+  if (confirm) confirm.textContent = `Pakai ${ui.timePicker.time}`;
 }
 
 function scrollPickerToSelected() {
   const host = app.querySelector(".time-picker");
-  if (!host || !timePicker) return;
-  const [hour, minute] = timePicker.time.split(":");
+  if (!host || !ui.timePicker) return;
+  const [hour, minute] = ui.timePicker.time.split(":");
   for (const [columnName, selected] of [["hour", hour], ["minute", minute]]) {
     const column = host.querySelector(`[data-column="${columnName}"]`);
     const target = column?.querySelector(`[data-value="${selected}"]`);
@@ -1135,18 +963,18 @@ function scrollPickerToSelected() {
 }
 
 function pickTime(kind, value) {
-  if (!timePicker) return;
-  const [hour, minute] = timePicker.time.split(":");
-  timePicker.time = kind === "hour" ? `${value}:${minute}` : `${hour}:${value}`;
+  if (!ui.timePicker) return;
+  const [hour, minute] = ui.timePicker.time.split(":");
+  ui.timePicker.time = kind === "hour" ? `${value}:${minute}` : `${hour}:${value}`;
   repaintTimePicker();
 }
 
 function applyTimePicker() {
-  if (!timePicker) return;
-  const { target, key, time } = timePicker;
-  timePicker = null;
+  if (!ui.timePicker) return;
+  const { target, key, time } = ui.timePicker;
+  ui.timePicker = null;
   if (target === "draft") {
-    addTimeDraft = time;
+    ui.addTimeDraft = time;
   } else {
     state.notifications.times = [...new Set(state.notifications.times.map((item) => (item === key ? time : item)))].sort();
     saveState();
@@ -1160,7 +988,7 @@ function applyTimePicker() {
 // ---------------------------------------------------------------------------
 
 function syncNotifications() {
-  if (!Capacitor.isNativePlatform() || !state.wallets.length) return;
+  if (!isNativePlatform() || !state.wallets.length) return;
   const budget = currentBudget();
   const snapshot = buildNotificationSnapshot(budget.wallets, toDateKey(new Date()));
   DailyNotifications.updateSnapshot({
@@ -1172,12 +1000,12 @@ function syncNotifications() {
 }
 
 function settingsPermission() {
-  if (!notifyPermission) return null;
-  if (!autoCaptureAvailable()) return notifyPermission;
+  if (!ui.notifyPermission) return null;
+  if (!autoCaptureAvailable()) return ui.notifyPermission;
   if (autoCapture.error) return { checkFailed: true };
   if (!autoCapture.loaded || !autoCapture.permission) return null;
   return {
-    notificationsAllowed: Boolean(notifyPermission.notificationsAllowed && autoCapture.permission.granted),
+    notificationsAllowed: Boolean(ui.notifyPermission.notificationsAllowed && autoCapture.permission.granted),
   };
 }
 
@@ -1192,39 +1020,39 @@ function refreshPermissionLabels() {
 
 async function refreshPermission() {
   try {
-    if (Capacitor.isNativePlatform()) {
-      notifyPermission = await DailyNotifications.getStatus();
+    if (isNativePlatform()) {
+      ui.notifyPermission = await DailyNotifications.getStatus();
     } else if (typeof Notification !== "undefined") {
-      notifyPermission = { notificationsAllowed: Notification.permission === "granted", exactAlarmAllowed: true };
+      ui.notifyPermission = { notificationsAllowed: Notification.permission === "granted", exactAlarmAllowed: true };
     } else {
-      notifyPermission = { notificationsAllowed: false, exactAlarmAllowed: false };
+      ui.notifyPermission = { notificationsAllowed: false, exactAlarmAllowed: false };
     }
   } catch (error) {
     console.error("Status izin notifikasi tidak dapat dibaca.", error);
-    notifyPermission = { notificationsAllowed: false, exactAlarmAllowed: false };
+    ui.notifyPermission = { notificationsAllowed: false, exactAlarmAllowed: false };
   }
   refreshPermissionLabels();
   const button = app.querySelector('[data-action="request-notifications"]');
-  if (button) button.hidden = Boolean(notifyPermission.notificationsAllowed);
-  return notifyPermission;
+  if (button) button.hidden = Boolean(ui.notifyPermission.notificationsAllowed);
+  return ui.notifyPermission;
 }
 
 async function requestNotifications() {
   try {
-    if (!Capacitor.isNativePlatform()) {
+    if (!isNativePlatform()) {
       if (typeof Notification === "undefined") {
         showToast("Peramban ini tidak mendukung notifikasi.");
       } else {
         const permission = await Notification.requestPermission();
-        notifyPermission = { notificationsAllowed: permission === "granted", exactAlarmAllowed: true };
+        ui.notifyPermission = { notificationsAllowed: permission === "granted", exactAlarmAllowed: true };
         showToast(permission === "granted" ? "Izin notifikasi aktif." : "Izin notifikasi belum diberikan.");
       }
       await refreshPermission();
-      if (modalType === "wallets") render();
+      if (ui.modalType === "wallets") render();
       return;
     }
     const result = await DailyNotifications.requestPermissions();
-    notifyPermission = result;
+    ui.notifyPermission = result;
     if (!result.notificationsAllowed) {
       // Sudah ditolak permanen: satu-satunya jalan adalah pengaturan sistem.
       await DailyNotifications.openSettings();
@@ -1239,7 +1067,7 @@ async function requestNotifications() {
     showToast("Pengaturan notifikasi tidak dapat dibuka.");
   }
   await refreshPermission();
-  if (modalType === "wallets") render();
+  if (ui.modalType === "wallets") render();
 }
 
 // ---------------------------------------------------------------------------
@@ -1248,7 +1076,7 @@ async function requestNotifications() {
 
 async function createCalendarReminder() {
   try {
-    if (Capacitor.isNativePlatform()) {
+    if (isNativePlatform()) {
       const { result } = await CapacitorCalendar.requestFullCalendarAccess();
       if (result !== "granted") {
         showToast("Izin kalender belum diberikan.");
@@ -1262,7 +1090,7 @@ async function createCalendarReminder() {
     const title = "Hari terakhir jatah habis";
     const reminderDate = dateLabel(startDate, { day: "2-digit", month: "short", year: "numeric" });
     const description = `Saldo saat ini: ${rupiah(budget.totalBalance)}\nJatah harian: ${rupiah(budget.dailyAllowance)}\nPerkiraan habis: ${reminderDate}\nKurangi pengeluaran harian atau tambah pemasukan sebelum tanggal ini.`;
-    if (Capacitor.isNativePlatform()) {
+    if (isNativePlatform()) {
       const from = new Date();
       const to = new Date(from);
       to.setFullYear(to.getFullYear() + 10);
@@ -1291,17 +1119,17 @@ async function createCalendarReminder() {
 // ---------------------------------------------------------------------------
 
 function reportRangeKeys() {
-  if (reportRange === "today") {
-    const key = toDateKey(today);
+  if (ui.reportRange === "today") {
+    const key = toDateKey(ui.today);
     return { from: key, to: key };
   }
-  if (reportRange === "month") return { from: `${toDateKey(today).slice(0, 7)}-01`, to: toDateKey(today) };
-  return { from: reportFrom, to: reportTo };
+  if (ui.reportRange === "month") return { from: `${toDateKey(ui.today).slice(0, 7)}-01`, to: toDateKey(ui.today) };
+  return { from: ui.reportFrom, to: ui.reportTo };
 }
 
 function reportEntries() {
   const { from, to } = reportRangeKeys();
-  const walletFilter = reportWalletId === "all" ? null : reportWalletId;
+  const walletFilter = ui.reportWalletId === "all" ? null : ui.reportWalletId;
   return state.expenses.filter((entry) => entry.date >= from && entry.date <= to && (
     !walletFilter ||
     (entry.type === "transfer"
@@ -1326,9 +1154,9 @@ function exportReportPdf() {
   const income = entries.filter((entry) => entry.type === "income").reduce((sum, entry) => sum + entry.amount, 0);
   const expense = entries.filter((entry) => entry.type === "expense").reduce((sum, entry) => sum + entry.amount, 0);
   const { from, to } = reportRangeKeys();
-  const walletLabel = reportWalletId === "all" ? "Semua Dompet" : state.wallets.find((wallet) => wallet.id === reportWalletId)?.name || "Semua Dompet";
+  const walletLabel = ui.reportWalletId === "all" ? "Semua Dompet" : state.wallets.find((wallet) => wallet.id === ui.reportWalletId)?.name || "Semua Dompet";
   const report = { rows, from, to, walletLabel, totalIncome: rupiah(income), totalExpense: rupiah(expense), difference: rupiah(income - expense) };
-  if (Capacitor.isNativePlatform()) {
+  if (isNativePlatform()) {
     FinanceExport.exportPdf({ report }).catch((error) => {
       console.error("Laporan PDF tidak dapat dibagikan.", error);
       showToast("Laporan PDF tidak dapat dibuat.");
@@ -1356,7 +1184,7 @@ function buildPrintableReport(report) {
 // ---------------------------------------------------------------------------
 
 function setBackupStatus(message) {
-  backupStatus = message;
+  ui.backupStatus = message;
   const status = app.querySelector("[data-backup-status]");
   if (status) status.textContent = message;
 }
@@ -1364,7 +1192,7 @@ function setBackupStatus(message) {
 function downloadBackup() {
   const filename = backupFilename(new Date());
   const data = serializeBackup(createBackup(state));
-  if (Capacitor.isNativePlatform()) {
+  if (isNativePlatform()) {
     FinanceExport.saveBackup({ filename, data }).then(() => {
       setBackupStatus("File backup siap dibagikan.");
     }).catch((error) => {
@@ -1407,7 +1235,7 @@ async function restoreBackupFile(input) {
     setBackupStatus(parsed.error);
     return;
   }
-  backupStatus = "";
+  ui.backupStatus = "";
   askConfirmation({
     title: "Pulihkan backup?",
     message: "Semua catatan, dompet, dan pengaturan yang ada sekarang akan diganti dengan isi file backup.",
@@ -1424,9 +1252,9 @@ async function restoreBackupFile(input) {
 
 function refreshToday() {
   const current = new Date();
-  if (toDateKey(current) !== toDateKey(today)) {
-    today = current;
-    calendarDate = new Date(today.getFullYear(), today.getMonth(), 1);
+  if (toDateKey(current) !== toDateKey(ui.today)) {
+    ui.today = current;
+    ui.calendarDate = new Date(ui.today.getFullYear(), ui.today.getMonth(), 1);
     syncNotifications();
     render();
   }
@@ -1446,13 +1274,13 @@ window.addEventListener("focus", () => {
 setInterval(refreshToday, 60_000);
 
 function isPortraitMobile() {
-  return window.matchMedia("(orientation: portrait) and (max-width: 900px)").matches;
+  return isPortraitQuery.matches;
 }
 
 function setView(view, motion = "") {
-  if (view === activeView || !VIEWS.includes(view)) return;
-  const previous = VIEWS.indexOf(activeView);
-  activeView = view;
+  if (view === ui.activeView || !VIEWS.includes(view)) return;
+  const previous = VIEWS.indexOf(ui.activeView);
+  ui.activeView = view;
   render({ motion: motion || (VIEWS.indexOf(view) > previous ? "slide-in-right" : "slide-in-left") });
 }
 
@@ -1475,8 +1303,8 @@ function resetSwipeVisual() {
 }
 
 function setSidebarCollapsed(collapsed) {
-  if (sidebarCollapsed === collapsed) return;
-  sidebarCollapsed = collapsed;
+  if (ui.sidebarCollapsed === collapsed) return;
+  ui.sidebarCollapsed = collapsed;
   state.sidebarCollapsed = collapsed;
   saveState();
   render();
@@ -1486,8 +1314,8 @@ app.addEventListener("touchstart", (event) => {
   sidebarGesture = null;
   if (
     event.touches.length !== 1 ||
-    modalType ||
-    !window.matchMedia("(orientation: landscape) and (min-width: 761px)").matches ||
+    ui.modalType ||
+    !isSidebarSwipeQuery.matches ||
     !event.target.closest(".sidebar")
   ) return;
   const touch = event.touches[0];
@@ -1501,7 +1329,7 @@ app.addEventListener("touchend", (event) => {
   const touch = event.changedTouches[0];
   const dx = touch.clientX - x;
   const dy = touch.clientY - y;
-  const collapse = sidebarSwipeTarget(sidebarCollapsed, dx, dy);
+  const collapse = sidebarSwipeTarget(ui.sidebarCollapsed, dx, dy);
   if (collapse === null) return;
   suppressClickUntil = Date.now() + 400;
   setSidebarCollapsed(collapse);
@@ -1512,7 +1340,7 @@ app.addEventListener("touchcancel", () => { sidebarGesture = null; }, { passive:
 app.addEventListener("touchstart", (event) => {
   dragStart = null;
   swipeOnCalendar = false;
-  if (event.touches.length !== 1 || modalType || !isPortraitMobile()) return;
+  if (event.touches.length !== 1 || ui.modalType || !isPortraitMobile()) return;
   // Elemen yang punya geser horizontal sendiri tidak ikut berpindah halaman/bulan.
   if (event.target.closest(".bar-chart, .select-menu, .time-list, .transaction-filter-chips, input")) return;
   swipeOnCalendar = Boolean(event.target.closest(".calendar-card"));
@@ -1554,7 +1382,7 @@ app.addEventListener("touchend", (event) => {
     shiftCalendarMonth(dx < 0 ? 1 : -1);
     return;
   }
-  const index = VIEWS.indexOf(activeView);
+  const index = VIEWS.indexOf(ui.activeView);
   const next = dx < 0 ? index + 1 : index - 1;
   if (next < 0 || next >= VIEWS.length) return;
   setView(VIEWS[next], dx < 0 ? "slide-in-right" : "slide-in-left");
@@ -1570,8 +1398,8 @@ app.addEventListener("touchcancel", () => {
 app.addEventListener("click", (event) => {
   const reportChip = event.target.closest("[data-report-type]");
   if (reportChip) {
-    reportType = reportChip.dataset.reportType;
-    listLimit = 30;
+    ui.reportType = reportChip.dataset.reportType;
+    ui.listLimit = 30;
     render();
     return;
   }
@@ -1681,13 +1509,13 @@ app.addEventListener("click", (event) => {
   const acTheme = target.closest("[data-ac-theme]");
   if (acTheme) {
     setTheme(acTheme.dataset.acTheme);
-    if (modalType) render();
+    if (ui.modalType) render();
     return;
   }
   const acFont = target.closest("[data-ac-font]");
   if (acFont) {
     setFont(acFont.dataset.acFont);
-    if (modalType) render();
+    if (ui.modalType) render();
     return;
   }
   const acApp = target.closest("[data-ac-app]");
@@ -1702,7 +1530,7 @@ app.addEventListener("click", (event) => {
   if (target.dataset.quickAmount || target.dataset.quickAll || target.dataset.fee !== undefined) {
     const form = app.querySelector("#transfer-form");
     if (!form) return;
-    modalDirty = true;
+    ui.modalDirty = true;
     if (target.dataset.quickAmount) {
       const amountInput = form.querySelector('[name="amount"]');
       const current = parseCurrencyInput(amountInput.value);
@@ -1710,7 +1538,7 @@ app.addEventListener("click", (event) => {
     } else if (target.dataset.quickAll) {
       const fromId = selectValue(form, "fromWalletId");
       const from = state.wallets.find((wallet) => wallet.id === fromId);
-      const effectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
+      const effectEntries = state.expenses.filter((entry) => entry.id !== ui.editingTransferId && entry.linkedTransferId !== ui.editingTransferId);
       form.querySelector('[name="amount"]').value = new Intl.NumberFormat("id-ID").format(getWalletBalance(from, effectEntries));
     } else {
       form.querySelector('[name="fee"]').value = new Intl.NumberFormat("id-ID").format(Number(target.dataset.fee));
@@ -1729,30 +1557,30 @@ app.addEventListener("click", (event) => {
     saveState();
     render();
   } else if (target.dataset.action === "add-expense") {
-    modalType = "transaction-choice";
+    ui.modalType = "transaction-choice";
     render();
   } else if (target.dataset.action === "report-period") {
-    reportPeriod = target.dataset.period;
+    ui.reportPeriod = target.dataset.period;
     render();
   } else if (target.dataset.action === "open-expense") {
-    modalDraft = { entryType: "expense" };
+    ui.modalDraft = { entryType: "expense" };
     openExpense();
   } else if (target.dataset.action === "open-income") {
-    modalDraft = { entryType: "income" };
+    ui.modalDraft = { entryType: "income" };
     openExpense();
   } else if (target.dataset.action === "open-transfer") {
     openTransfer();
   } else if (target.dataset.action === "wallet-stack-open") {
     expandWalletStack();
   } else if (target.dataset.action === "wallet-stack-pick") {
-    if (showWalletBalances) {
-      const changed = homeWalletId !== target.dataset.id;
+    if (ui.showWalletBalances) {
+      const changed = ui.homeWalletId !== target.dataset.id;
       if (changed) {
-        homeWalletId = target.dataset.id;
-        state.homeWalletId = homeWalletId;
+        ui.homeWalletId = target.dataset.id;
+        state.homeWalletId = ui.homeWalletId;
         saveState();
       }
-      collapseWalletStack(homeWalletId);
+      collapseWalletStack(ui.homeWalletId);
       if (changed) {
         const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320;
         window.setTimeout(() => render(), delay);
@@ -1761,10 +1589,10 @@ app.addEventListener("click", (event) => {
   } else if (target.dataset.action === "swap-transfer") {
     const form = app.querySelector("#transfer-form");
     if (!form) return;
-    modalDirty = true;
+    ui.modalDirty = true;
     const from = selectValue(form, "fromWalletId");
     const to = selectValue(form, "toWalletId");
-    transferDraft = {
+    ui.transferDraft = {
       ...transferDraft,
       fromWalletId: to,
       toWalletId: from,
@@ -1778,19 +1606,19 @@ app.addEventListener("click", (event) => {
     const form = app.querySelector("#transfer-form");
     if (!form) return;
     updateTransferValidation();
-    transferDatePickerMonth = form.querySelector('[name="date"]').value;
-    transferDatePickerOpen = !transferDatePickerOpen;
+    ui.transferDatePickerMonth = form.querySelector('[name="date"]').value;
+    ui.transferDatePickerOpen = !ui.transferDatePickerOpen;
     render();
   } else if (target.dataset.action === "transfer-date-prev" || target.dataset.action === "transfer-date-next") {
-    const [year, month] = transferDatePickerMonth.split("-").map(Number);
+    const [year, month] = ui.transferDatePickerMonth.split("-").map(Number);
     const next = new Date(year, month - 1 + (target.dataset.action === "transfer-date-next" ? 1 : -1), 1);
-    transferDatePickerMonth = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+    ui.transferDatePickerMonth = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
     render();
   } else if (target.dataset.action === "choose-transfer-date") {
     const form = app.querySelector("#transfer-form");
     if (!form) return;
-    modalDirty = true;
-    transferDraft = {
+    ui.modalDirty = true;
+    ui.transferDraft = {
       fromWalletId: selectValue(form, "fromWalletId"),
       toWalletId: selectValue(form, "toWalletId"),
       amount: parseCurrencyInput(form.querySelector('[name="amount"]').value),
@@ -1798,7 +1626,7 @@ app.addEventListener("click", (event) => {
       date: target.dataset.transferDate,
       note: form.querySelector('[name="note"]').value,
     };
-    transferDatePickerOpen = false;
+    ui.transferDatePickerOpen = false;
     render();
   } else if (target.dataset.action === "calendar-reminder") {
     createCalendarReminder();
@@ -1829,58 +1657,58 @@ app.addEventListener("click", (event) => {
   } else if (target.dataset.action === "confirm") {
     runConfirmation();
   } else if (target.dataset.action === "add-wallet") {
-    editingWalletId = null;
-    modalType = "wallet-form";
+    ui.editingWalletId = null;
+    ui.modalType = "wallet-form";
     render();
   } else if (target.dataset.action === "edit-wallet") {
-    editingWalletId = target.dataset.id;
-    modalType = "wallet-form";
+    ui.editingWalletId = target.dataset.id;
+    ui.modalType = "wallet-form";
     render();
   } else if (target.dataset.action === "cancel-wallet-form") {
-    modalType = "wallets";
+    ui.modalType = "wallets";
     render();
   } else if (target.dataset.action === "manage-categories") {
-    editingCategoryType = "expense";
-    modalType = "categories";
+    ui.editingCategoryType = "expense";
+    ui.modalType = "categories";
     render();
   } else if (target.dataset.action === "back-wallets") {
-    modalType = "wallets";
+    ui.modalType = "wallets";
     render();
   } else if (target.dataset.action === "add-category") {
-    editingCategoryName = null;
-    modalType = "category-form";
+    ui.editingCategoryName = null;
+    ui.modalType = "category-form";
     render();
   } else if (target.dataset.action === "edit-category") {
-    editingCategoryName = target.dataset.name;
-    modalType = "category-form";
+    ui.editingCategoryName = target.dataset.name;
+    ui.modalType = "category-form";
     render();
   } else if (target.dataset.action === "back-categories") {
-    modalType = "categories";
+    ui.modalType = "categories";
     render();
   } else if (target.dataset.action === "delete-category") {
     const name = target.dataset.name;
-    const used = state.expenses.some((entry) => entry.type === editingCategoryType && entry.category === name);
+    const used = state.expenses.some((entry) => entry.type === ui.editingCategoryType && entry.category === name);
     askConfirmation({
       title: "Hapus kategori?",
       message: used ? "Kategori ini dipakai transaksi. Transaksinya akan dipindahkan ke Lainnya." : `Kategori ${name} akan dihapus.`,
       action: "delete-category",
-      payload: { name, type: editingCategoryType },
+      payload: { name, type: ui.editingCategoryType },
       danger: true,
       confirmLabel: used ? "Pindahkan dan hapus" : "Hapus",
     });
   } else if (target.dataset.action === "export-pdf") {
     exportReportPdf();
   } else if (target.dataset.action === "open-backup") {
-    backupStatus = "";
-    modalType = "backup";
+    ui.backupStatus = "";
+    ui.modalType = "backup";
     render();
   } else if (target.dataset.action === "backup-download") {
     downloadBackup();
   } else if (target.dataset.action === "request-notifications") {
     requestNotifications();
   } else if (target.dataset.action === "edit-greeting") {
-    greetingDraft = { header: state.greeting.header || "", footer: state.greeting.footer || "" };
-    modalType = "greeting";
+    ui.greetingDraft = { header: state.greeting.header || "", footer: state.greeting.footer || "" };
+    ui.modalType = "greeting";
     render();
   } else if (target.dataset.action === "reset-greeting") {
     const form = app.querySelector("#greeting-form");
@@ -1901,16 +1729,16 @@ app.addEventListener("click", (event) => {
   } else if (target.dataset.action === "pick-time") {
     pickTime(target.dataset.kind, target.dataset.value);
   } else if (target.dataset.action === "time-preset") {
-    if (timePicker) timePicker.time = target.dataset.value;
+    if (ui.timePicker) ui.timePicker.time = target.dataset.value;
     rerenderModalInPlace();
     scrollPickerToSelected();
   } else if (target.dataset.action === "confirm-time-picker") {
     applyTimePicker();
   } else if (target.dataset.action === "close-time-picker") {
-    timePicker = null;
+    ui.timePicker = null;
     rerenderModalInPlace();
   } else if (target.dataset.action === "add-time") {
-    const time = addTimeDraft;
+    const time = ui.addTimeDraft;
     if (!/^\d{2}:\d{2}$/.test(time || "")) {
       showToast("Pilih jam pengingat terlebih dahulu.");
       return;
@@ -1931,17 +1759,17 @@ app.addEventListener("click", (event) => {
   } else if (target.dataset.action === "reset-times") {
     state.notifications.times = [...DEFAULT_NOTIFICATION_TIMES];
     state.notifications.enabled = true;
-    addTimeDraft = "12:00";
+    ui.addTimeDraft = "12:00";
     saveState();
     rerenderModalInPlace();
     showToast("Jadwal notifikasi kembali ke default.");
   } else if (target.dataset.action === "undo-last") {
-    if (undoAction) {
-      undoAction();
-      undoAction = null;
+    if (ui.undoAction) {
+      ui.undoAction();
+      ui.undoAction = null;
     }
   } else if (target.dataset.action === "load-more") {
-    listLimit += 30;
+    ui.listLimit += 30;
     render();
   } else if (target.dataset.action === "prev-month" || target.dataset.action === "next-month") {
     shiftCalendarMonth(target.dataset.action === "next-month" ? 1 : -1);
@@ -1950,33 +1778,33 @@ app.addEventListener("click", (event) => {
 
 function shiftCalendarMonth(delta) {
   // Clamp the day to 1 so month arithmetic can never skip a month (31 Jan + 1 month).
-  const next = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + delta, 1);
-  calendarDate = next;
+  const next = new Date(ui.calendarDate.getFullYear(), ui.calendarDate.getMonth() + delta, 1);
+  ui.calendarDate = next;
   render({ motion: delta > 0 ? "month-next" : "month-prev" });
 }
 
 function runConfirmation() {
-  const confirmation = confirmationAction;
+  const confirmation = ui.confirmationAction;
   if (!confirmation) return;
   haptic();
-  confirmationAction = null;
-  modalType = "wallets";
+  ui.confirmationAction = null;
+  ui.modalType = "wallets";
   if (confirmation.action === "delete-pending") {
     runAutoCaptureConfirmation("delete-pending");
     return;
   }
   if (confirmation.action === "delete-expense") {
     state.expenses = state.expenses.filter((expense) => expense.id !== confirmation.payload.id);
-    modalType = "";
-    editingExpenseId = null;
+    ui.modalType = "";
+    ui.editingExpenseId = null;
     saveState();
     render();
     showToast("Transaksi dihapus.");
   } else if (confirmation.action === "delete-transfer") {
     const id = confirmation.payload.id;
     state.expenses = state.expenses.filter((entry) => entry.id !== id && entry.linkedTransferId !== id);
-    modalType = "";
-    editingTransferId = null;
+    ui.modalType = "";
+    ui.editingTransferId = null;
     saveState();
     render();
     showToast("Transfer dan biaya admin dihapus.");
@@ -1987,11 +1815,11 @@ function runConfirmation() {
     const destination = state.wallets[0];
     if (destination) {
       destination.amount += wallet.amount;
-      destination.dailyAllowance = getWalletDailyAllowance(destination, today) + getWalletDailyAllowance(wallet, today);
+      destination.dailyAllowance = getWalletDailyAllowance(destination, ui.today) + getWalletDailyAllowance(wallet, ui.today);
       state.expenses = state.expenses.map((entry) => entry.walletId === wallet.id ? { ...entry, walletId: destination.id } : entry);
     } else if (state.expenses.some((entry) => entry.walletId === wallet.id) || wallet.amount > 0) {
       state.wallets.push(wallet);
-      modalType = "wallets";
+      ui.modalType = "wallets";
       render();
       showToast("Dompet terakhir memiliki saldo atau transaksi. Tambahkan dompet lain sebelum menghapusnya.");
       return;
@@ -2013,7 +1841,7 @@ function runConfirmation() {
     state.categories[type] = state.categories[type].filter((category) => category !== name);
     if (type === "expense") state.categories.specialExpense = state.categories.specialExpense.filter((category) => category !== name);
     saveState();
-    modalType = "categories";
+    ui.modalType = "categories";
     render();
     showToast(used ? "Transaksi dipindahkan ke Lainnya." : "Kategori dihapus.");
   } else if (confirmation.action === "restore-backup") {
@@ -2024,21 +1852,21 @@ function runConfirmation() {
     if (!saveState()) {
       Object.keys(state).forEach((key) => delete state[key]);
       Object.assign(state, previous);
-      homeWalletId = state.homeWalletId || "all";
-      reportWalletId = state.reportWalletId || "all";
-      sidebarCollapsed = state.sidebarCollapsed === true;
-      modalType = "wallets";
+      ui.homeWalletId = state.homeWalletId || "all";
+      ui.reportWalletId = state.reportWalletId || "all";
+      ui.sidebarCollapsed = state.sidebarCollapsed === true;
+      ui.modalType = "wallets";
       render();
       showToast("Backup tidak dapat disimpan. Periksa ruang perangkat.");
       return;
     }
-    homeWalletId = state.homeWalletId || "all";
-    reportWalletId = state.reportWalletId || "all";
-    sidebarCollapsed = state.sidebarCollapsed === true;
-    selectedWalletId = null;
-    showWalletBalances = false;
-    backupStatus = "";
-    modalType = "";
+    ui.homeWalletId = state.homeWalletId || "all";
+    ui.reportWalletId = state.reportWalletId || "all";
+    ui.sidebarCollapsed = state.sidebarCollapsed === true;
+    ui.selectedWalletId = null;
+    ui.showWalletBalances = false;
+    ui.backupStatus = "";
+    ui.modalType = "";
     render();
     showToast("Backup dipulihkan.");
   }
@@ -2059,10 +1887,10 @@ app.addEventListener("submit", (event) => {
       form.querySelector(".form-error").textContent = "Masukkan saldo awal lebih dari Rp0 dan jatah harian yang valid.";
       return;
     }
-    state.wallets = [{ id: crypto.randomUUID(), name: String(data.get("name")).trim() || "Dompet Utama", amount, dailyAllowance, startDate: toDateKey(today) }];
+    state.wallets = [{ id: crypto.randomUUID(), name: String(data.get("name")).trim() || "Dompet Utama", amount, dailyAllowance, startDate: toDateKey(ui.today) }];
     saveState();
     render();
-    if (Capacitor.isNativePlatform()) DailyNotifications.requestPermissions().catch((error) => console.error("Izin notifikasi tidak dapat diminta.", error));
+    if (isNativePlatform()) DailyNotifications.requestPermissions().catch((error) => console.error("Izin notifikasi tidak dapat diminta.", error));
     return;
   }
   if (form.id === "expense-form") {
@@ -2071,14 +1899,14 @@ app.addEventListener("submit", (event) => {
     const walletId = selectValue(form, "walletId");
     const category = selectValue(form, "category");
     const error = form.querySelector(".form-error");
-    const previous = editingExpenseId && state.expenses.find((expense) => expense.id === editingExpenseId);
+    const previous = ui.editingExpenseId && state.expenses.find((expense) => expense.id === ui.editingExpenseId);
     const wallet = state.wallets.find((item) => item.id === walletId);
     if (!Number.isSafeInteger(amount) || amount <= 0 || !wallet || !state.categories[entryType].includes(category)) {
       error.textContent = "Periksa nominal, dompet, dan kategori transaksi.";
       return;
     }
     if (entryType === "expense") {
-      const available = getWalletBalance(wallet, state.expenses.filter((entry) => entry.id !== editingExpenseId));
+      const available = getWalletBalance(wallet, state.expenses.filter((entry) => entry.id !== ui.editingExpenseId));
       if (amount > available) {
         error.textContent = `Nominal melebihi saldo tersedia ${rupiah(available)} di ${wallet.name}. Kurangi nominal atau pilih dompet lain.`;
         return;
@@ -2099,13 +1927,13 @@ app.addEventListener("submit", (event) => {
       timestamp: previous?.timestamp || `${date}T${time}:00`,
     };
     state.expenses = previous ? state.expenses.map((item) => item.id === previous.id ? expense : item) : [...state.expenses, expense];
-    modalType = "";
-    editingExpenseId = null;
+    ui.modalType = "";
+    ui.editingExpenseId = null;
     // A capture edited through the inbox is claimed only after the form validates,
     // so a cancelled edit never consumes the pending row.
-    const captureId = modalDraft.acId;
+    const captureId = ui.modalDraft.acId;
     if (captureId) {
-      modalDraft = {};
+      ui.modalDraft = {};
       AutoCapture.acceptTransaction({ id: captureId })
         .then(({ accepted }) => {
           if (!accepted) console.warn("Transaksi menunggu sudah diproses lebih dulu.");
@@ -2128,15 +1956,15 @@ app.addEventListener("submit", (event) => {
     const fee = parseCurrencyInput(data.get("fee"));
     const fromWalletId = selectValue(form, "fromWalletId");
     const toWalletId = selectValue(form, "toWalletId");
-    const date = String(data.get("date") || toDateKey(today));
+    const date = String(data.get("date") || toDateKey(ui.today));
     const note = String(data.get("note") || "").trim();
     const error = transferValidation({ fromWalletId, toWalletId, amount, fee });
     if (error) {
       form.querySelector(".form-error").textContent = error;
       return;
     }
-    const previous = editingTransferId ? state.expenses.find((entry) => entry.id === editingTransferId && entry.type === "transfer") : null;
-    const effectEntries = state.expenses.filter((entry) => entry.id !== editingTransferId && entry.linkedTransferId !== editingTransferId);
+    const previous = ui.editingTransferId ? state.expenses.find((entry) => entry.id === ui.editingTransferId && entry.type === "transfer") : null;
+    const effectEntries = state.expenses.filter((entry) => entry.id !== ui.editingTransferId && entry.linkedTransferId !== ui.editingTransferId);
     const balances = getTransferBalances(state.wallets, effectEntries, { fromWalletId, toWalletId, amount, fee });
     if (!balances.sufficient) {
       form.querySelector(".form-error").textContent = "Saldo asal atau tujuan tidak boleh minus setelah transfer.";
@@ -2172,14 +2000,14 @@ app.addEventListener("submit", (event) => {
     if (fee > 0 && !state.categories.expense.includes("Biaya Admin")) state.categories.expense.push("Biaya Admin");
     state.expenses = entries;
     saveState();
-    modalType = "";
-    editingTransferId = null;
-    transferDraft = null;
-    transferDatePickerOpen = false;
+    ui.modalType = "";
+    ui.editingTransferId = null;
+    ui.transferDraft = null;
+    ui.transferDatePickerOpen = false;
     render();
     if (navigator.vibrate) navigator.vibrate(20);
     const undoId = transfer.id;
-    undoAction = () => {
+    ui.undoAction = () => {
       state.expenses = state.expenses.filter((entry) => entry.id !== undoId && entry.linkedTransferId !== undoId);
       saveState();
       render();
@@ -2195,7 +2023,7 @@ app.addEventListener("submit", (event) => {
     AutoCapture.runParserTest({ packageName, title, text })
       .then((result) => {
         autoCapture.parserResult = result;
-        modalType = "parser-test";
+        ui.modalType = "parser-test";
         render();
       })
       .catch((error) => {
@@ -2212,42 +2040,42 @@ app.addEventListener("submit", (event) => {
       form.querySelector(".form-error").textContent = "Masukkan saldo dan jatah harian yang valid.";
       return;
     }
-    const old = state.wallets.find((wallet) => wallet.id === editingWalletId);
+    const old = state.wallets.find((wallet) => wallet.id === ui.editingWalletId);
     const wallet = {
       id: old?.id || crypto.randomUUID(),
       name: String(data.get("name")).trim() || "Dompet Utama",
       amount,
       dailyAllowance,
-      startDate: old?.startDate || toDateKey(today),
+      startDate: old?.startDate || toDateKey(ui.today),
     };
     state.wallets = old ? state.wallets.map((item) => item.id === old.id ? wallet : item) : [...state.wallets, wallet];
     saveState();
-    modalType = "wallets";
+    ui.modalType = "wallets";
     render();
     showToast(old ? "Dompet diperbarui." : "Dompet ditambahkan.");
     return;
   }
   if (form.id === "category-form") {
     const name = String(data.get("name")).trim();
-    const categories = state.categories[editingCategoryType];
-    if (!name || categories.some((category) => category.toLocaleLowerCase("id-ID") === name.toLocaleLowerCase("id-ID") && category !== editingCategoryName)) {
+    const categories = state.categories[ui.editingCategoryType];
+    if (!name || categories.some((category) => category.toLocaleLowerCase("id-ID") === name.toLocaleLowerCase("id-ID") && category !== ui.editingCategoryName)) {
       form.querySelector(".form-error").textContent = "Nama kategori wajib diisi dan tidak boleh sama.";
       return;
     }
-    if (editingCategoryName) {
-      state.categories[editingCategoryType] = categories.map((category) => category === editingCategoryName ? name : category);
-      state.expenses = state.expenses.map((entry) => entry.type === editingCategoryType && entry.category === editingCategoryName ? { ...entry, category: name } : entry);
+    if (ui.editingCategoryName) {
+      state.categories[ui.editingCategoryType] = categories.map((category) => category === ui.editingCategoryName ? name : category);
+      state.expenses = state.expenses.map((entry) => entry.type === ui.editingCategoryType && entry.category === ui.editingCategoryName ? { ...entry, category: name } : entry);
     } else {
-      state.categories[editingCategoryType].push(name);
+      state.categories[ui.editingCategoryType].push(name);
     }
-    if (editingCategoryType === "expense") {
-      state.categories.specialExpense = state.categories.specialExpense.filter((category) => category !== editingCategoryName && category !== name);
+    if (ui.editingCategoryType === "expense") {
+      state.categories.specialExpense = state.categories.specialExpense.filter((category) => category !== ui.editingCategoryName && category !== name);
       if (data.get("special") === "on") state.categories.specialExpense.push(name);
     }
     saveState();
-    modalType = "categories";
+    ui.modalType = "categories";
     render();
-    showToast(editingCategoryName ? "Kategori diperbarui." : "Kategori ditambahkan.");
+    showToast(ui.editingCategoryName ? "Kategori diperbarui." : "Kategori ditambahkan.");
     return;
   }
   if (form.id === "greeting-form") {
@@ -2255,7 +2083,7 @@ app.addEventListener("submit", (event) => {
     const footer = String(data.get("footer") || "").trim();
     state.greeting = { header: header === DEFAULT_GREETING.header ? "" : header, footer: footer === DEFAULT_GREETING.footer ? "" : footer };
     saveState();
-    modalType = "";
+    ui.modalType = "";
     render();
     showToast("Teks sambutan disimpan.");
   }
@@ -2266,7 +2094,7 @@ app.addEventListener("submit", (event) => {
 // ---------------------------------------------------------------------------
 
 app.addEventListener("input", (event) => {
-  if (event.target.closest(".modal-card form")) modalDirty = true;
+  if (event.target.closest(".modal-card form")) ui.modalDirty = true;
   if (event.target.matches("[data-currency-input]")) {
     const digits = String(event.target.value).replace(/\D/g, "");
     event.target.value = digits ? new Intl.NumberFormat("id-ID").format(Number(digits)) : "";
@@ -2276,25 +2104,20 @@ app.addEventListener("input", (event) => {
 });
 
 app.addEventListener("change", (event) => {
-  if (event.target.name === "reportFrom") reportFrom = event.target.value;
-  if (event.target.name === "reportTo") reportTo = event.target.value;
+  if (event.target.name === "reportFrom") ui.reportFrom = event.target.value;
+  if (event.target.name === "reportTo") ui.reportTo = event.target.value;
   if (event.target.id === "backup-file") restoreBackupFile(event.target);
 });
 
-applyTheme(currentTheme);
-applyFont(currentFont);
-if (window.matchMedia) {
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-    if (currentTheme === "system") applyTheme("system");
-  });
-}
+setAfterSave(syncNotifications);
 render();
 refreshPermission();
 syncNotifications();
 if (autoCaptureAvailable()) {
   loadAutoCapture({ silent: true }).then(() => render());
   // Debug tooling only exists in debug builds; the release bridge rejects it.
-  autoCaptureDebugEnabled = Boolean(globalThis.__AUTO_CAPTURE_DEBUG__);
+  ui.autoCaptureDebugEnabled = Boolean(globalThis.__AUTO_CAPTURE_DEBUG__);
 }
+
 
 

@@ -1,2 +1,9 @@
 ﻿node_modules/
 .env
+tools/parity/out/
+tools/parity/before*/
+tools/parity/stage*/
+tmp-*.log
+tmp-probe.cjs
+src/*.orig.js
+src/*.refactored.js
