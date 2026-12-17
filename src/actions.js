@@ -1,13 +1,22 @@
 import { app, showToast } from "./dom.js";
 import { render } from "./repaint.js";
 import { closeModal, openExpense, openSettings, openTransfer, rerenderModalInPlace } from "./modal-shell.js";
-import { askConfirmation } from "./navigation.js";
-import { autoCapture, saveState, state, ui } from "./store.js";
+import { askConfirmation, setView, shiftCalendarMonth } from "./navigation.js";
+import { DEFAULT_NOTIFICATION_TIMES, autoCapture, saveState, state, ui } from "./store.js";
 import { closeSelects, handleSelectChoice, positionFloatingMenu, selectValue } from "./select-field.js";
 import { updateTransferValidation } from "./forms.js";
 import { getWalletBalance, getWalletDailyAllowance } from "./budget.js";
 import { parseCurrencyInput, rupiah } from "./ui.js";
-import { expandWalletStack, collapseWalletStack } from "./wallet-stack.js";
+import { collapseWalletStack, expandWalletStack } from "./wallet-stack.js";
+import { setFont, setTheme } from "./appearance.js";
+import { openTimePicker, pickTime, applyTimePicker, scrollPickerToSelected } from "./time-picker.js";
+import { haptic } from "./interaction.js";
+import { runConfirmation } from "./confirmations.js";
+import { handleAutoCaptureAction, toggleMonitoredApp } from "./auto-capture-flow.js";
+import { requestNotifications } from "./notifications.js";
+import { createCalendarReminder } from "./calendar-reminder.js";
+import { exportReportPdf } from "./report-pdf.js";
+import { downloadBackup } from "./backup-flow.js";
 
 /**
  * Every tap in the app.
@@ -19,10 +28,6 @@ import { expandWalletStack, collapseWalletStack } from "./wallet-stack.js";
  * Called once from the composition root, so this module owns no global state
  * beyond the app element it is bound to.
  */
-import { setView, shiftCalendarMonth } from "./navigation.js";
-import { openTimePicker, pickTime, applyTimePicker } from "./time-picker.js";
-import { runConfirmation } from "./confirmations.js";
-
 export function bindClicks() {
   app.addEventListener("click", (event) => {
   const option = event.target.closest('[data-action="select-choose"]');

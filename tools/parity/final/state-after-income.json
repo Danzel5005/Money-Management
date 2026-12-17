@@ -1,0 +1,13 @@
+{
+  "count": 10,
+  "last": {
+    "type": "income",
+    "walletId": "w1",
+    "amount": 123000,
+    "category": "Gaji",
+    "note": "gaji sampingan",
+    "date": "2026-12-17",
+    "hasTime": true,
+    "timestampShape": true
+  }
+}

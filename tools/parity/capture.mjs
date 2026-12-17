@@ -86,10 +86,16 @@ const run = async () => {
   await mkdir(outDir, { recursive: true });
   const browser = await chromium.launch();
   const results = [];
+  const pageErrors = [];
 
   const seedPage = async ({ state, theme, font, viewport = { width: 412, height: 915 } }) => {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
+    pageErrors.length = 0;
+    page.on("pageerror", (error) => {
+      pageErrors.push(error.message);
+      console.error("PAGEERROR", error.message);
+    });
     await page.addInitScript(
       ([s, t, f]) => {
         localStorage.setItem("dompet-jatah-v1", JSON.stringify(s));
@@ -272,6 +278,46 @@ const run = async () => {
     await page.close();
   }
 
+  // --- Settings interactions that write preferences ------------------------
+  // These live outside the page markup, so a broken handler still renders a
+  // correct snapshot; the assertions below are what actually catch a regression.
+  {
+    const page = await seedPage({ state: SEED, theme: "light", font: "md" });
+    await tap(page, ".settings-button");
+    await tap(page, '[data-ac-theme="dark"]');
+    const theme = await page.evaluate(() => ({
+      attr: document.documentElement.getAttribute("data-theme"),
+      stored: localStorage.getItem("dompet-jatah-theme"),
+    }));
+    await writeFile(path.join(outDir, "settings-theme.json"), JSON.stringify(theme, null, 2));
+    await tap(page, '[data-ac-theme="light"]');
+    await tap(page, '[data-ac-font="lg"]');
+    const font = await page.evaluate(() => ({
+      stored: localStorage.getItem("dompet-jatah-font"),
+      scale: getComputedStyle(document.documentElement).getPropertyValue("--font-scale").trim(),
+    }));
+    await writeFile(path.join(outDir, "settings-font.json"), JSON.stringify(font, null, 2));
+    await tap(page, '[data-action="toggle-notifications"]');
+    const notify = await page.evaluate(() => JSON.parse(localStorage.getItem("dompet-jatah-v1")).notifications);
+    await writeFile(path.join(outDir, "settings-notify-toggle.json"), JSON.stringify(notify, null, 2));
+    await page.close();
+  }
+
+  // --- Notifications schedule editing -------------------------------------
+  {
+    const page = await seedPage({ state: SEED, theme: "light", font: "md" });
+    await tap(page, ".settings-button");
+    await tap(page, '[data-action="open-time-picker"]');
+    await tap(page, '[data-action="time-preset"][data-value="06:00"]');
+    await tap(page, '[data-action="confirm-time-picker"]');
+    const times = await page.evaluate(() => JSON.parse(localStorage.getItem("dompet-jatah-v1")).notifications.times);
+    await writeFile(path.join(outDir, "settings-times.json"), JSON.stringify(times, null, 2));
+    await tap(page, '[data-action="reset-times"]');
+    const reset = await page.evaluate(() => JSON.parse(localStorage.getItem("dompet-jatah-v1")).notifications);
+    await writeFile(path.join(outDir, "settings-times-reset.json"), JSON.stringify(reset, null, 2));
+    await page.close();
+  }
+
   // --- Reports interactions ------------------------------------------------
   {
     const page = await seedPage({ state: SEED, theme: "light", font: "md" });
@@ -305,6 +351,10 @@ const run = async () => {
 
   await browser.close();
   await writeFile(path.join(outDir, "_manifest.json"), JSON.stringify(results, null, 2));
+  if (pageErrors.length) {
+    console.error(`\n${pageErrors.length} uncaught page error(s): ${[...new Set(pageErrors)].join(" | ")}`);
+    process.exit(1);
+  }
   console.log(`captured ${results.length} states into ${outDir}`);
 };
 
