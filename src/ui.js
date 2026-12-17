@@ -50,6 +50,15 @@ export const dateLabel = (value, options = { day: "numeric", month: "long", year
 export const monthLabel = (value) => new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(value);
 export const timeLabel = (value) => new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(value);
 
+// Satu aturan untuk semua label izin, supaya baris Notifikasi dan Auto-catat
+// tidak pernah menampilkan status yang berbeda di dialog yang sama.
+export function permissionStatus(permission) {
+  if (permission === null || permission === undefined) return { text: "Memeriksa izin…", className: "permission-warn", allowed: false };
+  if (permission.checkFailed) return { text: "Status izin tidak tersedia", className: "permission-warn", allowed: false };
+  const allowed = Boolean(permission.notificationsAllowed ?? permission.granted);
+  return { text: allowed ? "Sudah diizinkan" : "Belum diizinkan", className: allowed ? "permission-ok" : "permission-warn", allowed };
+}
+
 export function statusBadge(status) {
   const [text, symbol] = labels[status];
   return `<span class="status status-${status}"><span aria-hidden="true">${symbol}</span>${text}</span>`;
@@ -93,20 +102,22 @@ export function walletStack(view) {
     const monogramMark = `<span class="wallet-monogram" aria-hidden="true">${monogram(wallet.name)}</span>`;
 
     if (expanded) {
-      // Only the final card shows its details; the earlier cards expose a header.
+      // Every visible header carries its wallet totals; the final card also shows its allowance details.
+      const cardLabel = walletCardLabel(wallet, display, selected ? ", terpilih, semua dompet terbuka" : "");
       return `<button type="button" class="wallet-card is-fan${selected ? " is-front" : ""}"
         style="${face}" data-action="wallet-stack-pick" data-id="${escapeHTML(wallet.id)}"
-        aria-pressed="${selected}"${selected ? ' aria-expanded="true"' : ""} aria-label="${escapeHTML(wallet.name)}, ${rupiah(balance)}${selected ? ", terpilih, semua dompet terbuka" : ""}">
-        <span class="wallet-fan-head"><span class="wallet-card-name"><b>${escapeHTML(wallet.name)}</b><span class="wallet-card-balance${balance < 0 ? " is-negative" : ""}">${rupiah(balance)}</span></span>${monogramMark}</span>
-        ${index === allWallets.length - 1 ? `<span class="wallet-fan-body">${walletCardFoot({ wallet, display })}</span>` : ""}
+        aria-pressed="${selected}"${selected ? ' aria-expanded="true"' : ""} aria-label="${cardLabel}">
+        <span class="wallet-fan-head"><span class="wallet-card-name"><b>${escapeHTML(wallet.name)}</b><span class="wallet-card-balance${balance < 0 ? " is-negative" : ""}">${rupiah(balance)}</span></span>${monogramMark}${walletCardTotals(wallet)}</span>
+        ${index === allWallets.length - 1 ? `<span class="wallet-fan-body">${walletCardDetails({ wallet, display })}</span>` : ""}
       </button>`;
     }
 
     // Collapsed: one real card. Everything else is a painted plate behind it.
     if (index > 0) return "";
+    const cardLabel = walletCardLabel(wallet, display, multi ? ". Ketuk untuk melihat semua dompet." : "");
     return `<button type="button" class="wallet-card is-front" style="${face}"
       data-action="${multi ? "wallet-stack-open" : "wallet-stack-pick"}" data-id="${escapeHTML(wallet.id)}"
-      ${multi ? 'aria-expanded="false"' : `aria-pressed="${selected}"`} aria-label="${escapeHTML(wallet.name)}, ${rupiah(balance)}${multi ? ". Ketuk untuk melihat semua dompet." : ""}">
+      ${multi ? 'aria-expanded="false"' : `aria-pressed="${selected}"`} aria-label="${cardLabel}">
       <span class="wallet-card-top"><span class="wallet-card-name"><b>${escapeHTML(wallet.name)}</b><span class="wallet-card-balance${balance < 0 ? " is-negative" : ""}">${rupiah(balance)}</span></span>${monogramMark}</span>
       ${walletCardFoot({ wallet, display })}
     </button>`;
@@ -130,12 +141,27 @@ export function walletStack(view) {
 }
 
 function walletCardFoot({ wallet, display }) {
+  return `<span class="wallet-card-foot">
+    ${walletCardTotals(wallet)}
+    ${walletCardDetails({ wallet, display })}
+  </span>`;
+}
+
+function walletCardTotals(wallet) {
+  return `<span class="wallet-card-totals"><span>Pengeluaran <b>${rupiah(wallet.totalSpent)}</b></span><span>Pemasukan <b>${rupiah(wallet.totalIncome)}</b></span></span>`;
+}
+
+function walletCardDetails({ wallet, display }) {
   const [statusText, statusSymbol] = labels[display.status];
   const allowanceLeft = display.isBalanceLimited ? wallet.balance : wallet.remainingToday;
-  return `<span class="wallet-card-foot">
-    <span>${walletFootText({ wallet, display, allowanceLeft })}</span>
-    <span class="wallet-card-status"><span aria-hidden="true">${statusSymbol}</span>${statusText}</span>
-  </span>`;
+  return `<span class="wallet-card-detail">${walletFootText({ wallet, display, allowanceLeft })}</span>
+    <span class="wallet-card-status"><span class="status status-${display.status}"><span aria-hidden="true">${statusSymbol}</span>${statusText}</span></span>`;
+}
+
+function walletCardLabel(wallet, display, suffix = "") {
+  const [statusText] = labels[display.status];
+  const allowanceLeft = display.isBalanceLimited ? wallet.balance : wallet.remainingToday;
+  return `${escapeHTML(wallet.name)}, saldo ${rupiah(wallet.balance)}, total pengeluaran ${rupiah(wallet.totalSpent)}, total pemasukan ${rupiah(wallet.totalIncome)}, cukup ${wallet.remainingDays} hari, sisa jatah ${rupiah(allowanceLeft)}, ${statusText}${suffix}`;
 }
 
 function walletFootText({ wallet, display, allowanceLeft = display.isBalanceLimited ? wallet.balance : wallet.remainingToday }) {
@@ -214,7 +240,7 @@ export function renderTimePicker(picker) {
 }
 
 /** Three-way theme choice: follow the device, or force light/dark. */
-export function renderThemeChoice(theme) {
+export function renderThemeChoice(theme, font = "md") {
   const options = [
     { value: "system", label: "Ikuti perangkat" },
     { value: "light", label: "Terang" },
@@ -225,6 +251,26 @@ export function renderThemeChoice(theme) {
     <div class="theme-choice" role="radiogroup" aria-label="Pilih tema tampilan">
       ${options.map((option) => `<button class="theme-option ${theme === option.value ? "is-active" : ""}" type="button" role="radio" aria-checked="${theme === option.value}" data-ac-theme="${option.value}">${escapeHTML(option.label)}</button>`).join("")}
     </div>
-    
+    <div class="settings-inline"><span>Ukuran teks</span><b>${escapeHTML(fontLabel(font))}</b></div>
+    ${renderFontChoice(font)}
+  </div>`;
+}
+
+/** Five steps of the type scale. Medium is the size the app ships with. */
+export const FONT_SCALE = { xs: 0.85, sm: 0.93, md: 1, lg: 1.12, xl: 1.25 };
+
+export const FONT_STEPS = [
+  { value: "xs", label: "Sangat kecil" },
+  { value: "sm", label: "Kecil" },
+  { value: "md", label: "Sedang" },
+  { value: "lg", label: "Besar" },
+  { value: "xl", label: "Sangat besar" },
+];
+
+export const fontLabel = (font) => FONT_STEPS.find((step) => step.value === font)?.label || "Sedang";
+
+export function renderFontChoice(font = "md") {
+  return `<div class="font-choice" role="radiogroup" aria-label="Pilih ukuran teks">
+    ${FONT_STEPS.map((step) => `<button class="font-option ${font === step.value ? "is-active" : ""}" type="button" role="radio" aria-checked="${font === step.value}" aria-label="Ukuran teks ${escapeHTML(step.label)}" title="${escapeHTML(step.label)}" data-ac-font="${step.value}"><span style="font-size:${(17 * FONT_SCALE[step.value]).toFixed(1)}px">Aa</span></button>`).join("")}
   </div>`;
 }

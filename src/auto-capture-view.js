@@ -16,7 +16,8 @@ const AVATAR_TONE = {
 function avatar(packageName, size = 40) {
   const provider = providerFor(packageName);
   const background = AVATAR_TONE[provider.tone] || AVATAR_TONE.lain;
-  return `<span class="ac-avatar" style="--ac-bg:${background};width:${size}px;height:${size}px" aria-hidden="true">${escapeHTML(provider.initial)}</span>`;
+  const foreground = ["gopay", "dana", "shopeepay", "livin", "jago", "lain"].includes(provider.tone) ? "#101b14" : "#fff";
+  return `<span class="ac-avatar" style="--ac-bg:${background};--ac-fg:${foreground};width:${size}px;height:${size}px" aria-hidden="true">${escapeHTML(provider.initial)}</span>`;
 }
 
 function typeMark(type) {
@@ -42,14 +43,12 @@ function card(item, categories) {
           ${item.possibleDuplicate ? `<span class="ac-chip ac-chip-warn">${icon("bell", 12)} Mungkin duplikat</span>` : ""}
         </div>
       </div>
-      <div class="ac-card-side">
-        <b class="ac-amount ${item.type === "income" ? "income-amount" : ""}">${signedAmount(item)}</b>
-        <div class="ac-actions">
-          <button class="ac-btn ac-btn-accept" type="button" data-ac-action="accept" data-ac-id="${escapeHTML(item.id)}" aria-label="Konfirmasi ${escapeHTML(provider.label)} ${escapeHTML(item.merchant || "")}">${icon("check", 16)}</button>
-          <button class="ac-btn ac-btn-edit" type="button" data-ac-action="edit" data-ac-id="${escapeHTML(item.id)}" aria-label="Ubah transaksi ${escapeHTML(item.merchant || provider.label)}">${icon("edit", 16)}</button>
-          <button class="ac-btn ac-btn-ignore" type="button" data-ac-action="ignore" data-ac-id="${escapeHTML(item.id)}" aria-label="Abaikan ${escapeHTML(item.merchant || provider.label)}">${icon("close", 16)}</button>
-        </div>
-      </div>
+      <div class="ac-card-side"><b class="ac-amount ${item.type === "income" ? "income-amount" : ""}">${signedAmount(item)}</b></div>
+    </div>
+    <div class="ac-actions">
+      <button class="ac-btn ac-btn-accept" type="button" data-ac-action="accept" data-ac-id="${escapeHTML(item.id)}" aria-label="Konfirmasi ${escapeHTML(provider.label)} ${escapeHTML(item.merchant || "")}">${icon("check", 16)}<span>Konfirmasi</span></button>
+      <button class="ac-btn ac-btn-edit" type="button" data-ac-action="edit" data-ac-id="${escapeHTML(item.id)}" aria-label="Ubah transaksi ${escapeHTML(item.merchant || provider.label)}">${icon("edit", 16)}<span>Edit</span></button>
+      <button class="ac-btn ac-btn-ignore" type="button" data-ac-action="ignore" data-ac-id="${escapeHTML(item.id)}" aria-label="Abaikan ${escapeHTML(item.merchant || provider.label)}">${icon("close", 16)}<span>Abaikan</span></button>
     </div>
   </article>`;
 }
@@ -102,7 +101,7 @@ export function renderInbox(view) {
     ${inboxHeader(rows, heldBack)}
     ${permission && !permission.granted ? permissionCallout(permission) : ""}
     ${loading
-      ? skeleton()
+      ? `<p class="sr-only" role="status">Memuat transaksi menunggu konfirmasi.</p>${skeleton()}`
       : `<div class="ac-list">${groups.map((group) => `<section class="ac-group" aria-labelledby="ac-group-${group.key}">
           <h2 class="ac-group-title" id="ac-group-${group.key}">${escapeHTML(group.label)}</h2>
           ${group.items.map((item) => card(item, categories)).join("")}

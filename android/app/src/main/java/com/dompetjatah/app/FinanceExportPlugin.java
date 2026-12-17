@@ -21,6 +21,7 @@ import org.json.JSONArray;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -92,6 +93,38 @@ public class FinanceExportPlugin extends Plugin {
             }
             document.close();
         }
+    }
+
+    @PluginMethod
+    public void saveBackup(PluginCall call) {
+        try {
+            String data = call.getString("data", "");
+            if (data == null || data.isEmpty()) throw new IllegalArgumentException("Isi backup tidak tersedia.");
+            String filename = sanitizeFilename(call.getString("filename", ""));
+            File sharedDirectory = new File(getContext().getCacheDir(), "shared");
+            if (!sharedDirectory.exists() && !sharedDirectory.mkdirs()) throw new IllegalStateException("Folder berbagi tidak dapat dibuat.");
+            File output = new File(sharedDirectory, filename);
+            try (FileOutputStream stream = new FileOutputStream(output)) {
+                stream.write(data.getBytes(StandardCharsets.UTF_8));
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", output);
+            Intent share = new Intent(Intent.ACTION_SEND);
+            share.setType("application/json");
+            share.putExtra(Intent.EXTRA_STREAM, uri);
+            share.putExtra(Intent.EXTRA_SUBJECT, "Backup catatan Dompet Jatah");
+            share.setClipData(ClipData.newUri(getContext().getContentResolver(), "Backup catatan", uri));
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(Intent.createChooser(share, "Simpan atau bagikan backup"));
+            call.resolve();
+        } catch (Exception exception) {
+            call.reject("Backup tidak dapat disimpan.", exception);
+        }
+    }
+
+    private String sanitizeFilename(String value) {
+        String cleaned = value == null ? "" : value.replaceAll("[^A-Za-z0-9._-]", "");
+        if (cleaned.isEmpty() || cleaned.equals(".") || cleaned.equals("..")) return "dompet-jatah-backup.json";
+        return cleaned.endsWith(".json") ? cleaned : cleaned + ".json";
     }
 
     private PageCursor drawTable(PdfDocument document, PageCursor cursor, String title, List<JSONObject> rows) {

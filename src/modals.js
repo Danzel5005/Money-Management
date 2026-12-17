@@ -1,5 +1,6 @@
+import { renderBackupSection } from "./backup-view.js";
 import { getTransferBalances, getWalletBalance, getWalletDisplay, toDateKey } from "./budget.js";
-import { choiceField, dateLabel, escapeHTML, formatCurrencyInput, icon, modalShell, monthLabel, renderThemeChoice, renderTimePicker, rupiah, selectField, statusBadge, timeField } from "./ui.js";
+import { choiceField, dateLabel, escapeHTML, formatCurrencyInput, icon, modalShell, monthLabel, permissionStatus, renderThemeChoice, renderTimePicker, rupiah, selectField, statusBadge, timeField } from "./ui.js";
 
 export function renderTransactionModal(ctx) {
   const { state, editingExpenseId, draft } = ctx;
@@ -13,8 +14,8 @@ export function renderTransactionModal(ctx) {
   const fromCapture = Boolean(draft.acId);
 
   const content = `<form id="expense-form" class="form-stack transaction-form" novalidate>
+    <input type="hidden" name="entryType" value="${entryType}">
     <label class="amount-field">Nominal<div class="money-input transaction-amount"><span>Rp</span><input name="amount" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" autofocus data-currency-input value="${formatCurrencyInput(expense?.amount ?? draft.amount ?? "")}" placeholder="10.000" required></div></label>
-    <fieldset class="transaction-type-field"><legend>Jenis transaksi</legend>${choiceField("entryType", entryType, [{ value: "expense", label: "Pengeluaran" }, { value: "income", label: "Pemasukan" }], { ariaLabel: "Jenis transaksi", className: "segmented-control", optionClass: "segment" })}</fieldset>
     <div class="form-control"><span>Kategori</span>${choiceField("category", category, state.categories[entryType].map((name) => ({ value: name, label: name })), { ariaLabel: "Kategori transaksi", className: "category-chip-field", optionClass: "chip" })}</div>
     <div class="form-control transaction-wallet-field"><span>Dompet</span>${selectField("walletId", walletId, state.wallets.map((item) => ({ value: item.id, label: item.name })), { ariaLabel: "Pilih dompet transaksi", className: "transaction-wallet-select" })}<p class="available-note">Saldo tersedia <b>${rupiah(available)}</b> di ${escapeHTML(wallet.name)}</p></div>
     <label class="note-field"><span>Catatan <span class="optional">(opsional)</span></span><input name="note" maxlength="80" value="${escapeHTML(draft.note ?? expense?.note ?? "")}" placeholder="Contoh: makan siang"></label>
@@ -87,7 +88,7 @@ export function renderWalletsModal(ctx) {
   const { state, budget, permission } = ctx;
   const rows = budget.wallets.map((wallet) => {
     const item = getWalletDisplay(wallet);
-    return `<div class="manage-row">
+    return `<div class="manage-row wallet-manage-row">
     <span>
       <b>${escapeHTML(wallet.name)}</b>
         <small>
@@ -95,13 +96,18 @@ export function renderWalletsModal(ctx) {
         </small>
     </span>${statusBadge(item.status)}<button class="row-edit" data-action="edit-wallet" data-id="${wallet.id}" aria-label="Ubah dompet">${icon("edit", 16)}</button><button class="row-edit" data-action="delete-wallet" data-id="${wallet.id}" aria-label="Hapus dompet">${icon("trash", 16)}</button></div>`;
   }).join("");
-  const permissionText = permission === null ? "Memeriksa izin…" : permission.notificationsAllowed ? "Sudah diizinkan" : "Belum diizinkan";
+  const notifyStatus = permissionStatus(ctx.sharedPermission === undefined ? permission : ctx.sharedPermission);
+  const autoCaptureGranted = Boolean(ctx.autoCapturePermission?.granted);
+  const autoCaptureAction = !ctx.autoCaptureAvailable
+    ? "Hanya tersedia di Android"
+    : autoCaptureGranted ? "Kelola akses notifikasi" : "Aktifkan akses notifikasi";
 
-  return modalShell("Atur", "PENGATURAN", `${renderThemeChoice(ctx.theme)}<div class="settings-section"><div class="manage-list">${rows}</div><div class="settings-button-row"><button class="settings-action-button" type="button" data-action="add-wallet">Tambah dompet</button><button class="settings-action-button" type="button" data-action="manage-categories">Atur kategori</button></div></div>
-    <div class="settings-section"><h3 class="settings-title">${icon("bell", 16)} Notifikasi</h3><div class="settings-card"><div class="settings-inline"><span>Status izin</span><b data-permission-label class="${permission?.notificationsAllowed ? "permission-ok" : "permission-warn"}">${permissionText}</b></div><button class="settings-action-button" type="button" data-action="request-notifications" ${permission?.notificationsAllowed ? "hidden" : ""}>Atur Izin Notifikasi</button><div class="settings-inline"><span>Jadwal pengingat</span><button class="switch ${state.notifications.enabled ? "is-on" : ""}" type="button" role="switch" aria-checked="${state.notifications.enabled}" data-action="toggle-notifications"><i></i><span class="sr-only">Aktifkan pengingat harian</span></button></div><div class="time-list">${state.notifications.times.map((time) => `<div class="time-chip">${timeField({ value: time, target: "existing", key: time, label: "Jam pengingat" })}<button class="row-edit" type="button" data-action="remove-time" data-time="${time}" aria-label="Hapus jam ${time}">${icon("close", 14)}</button></div>`).join("") || 
+  return modalShell("Atur", "PENGATURAN", `${renderThemeChoice(ctx.theme, ctx.font)}<div class="settings-section"><div class="manage-list">${rows}</div><div class="settings-button-row"><button class="settings-action-button" type="button" data-action="add-wallet">Tambah dompet</button><button class="settings-action-button" type="button" data-action="manage-categories">Atur kategori</button></div></div>
+    <div class="settings-section"><h3 class="settings-title">${icon("bell", 16)} Notifikasi</h3><div class="settings-card"><div class="settings-inline"><span>Status izin</span><b data-permission-label class="${notifyStatus.className}">${notifyStatus.text}</b></div><button class="settings-action-button" type="button" data-action="request-notifications" ${permission?.notificationsAllowed ? "hidden" : ""}>Atur Izin Notifikasi</button><div class="settings-inline"><span>Jadwal pengingat</span><button class="switch ${state.notifications.enabled ? "is-on" : ""}" type="button" role="switch" aria-checked="${state.notifications.enabled}" data-action="toggle-notifications"><i></i><span class="sr-only">Aktifkan pengingat harian</span></button></div><div class="time-list">${state.notifications.times.map((time) => `<div class="time-chip">${timeField({ value: time, target: "existing", key: time, label: "Jam pengingat" })}<button class="row-edit" type="button" data-action="remove-time" data-time="${time}" aria-label="Hapus jam ${time}">${icon("close", 14)}</button></div>`).join("") ||
     `<p class="settings-note">Belum ada jam pengingat.</p>`}</div><div class="time-add">${timeField({ value: ctx.addTimeDraft, target: "draft", key: "", label: "Jam pengingat baru" })}<button class="settings-action-button" type="button" data-action="add-time">Tambah jam</button></div>${ctx.timePicker ? renderTimePicker(ctx.timePicker) : ""}<button class="link-button" type="button" data-action="reset-times">Kembalikan ke default</button></div></div>
+    ${renderBackupSection()}
     <div class="settings-section"><h3 class="settings-title">${icon("calendar", 16)} Kalender</h3><button class="settings-action-button" type="button" data-action="calendar-reminder">${icon("calendar", 17)} Perbarui pengingat kalender</button></div>
-    <div class="settings-section"><h3 class="settings-title">${icon("bell", 16)} Auto-catat dari notifikasi</h3><div class="settings-card"><div class="settings-inline"><span>Akses notifikasi</span><b data-ac-permission-label class="${ctx.autoCapturePermission?.granted ? "permission-ok" : "permission-warn"}">${ctx.autoCapturePermission?.granted ? "Sudah diizinkan" : "Belum diizinkan"}</b></div><button class="settings-action-button" type="button" data-ac-action="open-permission">${ctx.autoCapturePermission?.granted ? "Kelola akses notifikasi" : "Aktifkan akses notifikasi"}</button>
+    <div class="settings-section"><h3 class="settings-title">${icon("bell", 16)} Auto-catat dari notifikasi</h3><div class="settings-card"><div class="settings-inline"><span>Akses notifikasi</span><b data-ac-permission-label class="${notifyStatus.className}">${notifyStatus.text}</b></div><button class="settings-action-button" type="button" data-ac-action="open-permission" ${ctx.autoCaptureAvailable ? "" : "disabled"}>${autoCaptureAction}</button>
     <p class="settings-note">${ctx.autoCapturePending || 0} transaksi menunggu konfirmasi.</p><button class="settings-action-button" type="button" data-ac-action="open-autocapture-settings">Kelola aplikasi dipantau</button></div></div>`);
 }
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderTransactionModal, renderTransferModal } from "./modals.js";
+import { renderTransactionModal, renderTransferModal, renderWalletsModal } from "./modals.js";
 
 const state = {
   categories: { expense: ["Makanan"], income: ["Gaji"] },
@@ -23,15 +23,23 @@ test("transaction modal renders for income and expense entries", () => {
     });
 
     assert.ok(html.includes('id="expense-form"'));
-    assert.ok(html.includes(`data-value="${entryType}"`));
+    assert.ok(html.includes(`<input type="hidden" name="entryType" value="${entryType}">`));
+    assert.ok(html.includes(`data-value="${state.categories[entryType][0]}"`), "kategori sesuai jenis transaksi");
     assert.ok(html.includes("Saldo tersedia"));
     assert.ok(html.includes('inputmode="numeric" enterkeyhint="done" autocomplete="off" autofocus'));
-    assert.ok(html.includes('data-select="entryType"'));
     assert.ok(html.includes('data-select="category"'));
-    assert.ok(html.includes('class="segment choice-option'));
     assert.ok(html.includes('class="chip choice-option'));
-    assert.ok(html.indexOf('name="amount"') < html.indexOf("Jenis transaksi"), "nominal harus menjadi kontrol pertama");
+    assert.ok(html.indexOf('name="amount"') < html.indexOf("Kategori"), "nominal harus menjadi kontrol pertama");
   }
+});
+
+test("jenis transaksi tidak lagi berupa fieldset; dipilih dari layar pilihan", () => {
+  const html = renderTransactionModal({ state, editingExpenseId: null, draft: { entryType: "income" } });
+  assert.ok(!html.includes("transaction-type-field"), "fieldset jenis transaksi sudah dihapus");
+  assert.ok(!html.includes("segmented-control"), "kontrol segmented tidak dipakai lagi di form");
+  assert.ok(!html.includes("Jenis transaksi"), "label jenis transaksi tidak ada lagi");
+  assert.ok(html.includes('<input type="hidden" name="entryType" value="income">'), "jenis transaksi dibawa sebagai nilai tersembunyi");
+  assert.ok(html.includes("Kategori"), "kategori tetap mengikuti jenis transaksi");
 });
 
 test("editing transfer honors swapped wallets and renders themed date picker", () => {
@@ -69,4 +77,21 @@ test("transfer dengan saldo tidak cukup memberi pesan spesifik dan menonaktifkan
 
   assert.ok(html.includes("Saldo Bank tidak cukup untuk nominal dan biaya admin."));
   assert.match(html, /<button class="primary-button" type="submit" disabled>/);
+});
+
+test("label izin Notifikasi dan Auto-catat memakai status gabungan yang sama", () => {
+  const html = renderWalletsModal({
+    state: { wallets: [], notifications: { enabled: true, times: [] } },
+    budget: { wallets: [] },
+    permission: { notificationsAllowed: true },
+    sharedPermission: { notificationsAllowed: false },
+    autoCapturePermission: { granted: false },
+    autoCaptureAvailable: true,
+    theme: "system",
+    font: "md",
+    addTimeDraft: "12:00",
+  });
+  const labels = [...html.matchAll(/<b data-(?:ac-)?permission-label class="[^"]+">([^<]+)<\/b>/g)].map((match) => match[1]);
+  assert.deepEqual(labels, ["Belum diizinkan", "Belum diizinkan"]);
+  assert.match(html, /<button class="settings-action-button" type="button" data-action="request-notifications" hidden>/);
 });

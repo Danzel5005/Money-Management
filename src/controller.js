@@ -12,12 +12,15 @@ import {
   renderCategoriesModal, renderCategoryForm, renderConfirmation, renderGreetingModal,
   renderTransactionChoiceModal, renderTransactionModal, renderTransferModal, renderWalletForm, renderWalletsModal,
 } from "./modals.js";
-import { choiceField, dateLabel, escapeHTML, icon, parseCurrencyInput, rupiah, sidebarSwipeTarget, walletStack } from "./ui.js";
+import { dateLabel, escapeHTML, icon, parseCurrencyInput, permissionStatus, rupiah, sidebarSwipeTarget, walletStack, FONT_SCALE, FONT_STEPS } from "./ui.js";
 import { toExpenseEntry } from "./auto-capture.js";
 import { renderAutoCaptureSettings, renderInbox, renderOnboarding, renderParserTest } from "./auto-capture-view.js";
+import { backupFilename, backupSummary, createBackup, parseBackup, serializeBackup } from "./backup.js";
+import { renderBackupModal } from "./backup-view.js";
 
 const STORAGE_KEY = "dompet-jatah-v1";
 const THEME_KEY = "dompet-jatah-theme";
+const FONT_KEY = "dompet-jatah-font";
 const DEFAULT_NOTIFICATION_TIMES = ["10:00", "15:00", "19:00", "23:00"];
 const DEFAULT_GREETING = {
   header: "Halo, tetap di jalur",
@@ -48,6 +51,7 @@ let homeWalletId = state.homeWalletId || "all";
 let reportWalletId = state.reportWalletId || "all";
 let showWalletBalances = false;
 let reportRange = "month";
+let reportPeriod = "week";
 let listLimit = 30;
 let reportType = "all";
 let reportFrom = `${toDateKey(today).slice(0, 7)}-01`;
@@ -67,9 +71,11 @@ let cardSwipe = null;
 let autoCapture = { loading: false, loaded: false, transactions: [], permission: null, apps: [], pendingCount: 0, error: "", parserResult: null };
 let autoCaptureDebugEnabled = false;
 let currentTheme = loadTheme();
+let currentFont = loadFont();
 let undoAction = null;
 const acceptingCaptures = new Set();
 let sidebarCollapsed = state.sidebarCollapsed === true;
+let backupStatus = "";
 
 function validTimes(times) {
   if (!Array.isArray(times)) return null;
@@ -84,6 +90,11 @@ function loadState() {
   } catch (error) {
     console.error("Data Dompet Jatah tidak dapat dibaca.", error);
   }
+  return normaliseState(saved);
+}
+
+// Bawaan yang sama dipakai saat memuat perangkat dan saat memulihkan backup.
+function normaliseState(saved) {
   const base = saved && Array.isArray(saved.expenses)
     ? migrateLegacyState(saved)
     : null;
@@ -148,6 +159,31 @@ function setTheme(theme) {
   applyTheme(theme);
 }
 
+function loadFont() {
+  try {
+    const saved = localStorage.getItem(FONT_KEY);
+    return FONT_STEPS.some((step) => step.value === saved) ? saved : "md";
+  } catch (error) {
+    return "md";
+  }
+}
+
+// One token scales every --text-* step, so the whole scale moves together and
+// no component needs its own size.
+function applyFont(font) {
+  document.documentElement.style.setProperty("--font-scale", String(FONT_SCALE[font] || 1));
+}
+
+function setFont(font) {
+  currentFont = FONT_STEPS.some((step) => step.value === font) ? font : "md";
+  try {
+    localStorage.setItem(FONT_KEY, currentFont);
+  } catch (error) {
+    console.error("Pilihan ukuran teks tidak dapat disimpan.", error);
+  }
+  applyFont(currentFont);
+}
+
 function greetingText(key) {  return (state.greeting?.[key] || "").trim() || DEFAULT_GREETING[key];
 }
 
@@ -171,7 +207,7 @@ function render({ motion = "" } = {}) {
     homeBudget: scopeWalletBudget(budget, homeWalletId, today),
     reportBudget: scopeWalletBudget(budget, reportWalletId, today),
     calendarBudget: budget,
-    calendarDate, reportRange, reportFrom, reportTo, listLimit, reportType,
+    calendarDate, reportRange, reportFrom, reportTo, listLimit, reportType, reportPeriod,
   };
   // Modal yang sama dirender ulang (time picker, pilih tema, dll): jaga posisi gulir
   // dan jangan putar ulang animasi, supaya tidak terasa "restart".
@@ -382,6 +418,20 @@ if (Capacitor.isNativePlatform()) {
   CapacitorApp.addListener("backButton", () => {
     if (!handleBack()) CapacitorApp.exitApp();
   });
+  const openAutoCaptureInboxFromUrl = (url) => {
+    try {
+      const target = new URL(url);
+      if (target.protocol !== "dompetjatah:" || target.hostname !== "inbox") return;
+      setView("inbox");
+      loadAutoCapture({ silent: true });
+    } catch {
+      // Ignore unrelated or malformed app links.
+    }
+  };
+  CapacitorApp.addListener("appUrlOpen", ({ url }) => openAutoCaptureInboxFromUrl(url));
+  CapacitorApp.getLaunchUrl()
+    .then((launch) => { if (launch?.url) openAutoCaptureInboxFromUrl(launch.url); })
+    .catch(() => { /* Launch URL is optional for normal app startup. */ });
 }
 
 document.addEventListener("keydown", (event) => {
@@ -433,11 +483,12 @@ function renderAutoCaptureView() {
       <div class="ac-empty-art">${icon("bell", 30)}</div>
       <h2>Hanya di aplikasi Android</h2>
       <p class="muted">Auto-catat membaca notifikasi bank dan e-wallet langsung di perangkat. Buka Dompet Jatah versi Android untuk memakainya.</p>
+      <button class="primary-button" type="button" data-action="add-expense">Catat transaksi manual</button>
     </div></div>`;
   }
   if (!autoCapture.loaded && !autoCapture.error) return `<div class="ac-inbox">${renderInbox({ loading: true, transactions: [], permission: autoCapture.permission })}</div>`;
   if (autoCapture.error) {
-    return `<div class="ac-inbox"><div class="card ac-empty"><h2>Kotak konfirmasi tidak tersedia</h2><p class="muted">${escapeHTML(autoCapture.error)}</p><button class="primary-button" type="button" data-action="retry-autocapture">Coba lagi</button></div></div>`;
+    return `<div class="ac-inbox"><div class="card ac-empty"><h2>Kotak konfirmasi tidak tersedia</h2><p class="muted" role="alert">${escapeHTML(autoCapture.error)}</p><button class="primary-button" type="button" data-action="retry-autocapture">Coba lagi</button></div></div>`;
   }
   // Permission and app selection are part of onboarding, not a separate page.
   if (!granted || !apps.length) return renderOnboarding(autoCapture.permission, autoCapture.apps);
@@ -473,10 +524,11 @@ function renderSetup() {
 function renderModal(budget) {
   const ctx = {
     state, budget, editingExpenseId, editingWalletId, editingCategoryType, editingCategoryName,
-    confirmationAction, permission: notifyPermission, greetingDraft, greetingDefaults: DEFAULT_GREETING,
+    confirmationAction, permission: notifyPermission, sharedPermission: settingsPermission(), greetingDraft, greetingDefaults: DEFAULT_GREETING,
     addTimeDraft, draft: modalDraft, transferDraft, editingTransferId, timePicker,
     transferDatePickerOpen, transferDatePickerMonth,
-    autoCapturePermission: autoCapture.permission, autoCaptureApps: autoCapture.apps,
+    autoCapturePermission: autoCapture.permission, autoCaptureApps: autoCapture.apps, theme: currentTheme, font: currentFont,
+    autoCaptureAvailable: autoCaptureAvailable(),
     autoCapturePending: autoCapture.pendingCount, autoCaptureDebug: autoCaptureDebugEnabled,
     parserResult: autoCapture.parserResult || null,
   };
@@ -497,6 +549,7 @@ function renderModal(budget) {
     theme: currentTheme,
   });
   if (modalType === "parser-test") return renderParserTest(autoCapture.parserResult, autoCapture.apps);
+  if (modalType === "backup") return renderBackupModal({ summary: backupSummary(state), status: backupStatus });
   return "";
 }
 
@@ -573,7 +626,7 @@ function handleSelectChoice(name, value, field) {
   else if (name === "selectedWalletId") { selectedWalletId = value; render(); }
   else if (name === "reportRange") { reportRange = value; listLimit = 30; render(); }
   else if (name === "categoryType") { editingCategoryType = value; render(); }
-  else if (name === "entryType" || name === "walletId" || name === "category") refreshExpenseForm(name);
+  else if (name === "walletId" || name === "category") refreshExpenseForm();
   else if (name === "fromWalletId" || name === "toWalletId") updateTransferSelect(name, value);
 }
 
@@ -581,11 +634,15 @@ function handleSelectChoice(name, value, field) {
 // Expense form validation (per dompet, saldo tidak boleh negatif)
 // ---------------------------------------------------------------------------
 
+function expenseEntryType(form) {
+  return form.querySelector('input[name="entryType"]')?.value === "income" ? "income" : "expense";
+}
+
 function expenseFormState() {
   const form = app.querySelector("#expense-form");
   if (!form) return null;
   const walletId = selectValue(form, "walletId");
-  const entryType = selectValue(form, "entryType");
+  const entryType = expenseEntryType(form);
   const amount = parseCurrencyInput(form.querySelector('[name="amount"]').value);
   const wallet = state.wallets.find((item) => item.id === walletId) || state.wallets[0];
   const available = getWalletBalance(wallet, state.expenses.filter((entry) => entry.id !== editingExpenseId));
@@ -609,19 +666,7 @@ function updateExpenseValidation() {
   if (submit) submit.disabled = exceeds;
 }
 
-function refreshExpenseForm(changed) {
-  const form = app.querySelector("#expense-form");
-  if (!form) return;
-  if (changed === "entryType") {
-    const entryType = selectValue(form, "entryType") || "expense";
-    const categories = state.categories[entryType] || [];
-    const field = form.querySelector('[data-select="category"]');
-    const template = document.createElement("template");
-    template.innerHTML = choiceField("category", categories[0], categories.map((name) => ({ value: name, label: name })), {
-      ariaLabel: "Kategori transaksi", className: "category-chip-field", optionClass: "chip",
-    });
-    field.replaceWith(template.content.firstElementChild);
-  }
+function refreshExpenseForm() {
   updateExpenseValidation();
 }
 
@@ -685,6 +730,7 @@ function closeModal() {
     transferDatePickerOpen = false;
     modalDirty = false;
     confirmationAction = null;
+    backupStatus = "";
     render();
   };
   if (!backdrop) return finish();
@@ -696,6 +742,7 @@ function openSettings() {
   modalType = "wallets";
   render();
   refreshPermission();
+  loadAutoCapture({ silent: true });
 }
 
 function askConfirmation({ title, message, action, payload = {}, danger = false, confirmLabel }) {
@@ -754,6 +801,7 @@ async function loadAutoCapture({ silent = false } = {}) {
     autoCapture.error = "Data auto-catat tidak dapat dibaca dari perangkat ini.";
   } finally {
     autoCapture.loading = false;
+    refreshPermissionLabels();
     refreshAutoCaptureUi();
   }
 }
@@ -1123,6 +1171,25 @@ function syncNotifications() {
   }).catch((error) => console.error("Jadwal notifikasi tidak dapat diperbarui.", error));
 }
 
+function settingsPermission() {
+  if (!notifyPermission) return null;
+  if (!autoCaptureAvailable()) return notifyPermission;
+  if (autoCapture.error) return { checkFailed: true };
+  if (!autoCapture.loaded || !autoCapture.permission) return null;
+  return {
+    notificationsAllowed: Boolean(notifyPermission.notificationsAllowed && autoCapture.permission.granted),
+  };
+}
+
+function refreshPermissionLabels() {
+  const status = permissionStatus(settingsPermission());
+  app.querySelectorAll("[data-permission-label], [data-ac-permission-label]").forEach((label) => {
+    label.textContent = status.text;
+    label.classList.toggle("permission-ok", status.allowed);
+    label.classList.toggle("permission-warn", !status.allowed);
+  });
+}
+
 async function refreshPermission() {
   try {
     if (Capacitor.isNativePlatform()) {
@@ -1136,12 +1203,7 @@ async function refreshPermission() {
     console.error("Status izin notifikasi tidak dapat dibaca.", error);
     notifyPermission = { notificationsAllowed: false, exactAlarmAllowed: false };
   }
-  const label = app.querySelector("[data-permission-label]");
-  if (label) {
-    label.textContent = notifyPermission.notificationsAllowed ? "Sudah diizinkan" : "Belum diizinkan";
-    label.classList.toggle("permission-ok", notifyPermission.notificationsAllowed);
-    label.classList.toggle("permission-warn", !notifyPermission.notificationsAllowed);
-  }
+  refreshPermissionLabels();
   const button = app.querySelector('[data-action="request-notifications"]');
   if (button) button.hidden = Boolean(notifyPermission.notificationsAllowed);
   return notifyPermission;
@@ -1290,6 +1352,73 @@ function buildPrintableReport(report) {
 }
 
 // ---------------------------------------------------------------------------
+// Backup catatan
+// ---------------------------------------------------------------------------
+
+function setBackupStatus(message) {
+  backupStatus = message;
+  const status = app.querySelector("[data-backup-status]");
+  if (status) status.textContent = message;
+}
+
+function downloadBackup() {
+  const filename = backupFilename(new Date());
+  const data = serializeBackup(createBackup(state));
+  if (Capacitor.isNativePlatform()) {
+    FinanceExport.saveBackup({ filename, data }).then(() => {
+      setBackupStatus("File backup siap dibagikan.");
+    }).catch((error) => {
+      console.error("Backup tidak dapat disimpan.", error);
+      setBackupStatus("Backup tidak dapat disimpan.");
+    });
+    return;
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setBackupStatus("File backup diunduh.");
+  } catch (error) {
+    console.error("Backup tidak dapat diunduh.", error);
+    setBackupStatus("Backup tidak dapat disimpan.");
+  }
+}
+
+async function restoreBackupFile(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  let text = "";
+  try {
+    text = await file.text();
+  } catch (error) {
+    console.error("File backup tidak dapat dibaca.", error);
+    setBackupStatus("File backup tidak dapat dibaca.");
+    input.value = "";
+    return;
+  }
+  const parsed = parseBackup(text);
+  input.value = "";
+  if (!parsed.ok) {
+    setBackupStatus(parsed.error);
+    return;
+  }
+  backupStatus = "";
+  askConfirmation({
+    title: "Pulihkan backup?",
+    message: "Semua catatan, dompet, dan pengaturan yang ada sekarang akan diganti dengan isi file backup.",
+    action: "restore-backup",
+    payload: { state: parsed.state },
+    danger: true,
+    confirmLabel: "Pulihkan",
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Waktu & navigasi
 // ---------------------------------------------------------------------------
 
@@ -1385,7 +1514,7 @@ app.addEventListener("touchstart", (event) => {
   swipeOnCalendar = false;
   if (event.touches.length !== 1 || modalType || !isPortraitMobile()) return;
   // Elemen yang punya geser horizontal sendiri tidak ikut berpindah halaman/bulan.
-  if (event.target.closest(".bar-chart, .select-menu, .time-list, input")) return;
+  if (event.target.closest(".bar-chart, .select-menu, .time-list, .transaction-filter-chips, input")) return;
   swipeOnCalendar = Boolean(event.target.closest(".calendar-card"));
   dragStart = { x: event.touches[0].clientX, y: event.touches[0].clientY, horizontal: false };
 }, { passive: true });
@@ -1555,6 +1684,12 @@ app.addEventListener("click", (event) => {
     if (modalType) render();
     return;
   }
+  const acFont = target.closest("[data-ac-font]");
+  if (acFont) {
+    setFont(acFont.dataset.acFont);
+    if (modalType) render();
+    return;
+  }
   const acApp = target.closest("[data-ac-app]");
   if (acApp) {
     toggleMonitoredApp(acApp.dataset.acApp);
@@ -1595,6 +1730,9 @@ app.addEventListener("click", (event) => {
     render();
   } else if (target.dataset.action === "add-expense") {
     modalType = "transaction-choice";
+    render();
+  } else if (target.dataset.action === "report-period") {
+    reportPeriod = target.dataset.period;
     render();
   } else if (target.dataset.action === "open-expense") {
     modalDraft = { entryType: "expense" };
@@ -1732,6 +1870,12 @@ app.addEventListener("click", (event) => {
     });
   } else if (target.dataset.action === "export-pdf") {
     exportReportPdf();
+  } else if (target.dataset.action === "open-backup") {
+    backupStatus = "";
+    modalType = "backup";
+    render();
+  } else if (target.dataset.action === "backup-download") {
+    downloadBackup();
   } else if (target.dataset.action === "request-notifications") {
     requestNotifications();
   } else if (target.dataset.action === "edit-greeting") {
@@ -1872,6 +2016,31 @@ function runConfirmation() {
     modalType = "categories";
     render();
     showToast(used ? "Transaksi dipindahkan ke Lainnya." : "Kategori dihapus.");
+  } else if (confirmation.action === "restore-backup") {
+    const restored = confirmation.payload.state;
+    const previous = { ...state };
+    Object.keys(state).forEach((key) => delete state[key]);
+    Object.assign(state, normaliseState(restored));
+    if (!saveState()) {
+      Object.keys(state).forEach((key) => delete state[key]);
+      Object.assign(state, previous);
+      homeWalletId = state.homeWalletId || "all";
+      reportWalletId = state.reportWalletId || "all";
+      sidebarCollapsed = state.sidebarCollapsed === true;
+      modalType = "wallets";
+      render();
+      showToast("Backup tidak dapat disimpan. Periksa ruang perangkat.");
+      return;
+    }
+    homeWalletId = state.homeWalletId || "all";
+    reportWalletId = state.reportWalletId || "all";
+    sidebarCollapsed = state.sidebarCollapsed === true;
+    selectedWalletId = null;
+    showWalletBalances = false;
+    backupStatus = "";
+    modalType = "";
+    render();
+    showToast("Backup dipulihkan.");
   }
 }
 
@@ -1898,7 +2067,7 @@ app.addEventListener("submit", (event) => {
   }
   if (form.id === "expense-form") {
     const amount = parseCurrencyInput(data.get("amount"));
-    const entryType = selectValue(form, "entryType") === "income" ? "income" : "expense";
+    const entryType = expenseEntryType(form);
     const walletId = selectValue(form, "walletId");
     const category = selectValue(form, "category");
     const error = form.querySelector(".form-error");
@@ -2109,9 +2278,11 @@ app.addEventListener("input", (event) => {
 app.addEventListener("change", (event) => {
   if (event.target.name === "reportFrom") reportFrom = event.target.value;
   if (event.target.name === "reportTo") reportTo = event.target.value;
+  if (event.target.id === "backup-file") restoreBackupFile(event.target);
 });
 
 applyTheme(currentTheme);
+applyFont(currentFont);
 if (window.matchMedia) {
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (currentTheme === "system") applyTheme("system");
