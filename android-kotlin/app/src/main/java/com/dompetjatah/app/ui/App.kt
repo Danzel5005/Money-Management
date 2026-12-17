@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,7 +103,7 @@ import com.dompetjatah.app.ui.theme.rememberReduceMotion
 /**
  * The whole app: theme, page, navigation, sheet host and toast.
  *
- * Mirrors the web app's composition root ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â one place decides what is on screen,
+ * Mirrors the web app's composition root ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â one place decides what is on screen,
  * and the screens themselves only render and report intent.
  */
 @Composable
@@ -151,12 +152,12 @@ fun DompetJatahApp(viewModel: AppViewModel) {
 @Composable
 private fun LoadingScreen() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("MemuatÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦", style = AppTheme.typography.body, color = AppTheme.colors.muted)
+        Text("MemuatÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦", style = AppTheme.typography.body, color = AppTheme.colors.muted)
     }
 }
 
 /**
- * Shown only when the saved document exists but cannot be read ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the app must
+ * Shown only when the saved document exists but cannot be read ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â the app must
  * never fall through to an empty list in that case.
  */
 @Composable
@@ -257,7 +258,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                         onExpandStack = viewModel::expandWalletStack,
                         onPickWallet = { viewModel.pickHomeWallet(it) },
                         scrollState = scroll,
-                        scrollViewportTopPx = viewportTop,
+                        viewportTop = { viewportTop },
                     )
                     View.Calendar -> CalendarScreen(
                         ui = ui,
@@ -363,7 +364,7 @@ private fun TopBar(ui: UiState, onSettings: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
         )
         // On phones the heading's "Atur dompet" label is hidden, so the top bar
-        // carries the settings entry point ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â exactly what the web app did.
+        // carries the settings entry point ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â exactly what the web app did.
         Spacer(Modifier.width(Spacing.s2))
         Box(
             modifier = Modifier

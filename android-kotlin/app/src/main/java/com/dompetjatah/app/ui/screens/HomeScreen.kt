@@ -67,7 +67,7 @@ fun HomeScreen(
     onPickWallet: (String) -> Unit,
     modifier: Modifier = Modifier,
     scrollState: ScrollState? = null,
-    scrollViewportTopPx: Float = 0f,
+    viewportTop: () -> Float = { 0f },
 ) {
     val state = ui.state
     val budget = ui.budget ?: return
@@ -115,7 +115,7 @@ fun HomeScreen(
             onOpen = onExpandStack,
             onPick = onPickWallet,
             scrollState = scrollState,
-            viewportTopPx = scrollViewportTopPx,
+            viewportTop = viewportTop,
         )
 
         Spacer(Modifier.height(Spacing.s4))

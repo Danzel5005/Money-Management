@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,7 +74,7 @@ fun WalletStack(
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
     scrollState: ScrollState? = null,
-    viewportTopPx: Float = 0f,
+    viewportTop: () -> Float = { 0f },
 ) {
     if (wallets.isEmpty()) return
     val colors = AppTheme.colors
@@ -130,7 +131,7 @@ fun WalletStack(
                     wallets = ordered,
                     front = front,
                     scrollState = scrollState,
-                    viewportTopPx = viewportTopPx,
+                    viewportTop = viewportTop,
                     onOpen = onOpen,
                     onPick = onPick,
                 )
@@ -191,7 +192,7 @@ private fun ScrollWalletStack(
     wallets: List<WalletBudget>,
     front: WalletBudget,
     scrollState: ScrollState,
-    viewportTopPx: Float,
+    viewportTop: () -> Float,
     onOpen: () -> Unit,
     onPick: (String) -> Unit,
 ) {
@@ -199,25 +200,31 @@ private fun ScrollWalletStack(
     val gap = Spacing.s3
     val gapPx = with(density) { gap.toPx() }
     val peekPx = with(density) { 12.dp.toPx() }
-    // Content y of the stack (constant across scrolls); captured once.
-    var stackTop by remember { mutableFloatStateOf(Float.NaN) }
+    // K = viewport top + stack content y; constant while only the content scrolls.
+    var stackK by remember { mutableFloatStateOf(Float.NaN) }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cardHeight = maxWidth / 1.7f
         val stride = with(density) { cardHeight.toPx() } + gapPx
-        val base = if (stackTop.isNaN()) 0f else stackTop
-        val lastTop = base + (wallets.size - 1) * stride
+        val lastIndex = wallets.lastIndex
+        val hiddenBefore by remember(stride, lastIndex) {
+            derivedStateOf {
+                if (stackK.isNaN()) 0 else {
+                    val contentTop = stackK - viewportTop()
+                    val lastTop = contentTop + lastIndex * stride
+                    val s = scrollState.value.toFloat().coerceAtMost(lastTop)
+                    (((s - contentTop) / stride).toInt()).coerceIn(0, lastIndex) - 2
+                }
+            }
+        }
         Column(
             Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { coords ->
-                    if (stackTop.isNaN()) {
-                        stackTop = coords.positionInRoot().y + scrollState.value - viewportTopPx
-                    }
+                    if (coords.isAttached) stackK = coords.positionInRoot().y + scrollState.value
                 },
         ) {
             wallets.forEachIndexed { index, wallet ->
-                val top = base + index * stride
                 val isFront = wallet.id == front.id
                 val display = getWalletDisplay(wallet)
                 val label = walletCardLabel(
@@ -231,33 +238,52 @@ private fun ScrollWalletStack(
                         .height(cardHeight)
                         .zIndex(index.toFloat())
                         .graphicsLayer {
+                            val k = stackK
+                            val contentTop = if (k.isNaN()) 0f else k - viewportTop()
+                            val top = contentTop + index * stride
+                            val lastTop = contentTop + lastIndex * stride
                             val s = scrollState.value.toFloat()
                             val dy = (s - top).coerceIn(0f, (lastTop - top).coerceAtLeast(0f))
-                            val level = ((s - top) / stride).coerceIn(0f, 2f)
-                            translationY = dy + peekPx * level
-                            val scale = 1f - 0.04f * level
+                            val lvl = level(s.coerceAtMost(lastTop), top, stride)
+                            translationY = dy + peekPx * lvl
+                            val scale = 1f - 0.04f * lvl
                             scaleX = scale
                             scaleY = scale
                             transformOrigin = TransformOrigin(0.5f, 0f)
-                            alpha = if ((s - top) / stride > 2.001f) 0f else 1f
                         }
                         .drawWithContent {
+                            if (index <= hiddenBefore) return@drawWithContent
                             drawContent()
-                            val level = ((scrollState.value - top) / stride).coerceIn(0f, 2f)
-                            if (level > 0f) drawRect(Color.Black, alpha = 0.07f * level)
+                            val k = stackK
+                            val contentTop = if (k.isNaN()) 0f else k - viewportTop()
+                            val top = contentTop + index * stride
+                            val lastTop = contentTop + lastIndex * stride
+                            val lvl = level(scrollState.value.toFloat().coerceAtMost(lastTop), top, stride)
+                            if (lvl > 0f) drawRect(Color.Black, alpha = 0.07f * lvl)
                         },
                 ) {
-                    WalletCardFace(
-                        wallet = wallet,
-                        label = label,
-                        onClick = { if (isFront) onOpen() else onPick(wallet.id) },
-                    )
+                    // Cards deeper than two layers are covered: skip them so TalkBack
+                    // and touch never reach them.
+                    if (index > hiddenBefore) {
+                        WalletCardFace(
+                            wallet = wallet,
+                            label = label,
+                            onClick = { if (isFront) onOpen() else onPick(wallet.id) },
+                        )
+                    }
                 }
-                if (index != wallets.lastIndex) Spacer(Modifier.height(gap))
+                if (index != lastIndex) Spacer(Modifier.height(gap))
             }
         }
     }
 }
+
+/**
+ * Depth of a card under the pinned front: 0 when it is still in flow, up to 2
+ * while it is covered. Past 2 the card is hidden (not composed).
+ */
+private fun level(scroll: Float, top: Float, stride: Float): Float =
+    ((scroll - top) / stride).coerceIn(0f, 2f)
 
 @Composable
 private fun WalletCardFace(wallet: WalletBudget, label: String, onClick: () -> Unit) {
