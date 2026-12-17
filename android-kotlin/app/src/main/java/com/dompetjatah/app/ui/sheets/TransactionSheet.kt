@@ -49,6 +49,7 @@ import com.dompetjatah.app.ui.components.SelectOption
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
+import com.dompetjatah.app.ui.components.pressClickable
 
 /**
  * The three ways to add a transaction, ported from `renderTransactionChoiceModal`.
@@ -111,7 +112,7 @@ private fun ChoiceRow(
             .heightIn(min = 82.dp)
             .clip(RoundedCornerShape(Radius.control))
             .background(colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(onClick = onClick)
             .padding(Spacing.s3),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),

@@ -154,7 +154,7 @@ private fun EditAffordance(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .size(48.dp)
             .clip(RoundedCornerShape(Radius.control))
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

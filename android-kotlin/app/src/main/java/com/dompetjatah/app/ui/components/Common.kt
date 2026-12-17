@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -69,7 +70,7 @@ import com.dompetjatah.app.ui.theme.motionDuration
  * colours come from the tokens; none of these files names a literal colour.
  */
 
-/** The one card surface: white, hairline border, 20dp radius, no shadow. */
+/** The one card surface: white, hairline border, 20dp radius, very soft shadow. */
 @Composable
 fun Card(
     modifier: Modifier = Modifier,
@@ -81,9 +82,15 @@ fun Card(
 ) {
     Column(
         modifier = modifier
+            .shadow(
+                elevation = 1.dp,
+                shape = RoundedCornerShape(radius),
+                ambientColor = Color.Black.copy(alpha = 0.05f),
+                spotColor = Color.Black.copy(alpha = 0.06f),
+            )
             .clip(RoundedCornerShape(radius))
             .background(background)
-            .border(1.dp, borderColor, RoundedCornerShape(radius))
+            .border(0.5.dp, borderColor, RoundedCornerShape(radius))
             .padding(contentPadding),
         content = content,
     )
@@ -129,6 +136,49 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Flo
         scaleX = scale
         scaleY = scale
     }
+}
+
+/**
+ * Clickable without a Material ripple: press scale 0.97 and a soft highlight,
+ * matching the web app's `-webkit-tap-highlight-color: transparent` + `:active`.
+ */
+@Composable
+fun Modifier.pressClickable(
+    onClick: () -> Unit,
+    role: Role? = Role.Button,
+    enabled: Boolean = true,
+    pressedScale: Float = 0.97f,
+    haptic: Boolean = false,
+): Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed = interaction.collectIsPressedAsState().value
+    val reduce = LocalReduceMotion.current
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled && !reduce) pressedScale else 1f,
+        animationSpec = tween(motionDuration(Motion.press, reduce), easing = Motion.easeOut),
+        label = "pressClickable",
+    )
+    val highlight by animateFloatAsState(
+        targetValue = if (pressed && enabled && !reduce) 0.05f else 0f,
+        animationSpec = tween(motionDuration(Motion.press, reduce)),
+        label = "pressHighlight",
+    )
+    val h = rememberHaptic()
+    return this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interaction,
+            indication = null,
+            enabled = enabled,
+            role = role,
+        ) {
+            if (haptic) h.performHapticFeedback(Haptic.tap)
+            onClick()
+        }
+        .background(Color.Black.copy(alpha = highlight))
 }
 
 /** Short count from the previous value to a new one, used for saldo. */
@@ -504,7 +554,7 @@ fun Hairline(modifier: Modifier = Modifier, color: Color = AppTheme.colors.lineS
     Box(
         modifier
             .fillMaxWidth()
-            .height(1.dp)
+            .height(0.5.dp)
             .background(color),
     )
 }

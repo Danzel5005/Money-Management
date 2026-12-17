@@ -78,6 +78,7 @@ import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.dompetjatah.app.ui.components.pressClickable
 
 /** Avatar tones, copied from `AVATAR_TONE` in `auto-capture-view.js`. */
 private val AVATAR_TONE = mapOf(
@@ -543,7 +544,7 @@ private fun ActionButton(
             .clip(RoundedCornerShape(Radius.control))
             .background(background)
             .border(1.dp, border, RoundedCornerShape(Radius.control))
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(onClick = onClick)
             .padding(horizontal = Spacing.s1)
             .semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,

@@ -67,6 +67,7 @@ import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import java.util.Calendar
 import kotlin.math.abs
+import com.dompetjatah.app.ui.components.pressClickable
 
 /**
  * Kalender, ported from `renderCalendar`.
@@ -390,7 +391,7 @@ private fun IconButton(icon: AppIcon, label: String, onClick: () -> Unit) {
             .clip(RoundedCornerShape(Radius.control))
             .border(1.dp, colors.line, RoundedCornerShape(Radius.control))
             .background(colors.field)
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -438,7 +439,7 @@ private fun DayCell(
             .then(
                 if (isSelected) Modifier.border(2.dp, colors.green, RoundedCornerShape(10.dp)) else Modifier,
             )
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(onClick = onClick)
             .semantics { contentDescription = label },
     ) {
         Text(

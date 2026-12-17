@@ -50,6 +50,7 @@ import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import java.util.Calendar
+import com.dompetjatah.app.ui.components.pressClickable
 
 /**
  * Transfer antar dompet, ported from `renderTransferModal`.
@@ -351,7 +352,7 @@ private fun QuickButton(label: String, modifier: Modifier = Modifier, onClick: (
             .clip(RoundedCornerShape(Radius.small))
             .background(colors.field)
             .border(1.dp, colors.line, RoundedCornerShape(Radius.small))
-            .clickable(role = Role.Button, onClick = onClick),
+            .pressClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, style = AppTheme.typography.foot, color = colors.text2, maxLines = 1)

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -216,7 +217,7 @@ fun FieldLabel(text: String, modifier: Modifier = Modifier, optional: String? = 
     }
 }
 
-/** Segmented three-way choice: the report period and the theme picker. */
+/** Segmented control iOS-style: one sliding thumb under the labels. */
 @Composable
 fun SegmentedChoice(
     options: List<SelectOption>,
@@ -225,34 +226,63 @@ fun SegmentedChoice(
     modifier: Modifier = Modifier,
 ) {
     val colors = AppTheme.colors
-    Row(
+    val reduce = LocalReduceMotion.current
+    val haptic = rememberHaptic()
+    val index = options.indexOfFirst { it.value == selected }.coerceAtLeast(0)
+    val thumb by animateFloatAsState(
+        targetValue = index.toFloat(),
+        animationSpec = tween(motionDuration(Motion.base, reduce), easing = Motion.easeOut),
+        label = "segmentThumb",
+    )
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(Radius.control))
             .background(colors.surface3)
-            .padding(Spacing.s1),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+            .padding(2.dp),
     ) {
-        for (option in options) {
-            val active = option.value == selected
+        if (options.isNotEmpty()) {
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
+                Modifier
+                    .fillMaxWidth(1f / options.size)
+                    .heightIn(min = 44.dp)
+                    .graphicsLayer {
+                        val pad = 0f
+                        translationX = (thumb + pad) * size.width
+                    }
                     .clip(RoundedCornerShape(Radius.small))
-                    .background(if (active) colors.field else colors.surface3)
-                    .clickable { onSelect(option.value) }
-                    .padding(horizontal = Spacing.s2),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = option.label,
-                    style = AppTheme.typography.foot,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (active) colors.green else colors.text3,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                    .background(colors.field)
+                    .border(0.5.dp, colors.line, RoundedCornerShape(Radius.small)),
+            )
+        }
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+            for (option in options) {
+                val active = option.value == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                        ) {
+                            if (!active) haptic.performHapticFeedback(Haptic.tap)
+                            onSelect(option.value)
+                        }
+                        .padding(horizontal = Spacing.s2),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = option.label,
+                        style = AppTheme.typography.foot,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (active) colors.ink else colors.text3,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

@@ -2,6 +2,19 @@ package com.dompetjatah.app.ui.sheets
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.border
+import com.dompetjatah.app.ui.components.rememberHaptic
+import com.dompetjatah.app.ui.components.Haptic
+import com.dompetjatah.app.ui.components.pressScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,24 +75,81 @@ import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 
-/** KONFIRMASI: the destructive action prompt, ported from `renderConfirmation`. */
+/**
+ * KONFIRMASI: destructive prompts as an iOS-style action sheet.
+ * Title, message, a grouped destructive/primary action, then Cancel apart.
+ */
 @Composable
 fun ConfirmationSheet(sheet: Sheet.Confirmation, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val colors = AppTheme.colors
+    val haptic = rememberHaptic()
     SheetScaffold(sheet.title, "KONFIRMASI", onDismiss = onDismiss) {
         Text(
             sheet.message,
+            modifier = Modifier.fillMaxWidth(),
             style = AppTheme.typography.foot,
-            color = AppTheme.colors.text4,
+            color = colors.text2,
         )
         Spacer(Modifier.height(Spacing.s5))
-        SheetActions {
-            OutlineButton("Batal", onDismiss, Modifier.weight(1f))
-            if (sheet.danger) {
-                DangerButton(sheet.confirmLabel, onConfirm, Modifier.weight(1f))
-            } else {
-                PrimaryButton(sheet.confirmLabel, onConfirm, Modifier.weight(1f))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Radius.control))
+                .background(colors.surface2),
+        ) {
+            ActionSheetButton(
+                label = sheet.confirmLabel,
+                ink = if (sheet.danger) colors.red else colors.green,
+                bold = true,
+            ) {
+                haptic.performHapticFeedback(Haptic.confirm)
+                onConfirm()
             }
         }
+        Spacer(Modifier.height(Spacing.s2))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Radius.control))
+                .background(colors.surface2),
+        ) {
+            ActionSheetButton(label = "Batal", ink = colors.ink, bold = false, onClick = {
+                haptic.performHapticFeedback(Haptic.tap)
+                onDismiss()
+            })
+        }
+        Spacer(Modifier.height(Spacing.s2))
+    }
+}
+
+@Composable
+private fun ActionSheetButton(
+    label: String,
+    ink: Color,
+    bold: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .pressScale(interaction)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = AppTheme.typography.body,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+            color = ink,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -335,41 +405,88 @@ private fun TimeColumn(
     onPick: (String) -> Unit,
 ) {
     val colors = AppTheme.colors
-    val state = rememberScrollState()
-    val index = selected.toIntOrNull() ?: 0
-    LaunchedEffect(selected) {
-        // Keep the chosen row under the thumb instead of jumping to the top.
-        state.animateScrollTo((index * 48 * 2).coerceAtMost(state.maxValue))
+    val reduce = LocalReduceMotion.current
+    val rowHeight = 44.dp
+    val state = rememberLazyListState()
+    val index = (selected.toIntOrNull() ?: 0).coerceIn(0, count - 1)
+    var settled by remember { mutableIntStateOf(index) }
+    val itemHeightPx = with(LocalDensity.current) { rowHeight.toPx() }
+
+    // Keep the chosen value centered, including after a tap or preset.
+    LaunchedEffect(index) {
+        if (settled != index) {
+            settled = index
+            state.animateScrollToItem(index, scrollOffset = 0)
+        }
+    }
+    // Snap to the nearest row after a drag and report it.
+    val settledIndex by remember {
+        derivedStateOf {
+            val layout = state.layoutInfo
+            val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
+            val closest = layout.visibleItemsInfo.minByOrNull { item ->
+                kotlin.math.abs((item.offset + item.size / 2) - center)
+            }
+            closest?.index ?: index
+        }
+    }
+    LaunchedEffect(settledIndex, state.isScrollInProgress) {
+        if (!state.isScrollInProgress && settledIndex != index) {
+            onPick(String.format(java.util.Locale.US, "%02d", settledIndex))
+        }
+    }
+    LaunchedEffect(state.isScrollInProgress) {
+        if (!state.isScrollInProgress) {
+            val target = settledIndex
+            if (reduce) state.scrollToItem(target, scrollOffset = 0)
+            else state.animateScrollToItem(target, scrollOffset = 0)
+        }
     }
     Column(modifier) {
         Text(label, style = AppTheme.typography.foot, color = colors.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Column(
+        Box(
             Modifier
                 .fillMaxWidth()
-                .height(140.dp)
+                .height(rowHeight * 3)
                 .clip(RoundedCornerShape(Radius.small))
-                .background(colors.field)
-                .verticalScroll(state),
+                .background(colors.field),
         ) {
-            for (value in 0 until count) {
-                val text = String.format(java.util.Locale.US, "%02d", value)
-                val active = text == selected
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .background(if (active) colors.greenPale else Color.Transparent)
-                        .clickable { onPick(text) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text,
-                        style = AppTheme.typography.body.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                        color = if (active) colors.green else colors.text2,
-                    )
+            LazyColumn(
+                state = state,
+                modifier = Modifier.fillMaxWidth().height(rowHeight * 3),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                flingBehavior = rememberSnapFlingBehavior(lazyListState = state),
+                contentPadding = PaddingValues(vertical = rowHeight),
+            ) {
+                items(count) { value ->
+                    val text = String.format(java.util.Locale.US, "%02d", value)
+                    val active = value == index
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(rowHeight)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { onPick(text) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text,
+                            style = AppTheme.typography.body.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                            color = if (active) colors.green else colors.text2,
+                        )
+                    }
                 }
             }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(rowHeight)
+                    .align(Alignment.Center)
+                    .border(0.5.dp, colors.greenLine, RoundedCornerShape(Radius.small)),
+            )
         }
     }
 }

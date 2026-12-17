@@ -70,6 +70,7 @@ import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
+import com.dompetjatah.app.ui.components.pressClickable
 
 /** Set by the sheet host so one sheet can play its exit animation before leaving the tree. */
 val LocalSheetVisible = compositionLocalOf { true }
@@ -326,7 +327,7 @@ fun SettingsRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick),
+            .pressClickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
     ) {
@@ -387,7 +388,7 @@ fun RowIconButton(
         modifier = Modifier
             .size(48.dp)
             .clip(RoundedCornerShape(Radius.control))
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

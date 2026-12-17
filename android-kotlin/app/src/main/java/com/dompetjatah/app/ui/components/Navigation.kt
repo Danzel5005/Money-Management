@@ -2,6 +2,10 @@ package com.dompetjatah.app.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import com.dompetjatah.app.ui.theme.LocalReduceMotion
+import com.dompetjatah.app.ui.theme.Motion
+import com.dompetjatah.app.ui.theme.motionDuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -55,21 +59,27 @@ fun BottomNav(
     modifier: Modifier = Modifier,
 ) {
     val colors = AppTheme.colors
+    val reduce = LocalReduceMotion.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surface)
-            .border(1.dp, colors.line, RoundedCornerShape(0.dp))
+            .background(colors.navBg)
+            .border(width = 0.5.dp, color = colors.line, shape = RoundedCornerShape(0.dp))
             .navigationBarsPadding()
-            .height(60.dp),
+            .height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (view in View.entries) {
             val active = view == current
+            val tint by animateColorAsState(
+                targetValue = if (active) colors.green else colors.text3,
+                animationSpec = tween(motionDuration(Motion.fast, reduce)),
+                label = "navTint",
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(60.dp)
+                    .height(56.dp)
                     .pointerInput(view) { detectTapGestures { onSelect(view) } }
                     .semantics { contentDescription = view.title },
                 contentAlignment = Alignment.Center,
@@ -81,8 +91,8 @@ fun BottomNav(
                     Box {
                         Icon(
                             view.icon,
-                            size = 26.dp,
-                            color = if (active) colors.green else colors.text3,
+                            size = 25.dp,
+                            color = tint,
                             strokeWidth = 1.6f,
                         )
                         if (view == View.Inbox && pendingCount > 0) {
@@ -108,7 +118,7 @@ fun BottomNav(
                         text = view.title,
                         style = AppTheme.typography.min,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (active) colors.green else colors.text3,
+                        color = tint,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

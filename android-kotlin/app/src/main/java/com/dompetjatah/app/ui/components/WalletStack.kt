@@ -294,7 +294,7 @@ private fun WalletCardFace(wallet: WalletBudget, label: String, onClick: () -> U
             .fillMaxSize()
             .clip(RoundedCornerShape(Radius.group))
             .background(Brush.linearGradient(listOf(face.first, face.second)))
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(onClick = onClick)
             .semantics { contentDescription = label }
             .padding(Spacing.s4),
     ) {
@@ -339,7 +339,7 @@ private fun FrontCard(wallet: WalletBudget, multi: Boolean, onClick: () -> Unit)
             .zIndex(5f)
             .clip(RoundedCornerShape(Radius.group))
             .background(Brush.linearGradient(listOf(face.first, face.second)))
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(onClick = onClick, haptic = true)
             .semantics { contentDescription = label }
             .padding(Spacing.s4),
     ) {
@@ -383,7 +383,7 @@ private fun FanCard(wallet: WalletBudget, isFront: Boolean, isLast: Boolean, onC
             .padding(bottom = if (isLast) 0.dp else 0.dp)
             .clip(RoundedCornerShape(Radius.group))
             .background(Brush.linearGradient(listOf(face.first, face.second)))
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(onClick = onClick, haptic = true)
             .semantics { contentDescription = label }
             .animateContentSize(tween(Motion.base)),
     ) {
