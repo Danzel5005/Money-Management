@@ -130,6 +130,7 @@ fun DompetJatahApp(viewModel: AppViewModel) {
                     when {
                         ui.timePicker != null -> viewModel.closeTimePicker()
                         ui.sheet != null -> viewModel.closeSheet()
+                        ui.showWalletBalances -> viewModel.collapseWalletStack()
                         ui.view != View.Home -> viewModel.setView(View.Home)
                         else -> Unit
                     }

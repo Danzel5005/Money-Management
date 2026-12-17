@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.screens
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,6 +66,8 @@ fun HomeScreen(
     onExpandStack: () -> Unit,
     onPickWallet: (String) -> Unit,
     modifier: Modifier = Modifier,
+    scrollState: ScrollState? = null,
+    scrollViewportTopPx: Float = 0f,
 ) {
     val state = ui.state
     val budget = ui.budget ?: return
@@ -111,6 +114,8 @@ fun HomeScreen(
             expanded = ui.showWalletBalances,
             onOpen = onExpandStack,
             onPick = onPickWallet,
+            scrollState = scrollState,
+            viewportTopPx = scrollViewportTopPx,
         )
 
         Spacer(Modifier.height(Spacing.s4))
