@@ -127,8 +127,8 @@ fun SheetScaffold(
     Box(Modifier.fillMaxSize().semantics { paneTitle = title }) {
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(tween(Motion.fast)),
-            exit = fadeOut(tween(Motion.sheetOut)),
+            enter = fadeIn(tween(motionDuration(Motion.fast, reduce))),
+            exit = fadeOut(tween(motionDuration(Motion.sheetOut, reduce))),
         ) {
             Box(
                 Modifier
@@ -143,7 +143,7 @@ fun SheetScaffold(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
             enter = slideInVertically(tween(motionDuration(Motion.sheetIn, reduce), easing = Motion.easeOut)) { it } +
                 fadeIn(tween(Motion.sheetIn)),
-            exit = slideOutVertically(tween(Motion.sheetOut)) { it } + fadeOut(tween(Motion.sheetOut)),
+            exit = slideOutVertically(tween(motionDuration(Motion.sheetOut, reduce))) { it } + fadeOut(tween(motionDuration(Motion.sheetOut, reduce))),
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val maxSheetHeight = maxHeight * 0.92f

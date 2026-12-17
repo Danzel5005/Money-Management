@@ -71,6 +71,7 @@ fun SelectField(
     val colors = AppTheme.colors
     var open by remember { mutableStateOf(false) }
     val reduce = LocalReduceMotion.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val current = options.firstOrNull { it.value == value } ?: options.firstOrNull()
     val chevronTurn by animateFloatAsState(
         targetValue = if (open) 180f else 0f,
@@ -111,9 +112,9 @@ fun SelectField(
         AnimatedVisibility(
             visible = open,
             enter = fadeIn(tween(motionDuration(Motion.fast, reduce), easing = Motion.easeOut)) +
-                slideInVertically(tween(motionDuration(Motion.fast, reduce), easing = Motion.easeOut)) { -6 } ,
+                slideInVertically(tween(motionDuration(Motion.fast, reduce), easing = Motion.easeOut)) { (-6 * density.density).toInt() },
             exit = fadeOut(tween(motionDuration(Motion.press, reduce))) +
-                slideOutVertically(tween(motionDuration(Motion.press, reduce))) { -6 },
+                slideOutVertically(tween(motionDuration(Motion.press, reduce))) { (-6 * density.density).toInt() },
         ) {
             Column(
                 modifier = Modifier

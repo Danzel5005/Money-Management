@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +48,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -97,7 +102,7 @@ import com.dompetjatah.app.ui.theme.rememberReduceMotion
 /**
  * The whole app: theme, page, navigation, sheet host and toast.
  *
- * Mirrors the web app's composition root â€” one place decides what is on screen,
+ * Mirrors the web app's composition root ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â one place decides what is on screen,
  * and the screens themselves only render and report intent.
  */
 @Composable
@@ -145,12 +150,12 @@ fun DompetJatahApp(viewModel: AppViewModel) {
 @Composable
 private fun LoadingScreen() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Memuatâ€¦", style = AppTheme.typography.body, color = AppTheme.colors.muted)
+        Text("MemuatÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦", style = AppTheme.typography.body, color = AppTheme.colors.muted)
     }
 }
 
 /**
- * Shown only when the saved document exists but cannot be read â€” the app must
+ * Shown only when the saved document exists but cannot be read ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the app must
  * never fall through to an empty list in that case.
  */
 @Composable
@@ -204,6 +209,8 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
 
     Box(Modifier.fillMaxSize().imePadding()) {
         val pageScroll = remember { mutableMapOf<View, ScrollState>() }
+        val density = LocalDensity.current
+        var viewportTop by remember { mutableFloatStateOf(0f) }
         Column(Modifier.fillMaxSize()) {
             TopBar(ui, viewModel::openSettings)
             AnimatedContent(
@@ -220,9 +227,10 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                     val forward = targetState.ordinal > initialState.ordinal
                     val reduce = reduceMotion
                     val alpha = if (reduce) 1f else 0.35f
-                    (slideInHorizontally(tween(motionDuration(Motion.page, reduce), easing = Motion.easeOut)) { w ->
-                        if (forward) w / 6 else -w / 6
-                    } + fadeIn(tween(motionDuration(Motion.page, reduce), easing = Motion.easeOut), initialAlpha = alpha))
+                    val offset = if (reduce) 0 else (26 * density.density * (if (forward) 1 else -1)).toInt()
+                    val slide = tween<IntOffset>(motionDuration(Motion.page, reduce), easing = Motion.easeOut)
+                    val fade = tween<Float>(motionDuration(Motion.page, reduce), easing = Motion.easeOut)
+                    (slideInHorizontally(slide) { offset } + fadeIn(fade, initialAlpha = alpha))
                         .togetherWith(fadeOut(tween(motionDuration(Motion.page, reduce)))) using SizeTransform(clip = false)
                 },
                 label = "page",
@@ -231,6 +239,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .onGloballyPositioned { viewportTop = it.positionInRoot().y }
                         .verticalScroll(scroll)
                         .padding(horizontal = Spacing.s4)
                         .padding(top = Spacing.s5, bottom = 96.dp),
@@ -246,6 +255,8 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                         onEditExpense = viewModel::openEditExpense,
                         onExpandStack = viewModel::expandWalletStack,
                         onPickWallet = { viewModel.pickHomeWallet(it) },
+                        scrollState = scroll,
+                        scrollViewportTopPx = viewportTop,
                     )
                     View.Calendar -> CalendarScreen(
                         ui = ui,
@@ -351,7 +362,7 @@ private fun TopBar(ui: UiState, onSettings: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
         )
         // On phones the heading's "Atur dompet" label is hidden, so the top bar
-        // carries the settings entry point â€” exactly what the web app did.
+        // carries the settings entry point ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â exactly what the web app did.
         Spacer(Modifier.width(Spacing.s2))
         Box(
             modifier = Modifier

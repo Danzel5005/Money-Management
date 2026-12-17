@@ -36,6 +36,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -164,20 +166,22 @@ fun InboxScreen(
                 )
                 Spacer(Modifier.height(Spacing.s1))
                 for (row in group.items) {
-                    var appeared by remember(row.id) { mutableStateOf(false) }
-                    LaunchedEffect(row.id) { appeared = true }
-                    val reduce = LocalReduceMotion.current
-                    AnimatedVisibility(
-                        visible = appeared,
-                        enter = fadeIn(tween(motionDuration(Motion.page, reduce))) +
-                            slideInVertically(tween(motionDuration(Motion.page, reduce))) { if (reduce) 0 else it / 8 },
-                    ) {
-                        SwipeableCaptureCard(
-                            row = row,
-                            onAccept = { onAccept(row) },
-                            onEdit = { onEdit(row) },
-                            onIgnore = { onIgnore(row) },
-                        )
+                    key(row.id) {
+                        var appeared by remember(row.id) { mutableStateOf(false) }
+                        LaunchedEffect(row.id) { appeared = true }
+                        val reduce = LocalReduceMotion.current
+                        AnimatedVisibility(
+                            visible = appeared,
+                            enter = fadeIn(tween(motionDuration(Motion.page, reduce))) +
+                                slideInVertically(tween(motionDuration(Motion.page, reduce))) { if (reduce) 0 else it / 8 },
+                        ) {
+                            SwipeableCaptureCard(
+                                row = row,
+                                onAccept = { onAccept(row) },
+                                onEdit = { onEdit(row) },
+                                onIgnore = { onIgnore(row) },
+                            )
+                        }
                     }
                     Spacer(Modifier.height(Spacing.s1))
                 }
@@ -328,7 +332,7 @@ private fun PermissionCallout(onOpenPermission: () -> Unit) {
 
 /**
  * The card gesture. The row follows the finger, dims, and only a clearly
- * horizontal drag is claimed â€” vertical scrolling of the list keeps working.
+ * horizontal drag is claimed Ã¢â‚¬â€ vertical scrolling of the list keeps working.
  */
 @Composable
 private fun SwipeableCaptureCard(
@@ -339,16 +343,16 @@ private fun SwipeableCaptureCard(
 ) {
     val reduce = LocalReduceMotion.current
     val haptic = rememberHaptic()
-    val drag = remember(row.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val threshold = with(LocalDensity.current) { 96.dp.toPx() }
-    val alpha = (1f - abs(drag.value) / 320f).coerceIn(0.35f, 1f)
+    var dragX by remember(row.id) { mutableFloatStateOf(0f) }
     var armed by remember(row.id) { mutableStateOf(false) }
+    val alpha = (1f - abs(dragX) / 320f).coerceIn(0.35f, 1f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
-                translationX = drag.value
+                translationX = dragX
                 this.alpha = alpha
             }
             .pointerInput(row.id) {
@@ -361,7 +365,7 @@ private fun SwipeableCaptureCard(
                         if (!claimed && abs(dx) > 12f * density) claimed = true
                         if (claimed) {
                             change.consume()
-                            scope.launch { drag.snapTo(dx) }
+                            dragX = dx
                             val nowArmed = abs(dx) >= threshold
                             if (nowArmed && !armed) haptic.performHapticFeedback(Haptic.tap)
                             armed = nowArmed
@@ -373,18 +377,30 @@ private fun SwipeableCaptureCard(
                             haptic.performHapticFeedback(Haptic.confirm)
                             if (dx > 0) onAccept() else onIgnore()
                         }
-                        scope.launch {
-                            if (reduce) drag.snapTo(0f) else drag.animateTo(0f, Motion.sheetSpring)
-                        }
                         dx = 0f
                         claimed = false
                         armed = false
+                        if (reduce) {
+                            dragX = 0f
+                        } else {
+                            val start = dragX
+                            scope.launch {
+                                Animatable(start).animateTo(0f, Motion.sheetSpring) { dragX = value }
+                            }
+                        }
                     },
                     onDragCancel = {
-                        scope.launch { drag.animateTo(0f, Motion.sheetSpring) }
                         dx = 0f
                         claimed = false
                         armed = false
+                        if (reduce) {
+                            dragX = 0f
+                        } else {
+                            val start = dragX
+                            scope.launch {
+                                Animatable(start).animateTo(0f, Motion.sheetSpring) { dragX = value }
+                            }
+                        }
                     },
                 )
             },

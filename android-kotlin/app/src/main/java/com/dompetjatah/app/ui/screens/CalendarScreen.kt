@@ -193,6 +193,7 @@ fun CalendarScreen(
                     }
                 }
                 val reduce = LocalReduceMotion.current
+                val density = androidx.compose.ui.platform.LocalDensity.current
                 AnimatedContent(
                     targetState = year to month,
                     transitionSpec = {
@@ -200,8 +201,9 @@ fun CalendarScreen(
                         val to = targetState
                         val forward = to.first > from.first || (to.first == from.first && to.second > from.second)
                         val dir = if (reduce) 0 else if (forward) 1 else -1
+                        val offset = dir * (28 * density.density).toInt()
                         val spec = tween<Float>(if (reduce) 0 else Motion.month, easing = Motion.easeOut)
-                        (slideInHorizontally(animationSpec = tween(if (reduce) 0 else Motion.month, easing = Motion.easeOut)) { w -> dir * (w / 4) } + fadeIn(spec, initialAlpha = if (reduce) 1f else 0.3f))
+                        (slideInHorizontally(animationSpec = tween(if (reduce) 0 else Motion.month, easing = Motion.easeOut)) { offset } + fadeIn(spec, initialAlpha = if (reduce) 1f else 0.3f))
                             .togetherWith(fadeOut(spec))
                     },
                     label = "month",

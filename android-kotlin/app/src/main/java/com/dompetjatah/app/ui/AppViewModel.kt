@@ -188,7 +188,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 calendarYear = next.get(Calendar.YEAR),
                 calendarMonth = next.get(Calendar.MONTH),
-                calendarDir = if (delta >= 0) 1 else -1,
             )
         }
     }

@@ -122,7 +122,7 @@ fun BottomNav(
 @Composable
 fun AddFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = AppTheme.colors
-    var pressed by mutableStateOf(false)
+    var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(com.dompetjatah.app.ui.theme.Motion.press), label = "fab")
     Box(
         modifier = modifier

@@ -150,7 +150,7 @@ fun rememberCounted(amount: Long): Long {
     return (from + (to - from) * progress.value).toLong()
 }
 
-/** "Aman / Hampir habis / Keluar jatah / Habis" — symbol plus word, never colour alone. */
+/** "Aman / Hampir habis / Keluar jatah / Habis" â€” symbol plus word, never colour alone. */
 @Composable
 fun StatusBadge(status: String, modifier: Modifier = Modifier) {
     val colors = AppTheme.colors
@@ -365,7 +365,7 @@ fun SettingsActionButton(
     }
 }
 
-/** 52×32 track, 24dp knob, 20dp travel — the web app's switch. */
+/** 52Ã—32 track, 24dp knob, 20dp travel â€” the web app's switch. */
 @Composable
 fun ToggleSwitch(
     checked: Boolean,
@@ -406,7 +406,7 @@ fun ToggleSwitch(
     ) {
         Box(
             Modifier
-                .offset(x = 20.dp * thumbFraction)
+                .offset(x = 22.dp * thumbFraction)
                 .size(24.dp)
                 .clip(CircleShape)
                 .background(colors.field)
@@ -415,7 +415,7 @@ fun ToggleSwitch(
     }
 }
 
-/** Icon tile with an optional caption — empty states, category marks. */
+/** Icon tile with an optional caption â€” empty states, category marks. */
 @Composable
 fun IconTile(
     icon: com.dompetjatah.app.ui.AppIcon,
@@ -437,7 +437,7 @@ fun IconTile(
     }
 }
 
-/** "Belum ada pengeluaran / Catat yang pertama…" — the shared empty row. */
+/** "Belum ada pengeluaran / Catat yang pertamaâ€¦" â€” the shared empty row. */
 @Composable
 fun EmptyInline(
     icon: com.dompetjatah.app.ui.AppIcon,
@@ -479,7 +479,7 @@ fun FormError(message: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A one-line "label …… value" row used across Atur. */
+/** A one-line "label â€¦â€¦ value" row used across Atur. */
 @Composable
 fun InlineRow(
     label: String,

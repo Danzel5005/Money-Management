@@ -64,8 +64,6 @@ data class UiState(
     val todayKey: String = "",
     val calendarYear: Int = 0,
     val calendarMonth: Int = 0,
-    /** +1 when the month moved forward (next), -1 when back; drives the grid slide. */
-    val calendarDir: Int = 0,
     val selectedDate: String? = null,
     val showWalletBalances: Boolean = false,
     val reportPeriod: String = "week",
