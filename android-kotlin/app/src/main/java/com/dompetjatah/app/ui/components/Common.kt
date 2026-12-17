@@ -1,5 +1,8 @@
 package com.dompetjatah.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,12 +27,20 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -41,8 +53,13 @@ import com.dompetjatah.app.domain.STATUS_NEAR
 import com.dompetjatah.app.domain.STATUS_OVER
 import com.dompetjatah.app.domain.STATUS_SAFE
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.LocalReduceMotion
+import com.dompetjatah.app.ui.theme.Motion
+import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
+import com.dompetjatah.app.ui.theme.motionDuration
+import com.dompetjatah.app.ui.theme.motionDuration
 
 /**
  * Shared components.
@@ -76,11 +93,62 @@ fun Card(
 @Composable
 fun pressableScale(interaction: MutableInteractionSource): Float {
     val pressed = interaction.collectIsPressedAsState().value
-    return if (pressed) 0.97f else 1f
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = tween(Motion.press, easing = Motion.easeOut),
+        label = "press",
+    )
+    return scale
 }
 
 @Composable
 fun rememberPress(): MutableInteractionSource = remember { MutableInteractionSource() }
+
+/** Light tick, the same 12 ms pulse the web app fired with `navigator.vibrate(12)`. */
+object Haptic {
+    val tap = HapticFeedbackType.TextHandleMove
+    val confirm = HapticFeedbackType.LongPress
+}
+
+@Composable
+fun rememberHaptic(): HapticFeedback {
+    return LocalHapticFeedback.current
+}
+
+/** Animated press scale for any clickable that replaces the ripple. */
+@Composable
+fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Float = 0.97f): Modifier {
+    val pressed = interaction.collectIsPressedAsState().value
+    val reduce = LocalReduceMotion.current
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reduce) pressedScale else 1f,
+        animationSpec = tween(motionDuration(Motion.press, reduce), easing = Motion.easeOut),
+        label = "pressScale",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** Short count from the previous value to a new one, used for saldo. */
+@Composable
+fun rememberCounted(amount: Long): Long {
+    val reduce = LocalReduceMotion.current
+    var from by remember { mutableStateOf(amount) }
+    var to by remember { mutableStateOf(amount) }
+    val progress = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(amount) {
+        if (amount != to) {
+            from = (from + (to - from) * progress.value).toLong()
+            to = amount
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(motionDuration(Motion.base, reduce), easing = Motion.easeOut))
+            from = amount
+        }
+    }
+    return (from + (to - from) * progress.value).toLong()
+}
 
 /** "Aman / Hampir habis / Keluar jatah / Habis" — symbol plus word, never colour alone. */
 @Composable
@@ -306,23 +374,39 @@ fun ToggleSwitch(
     enabled: Boolean = true,
 ) {
     val colors = AppTheme.colors
+    val reduce = LocalReduceMotion.current
+    val haptic = rememberHaptic()
+    val thumbFraction by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = tween(motionDuration(180, reduce), easing = Motion.easeOut),
+        label = "switch",
+    )
+    val track by androidx.compose.animation.animateColorAsState(
+        targetValue = if (checked) colors.green else colors.surface3,
+        animationSpec = tween(motionDuration(Motion.fast, reduce)),
+        label = "switchTrack",
+    )
     Box(
         modifier = modifier
             .size(width = 52.dp, height = 32.dp)
             .clip(CircleShape)
-            .background(if (checked) colors.green else colors.surface3)
+            .background(track)
             .border(1.dp, if (checked) colors.green else colors.fieldLine, CircleShape)
             .clickable(
                 enabled = enabled,
                 role = Role.Switch,
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
-            ) { onCheckedChange(!checked) }
+            ) {
+                haptic.performHapticFeedback(Haptic.tap)
+                onCheckedChange(!checked)
+            }
             .padding(3.dp),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+        contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             Modifier
+                .offset(x = 20.dp * thumbFraction)
                 .size(24.dp)
                 .clip(CircleShape)
                 .background(colors.field)

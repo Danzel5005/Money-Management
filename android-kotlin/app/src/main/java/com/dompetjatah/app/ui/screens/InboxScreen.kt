@@ -1,6 +1,20 @@
 package com.dompetjatah.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,7 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
+
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.domain.Dates
@@ -52,6 +66,12 @@ import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.components.SettingsActionButton
 import com.dompetjatah.app.ui.components.ToggleSwitch
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.LocalReduceMotion
+import com.dompetjatah.app.ui.theme.Motion
+import com.dompetjatah.app.ui.theme.motionDuration
+import com.dompetjatah.app.ui.components.Haptic
+import com.dompetjatah.app.ui.components.rememberHaptic
+import kotlinx.coroutines.launch
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import kotlin.math.abs
@@ -144,12 +164,21 @@ fun InboxScreen(
                 )
                 Spacer(Modifier.height(Spacing.s1))
                 for (row in group.items) {
-                    SwipeableCaptureCard(
-                        row = row,
-                        onAccept = { onAccept(row) },
-                        onEdit = { onEdit(row) },
-                        onIgnore = { onIgnore(row) },
-                    )
+                    var appeared by remember(row.id) { mutableStateOf(false) }
+                    LaunchedEffect(row.id) { appeared = true }
+                    val reduce = LocalReduceMotion.current
+                    AnimatedVisibility(
+                        visible = appeared,
+                        enter = fadeIn(tween(motionDuration(Motion.page, reduce))) +
+                            slideInVertically(tween(motionDuration(Motion.page, reduce))) { if (reduce) 0 else it / 8 },
+                    ) {
+                        SwipeableCaptureCard(
+                            row = row,
+                            onAccept = { onAccept(row) },
+                            onEdit = { onEdit(row) },
+                            onIgnore = { onIgnore(row) },
+                        )
+                    }
                     Spacer(Modifier.height(Spacing.s1))
                 }
                 Spacer(Modifier.height(Spacing.s3))
@@ -299,7 +328,7 @@ private fun PermissionCallout(onOpenPermission: () -> Unit) {
 
 /**
  * The card gesture. The row follows the finger, dims, and only a clearly
- * horizontal drag is claimed — vertical scrolling of the list keeps working.
+ * horizontal drag is claimed â€” vertical scrolling of the list keeps working.
  */
 @Composable
 private fun SwipeableCaptureCard(
@@ -308,14 +337,20 @@ private fun SwipeableCaptureCard(
     onEdit: () -> Unit,
     onIgnore: () -> Unit,
 ) {
-    var dragX by remember(row.id) { mutableStateOf(0f) }
-    val animatedX by animateFloatAsState(dragX, tween(160), label = "swipe")
-    val alpha = (1f - abs(animatedX) / 320f).coerceIn(0.35f, 1f)
+    val reduce = LocalReduceMotion.current
+    val haptic = rememberHaptic()
+    val drag = remember(row.id) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val threshold = with(LocalDensity.current) { 96.dp.toPx() }
+    val alpha = (1f - abs(drag.value) / 320f).coerceIn(0.35f, 1f)
+    var armed by remember(row.id) { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .offset { IntOffset(animatedX.roundToInt(), 0) }
-            .alpha(alpha)
+            .graphicsLayer {
+                translationX = drag.value
+                this.alpha = alpha
+            }
             .pointerInput(row.id) {
                 var dx = 0f
                 var claimed = false
@@ -323,27 +358,41 @@ private fun SwipeableCaptureCard(
                     onDragStart = { dx = 0f; claimed = false },
                     onHorizontalDrag = { change, amount ->
                         dx += amount
-                        if (!claimed && abs(dx) > 12f && abs(dx) > 0f * 1.2f) claimed = true
+                        if (!claimed && abs(dx) > 12f * density) claimed = true
                         if (claimed) {
                             change.consume()
-                            dragX = dx
+                            scope.launch { drag.snapTo(dx) }
+                            val nowArmed = abs(dx) >= threshold
+                            if (nowArmed && !armed) haptic.performHapticFeedback(Haptic.tap)
+                            armed = nowArmed
                         }
                     },
                     onDragEnd = {
-                        if (claimed && abs(dx) >= 96f) {
+                        val accepted = claimed && abs(dx) >= threshold
+                        if (accepted) {
+                            haptic.performHapticFeedback(Haptic.confirm)
                             if (dx > 0) onAccept() else onIgnore()
                         }
-                        dragX = 0f
+                        scope.launch {
+                            if (reduce) drag.snapTo(0f) else drag.animateTo(0f, Motion.sheetSpring)
+                        }
                         dx = 0f
                         claimed = false
+                        armed = false
                     },
-                    onDragCancel = { dragX = 0f; dx = 0f; claimed = false },
+                    onDragCancel = {
+                        scope.launch { drag.animateTo(0f, Motion.sheetSpring) }
+                        dx = 0f
+                        claimed = false
+                        armed = false
+                    },
                 )
             },
     ) {
         CaptureCard(row, onAccept, onEdit, onIgnore)
     }
 }
+
 
 @Composable
 private fun CaptureCard(
@@ -493,6 +542,18 @@ private fun ActionButton(
 @Composable
 private fun Skeleton() {
     val colors = AppTheme.colors
+    val reduce = LocalReduceMotion.current
+    val transition = rememberInfiniteTransition(label = "skeleton")
+    val pulse by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(700, easing = Motion.easeOut),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "skeletonPulse",
+    )
+    val blockAlpha = if (reduce) 1f else pulse
     Column {
         Text(
             "Memuat transaksi menunggu konfirmasi.",
@@ -501,14 +562,15 @@ private fun Skeleton() {
         )
         Spacer(Modifier.height(Spacing.s3))
         repeat(3) {
+            val block = colors.surface3.copy(alpha = blockAlpha)
             Card(contentPadding = Spacing.s3) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(Radius.control)).background(colors.surface3))
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(Radius.control)).background(block))
                     Spacer(Modifier.size(Spacing.s3))
                     Column(Modifier.weight(1f)) {
-                        Box(Modifier.fillMaxWidth(0.46f).height(9.dp).clip(RoundedCornerShape(6.dp)).background(colors.surface3))
+                        Box(Modifier.fillMaxWidth(0.46f).height(9.dp).clip(RoundedCornerShape(6.dp)).background(block))
                         Spacer(Modifier.height(Spacing.s2))
-                        Box(Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(6.dp)).background(colors.surface3))
+                        Box(Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(6.dp)).background(block))
                     }
                 }
             }
@@ -683,4 +745,3 @@ private fun AppList(apps: List<com.dompetjatah.app.ui.MonitoredAppRow>, onToggle
         }
     }
 }
-

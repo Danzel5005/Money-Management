@@ -3,6 +3,17 @@ package com.dompetjatah.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -25,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -73,13 +87,17 @@ import com.dompetjatah.app.ui.sheets.TransferSheet
 import com.dompetjatah.app.ui.sheets.WalletFormSheet
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.DompetJatahTheme
+import com.dompetjatah.app.ui.theme.LocalReduceMotion
+import com.dompetjatah.app.ui.theme.Motion
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
+import com.dompetjatah.app.ui.theme.motionDuration
+import com.dompetjatah.app.ui.theme.rememberReduceMotion
 
 /**
  * The whole app: theme, page, navigation, sheet host and toast.
  *
- * Mirrors the web app's composition root Ã¢â‚¬â€ one place decides what is on screen,
+ * Mirrors the web app's composition root â€” one place decides what is on screen,
  * and the screens themselves only render and report intent.
  */
 @Composable
@@ -99,23 +117,26 @@ fun DompetJatahApp(viewModel: AppViewModel) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    DompetJatahTheme(dark = dark, fontScale = ui.fontScale) {
-        Surface(color = AppTheme.colors.body, modifier = Modifier.fillMaxSize()) {
-            BackHandler(enabled = true) {
-                when {
-                    ui.timePicker != null -> viewModel.closeTimePicker()
-                    ui.sheet != null -> viewModel.closeSheet()
-                    ui.view != View.Home -> viewModel.setView(View.Home)
-                    else -> Unit
+    val reduceMotion = rememberReduceMotion()
+    CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+        DompetJatahTheme(dark = dark, fontScale = ui.fontScale) {
+            Surface(color = AppTheme.colors.body, modifier = Modifier.fillMaxSize()) {
+                BackHandler(enabled = true) {
+                    when {
+                        ui.timePicker != null -> viewModel.closeTimePicker()
+                        ui.sheet != null -> viewModel.closeSheet()
+                        ui.view != View.Home -> viewModel.setView(View.Home)
+                        else -> Unit
+                    }
                 }
-            }
-            when {
-                ui.migrationFailed != null -> RecoveryScreen(viewModel, ui.migrationFailed!!)
-                !ui.ready -> LoadingScreen()
-                ui.needsSetup -> SetupScreen(onCreate = { name, amount, allowance ->
-                    if (viewModel.createFirstWallet(name, amount, allowance)) null else "Penyimpanan gagal."
-                })
-                else -> MainShell(viewModel, ui)
+                when {
+                    ui.migrationFailed != null -> RecoveryScreen(viewModel, ui.migrationFailed!!)
+                    !ui.ready -> LoadingScreen()
+                    ui.needsSetup -> SetupScreen(onCreate = { name, amount, allowance ->
+                        if (viewModel.createFirstWallet(name, amount, allowance)) null else "Penyimpanan gagal."
+                    })
+                    else -> MainShell(viewModel, ui, reduceMotion)
+                }
             }
         }
     }
@@ -124,12 +145,12 @@ fun DompetJatahApp(viewModel: AppViewModel) {
 @Composable
 private fun LoadingScreen() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("MemuatÃ¢â‚¬Â¦", style = AppTheme.typography.body, color = AppTheme.colors.muted)
+        Text("Memuatâ€¦", style = AppTheme.typography.body, color = AppTheme.colors.muted)
     }
 }
 
 /**
- * Shown only when the saved document exists but cannot be read Ã¢â‚¬â€ the app must
+ * Shown only when the saved document exists but cannot be read â€” the app must
  * never fall through to an empty list in that case.
  */
 @Composable
@@ -166,7 +187,7 @@ private fun RecoveryScreen(viewModel: AppViewModel, message: String) {
 }
 
 @Composable
-private fun MainShell(viewModel: AppViewModel, ui: UiState) {
+private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolean) {
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -182,9 +203,11 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState) {
     }
 
     Box(Modifier.fillMaxSize().imePadding()) {
+        val pageScroll = remember { mutableMapOf<View, ScrollState>() }
         Column(Modifier.fillMaxSize()) {
             TopBar(ui, viewModel::openSettings)
-            Column(
+            AnimatedContent(
+                targetState = ui.view,
                 modifier = Modifier
                     .weight(1f)
                     .pageSwipe(
@@ -192,12 +215,27 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState) {
                         // moves the page; inside it, the same gesture changes month.
                         onSwipeLeft = { viewModel.shiftView(1) },
                         onSwipeRight = { viewModel.shiftView(-1) },
-                    )
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.s4)
-                    .padding(top = Spacing.s5, bottom = 96.dp),
-            ) {
-                when (ui.view) {
+                    ),
+                transitionSpec = {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    val reduce = reduceMotion
+                    val alpha = if (reduce) 1f else 0.35f
+                    (slideInHorizontally(tween(motionDuration(Motion.page, reduce), easing = Motion.easeOut)) { w ->
+                        if (forward) w / 6 else -w / 6
+                    } + fadeIn(tween(motionDuration(Motion.page, reduce), easing = Motion.easeOut), initialAlpha = alpha))
+                        .togetherWith(fadeOut(tween(motionDuration(Motion.page, reduce)))) using SizeTransform(clip = false)
+                },
+                label = "page",
+            ) { view ->
+                val scroll = pageScroll.getOrPut(view) { ScrollState(0) }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scroll)
+                        .padding(horizontal = Spacing.s4)
+                        .padding(top = Spacing.s5, bottom = 96.dp),
+                ) {
+                    when (view) {
                     View.Home -> HomeScreen(
                         ui = ui,
                         onEditGreeting = { viewModel.openSheet(Sheet.GreetingEdit) },
@@ -242,6 +280,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState) {
                         onOpenSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
                         onAddTransaction = { viewModel.openExpense() },
                     )
+                    }
                 }
             }
         }
@@ -260,9 +299,9 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState) {
             )
         }
 
-        ToastHost(ui, viewModel::undo)
-
         SheetHost(viewModel, ui, permissionLauncher::launch, backupPicker::launch)
+
+        ToastHost(ui, viewModel::undo)
     }
 }
 
@@ -312,7 +351,7 @@ private fun TopBar(ui: UiState, onSettings: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
         )
         // On phones the heading's "Atur dompet" label is hidden, so the top bar
-        // carries the settings entry point Ã¢â‚¬â€ exactly what the web app did.
+        // carries the settings entry point â€” exactly what the web app did.
         Spacer(Modifier.width(Spacing.s2))
         Box(
             modifier = Modifier
@@ -329,41 +368,61 @@ private fun TopBar(ui: UiState, onSettings: () -> Unit) {
 
 @Composable
 private fun ToastHost(ui: UiState, onUndo: (UndoAction) -> Unit) {
-    val toast = ui.toast ?: return
+    val current = ui.toast
+    val reduce = LocalReduceMotion.current
+    // Hold the last toast for the slide-out, then drop it.
+    var last by remember { mutableStateOf<Toast?>(null) }
+    if (current != null && last !== current) last = current
+    val shown = current ?: last ?: return
+    LaunchedEffect(current) {
+        if (current == null) {
+            kotlinx.coroutines.delay(motionDuration(Motion.fast, reduce).toLong())
+            last = null
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = 96.dp),
+            .padding(bottom = 96.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = Spacing.s4)
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF263B2D))
-                .padding(start = Spacing.s4, end = if (toast.undo != null) Spacing.s1 else Spacing.s4),
-            verticalAlignment = Alignment.CenterVertically,
+        AnimatedVisibility(
+            visible = current != null,
+            enter = fadeIn(tween(motionDuration(Motion.fast, reduce))) +
+                slideInVertically(tween(motionDuration(Motion.fast, reduce), easing = Motion.easeOut)) { if (reduce) 0 else it / 4 },
+            exit = fadeOut(tween(motionDuration(Motion.fast, reduce))) +
+                slideOutVertically(tween(motionDuration(Motion.fast, reduce))) { if (reduce) 0 else it / 4 },
         ) {
-            Text(toast.message, style = AppTheme.typography.foot, color = Color.White)
-            val undo = toast.undo
-            if (undo != null) {
-                Spacer(Modifier.width(Spacing.s2))
-                Box(
-                    modifier = Modifier
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0x2BFFFFFF))
-                        .clickable(role = Role.Button, onClick = { onUndo(undo) })
-                        .padding(horizontal = Spacing.s3),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "Urungkan",
-                        style = AppTheme.typography.foot,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFFBFE8C8),
-                    )
+            Row(
+                modifier = Modifier
+                    .padding(horizontal = Spacing.s4)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF263B2D))
+                    .padding(start = Spacing.s4, end = if (shown.undo != null) Spacing.s1 else Spacing.s4),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(shown.message, style = AppTheme.typography.foot, color = Color.White)
+                val undo = shown.undo
+                if (undo != null) {
+                    Spacer(Modifier.width(Spacing.s2))
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0x2BFFFFFF))
+                            .clickable(role = Role.Button, onClick = { onUndo(undo) })
+                            .padding(horizontal = Spacing.s3),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "Urungkan",
+                            style = AppTheme.typography.foot,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFBFE8C8),
+                        )
+                    }
                 }
             }
         }
@@ -384,18 +443,19 @@ private fun SheetHost(
     pickBackup: (Array<String>) -> Unit,
 ) {
     // Keep the last sheet in the tree for the exit animation, then drop it.
+    val reduce = LocalReduceMotion.current
     var lastSheet by remember { mutableStateOf<Sheet?>(null) }
-    if (ui.sheet != null) lastSheet = ui.sheet
+    if (ui.sheet != null && lastSheet !== ui.sheet) lastSheet = ui.sheet
     val visible = ui.sheet != null && ui.sheetVisible
-    LaunchedEffect(ui.sheet, visible) {
+    LaunchedEffect(ui.sheet) {
         if (ui.sheet == null) {
-            kotlinx.coroutines.delay(com.dompetjatah.app.ui.theme.Motion.sheetOut.toLong())
+            kotlinx.coroutines.delay(motionDuration(Motion.sheetOut, reduce).toLong())
             lastSheet = null
         }
     }
     val sheet = lastSheet ?: return
     if (!visible && ui.sheet != null) return
-    androidx.compose.runtime.CompositionLocalProvider(
+    CompositionLocalProvider(
         com.dompetjatah.app.ui.sheets.LocalSheetVisible provides visible,
     ) {
         SheetContent(viewModel, ui, sheet, requestPermission, pickBackup)

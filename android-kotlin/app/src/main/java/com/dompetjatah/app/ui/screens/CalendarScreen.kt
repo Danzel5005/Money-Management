@@ -1,5 +1,12 @@
 package com.dompetjatah.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.domain.Dates
@@ -53,6 +61,8 @@ import com.dompetjatah.app.ui.components.Hairline
 import com.dompetjatah.app.ui.components.LegendItem
 import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.LocalReduceMotion
+import com.dompetjatah.app.ui.theme.Motion
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import java.util.Calendar
@@ -182,16 +192,37 @@ fun CalendarScreen(
                         )
                     }
                 }
-                Column {
+                val reduce = LocalReduceMotion.current
+                AnimatedContent(
+                    targetState = year to month,
+                    transitionSpec = {
+                        val from = initialState
+                        val to = targetState
+                        val forward = to.first > from.first || (to.first == from.first && to.second > from.second)
+                        val dir = if (reduce) 0 else if (forward) 1 else -1
+                        val spec = tween<Float>(if (reduce) 0 else Motion.month, easing = Motion.easeOut)
+                        (slideInHorizontally(animationSpec = tween(if (reduce) 0 else Motion.month, easing = Motion.easeOut)) { w -> dir * (w / 4) } + fadeIn(spec, initialAlpha = if (reduce) 1f else 0.3f))
+                            .togetherWith(fadeOut(spec))
+                    },
+                    label = "month",
+                ) { shown ->
+                    val shownYear = shown.first
+                    val shownMonth = shown.second
+                    val shownFirstWeekday = Dates.weekdayIndex(
+                        Calendar.getInstance().apply { clear(); set(shownYear, shownMonth, 1) },
+                    )
+                    val shownDays = Dates.daysInMonth(shownYear, shownMonth)
+                    val monthPrefix = String.format(java.util.Locale.US, "%04d-%02d", shownYear, shownMonth + 1)
+                    Column {
                     var cell = 0
                     var day = 0
-                    val total = firstWeekday + days
+                    val total = shownFirstWeekday + shownDays
                     while (cell < total) {
                         Row(Modifier.fillMaxWidth()) {
                             for (column in 0 until 7) {
                                 if (cell >= total) {
                                     Spacer(Modifier.weight(1f))
-                                } else if (cell < firstWeekday) {
+                                } else if (cell < shownFirstWeekday) {
                                     Spacer(Modifier.weight(1f))
                                 } else {
                                     day += 1
@@ -200,7 +231,7 @@ fun CalendarScreen(
                                     val totalAmount = entries.sumOf { it.amount }
                                     val dayCalendar = Calendar.getInstance().apply {
                                         clear()
-                                        set(year, month, day)
+                                        set(shownYear, shownMonth, day)
                                     }
                                     val status = getWorstStatus(
                                         state.wallets.map { wallet ->
@@ -246,6 +277,7 @@ fun CalendarScreen(
                             }
                         }
                         Spacer(Modifier.height(4.dp))
+                    }
                     }
                 }
                 Spacer(Modifier.height(Spacing.s2))

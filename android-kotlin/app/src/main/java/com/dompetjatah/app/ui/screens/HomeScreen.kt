@@ -36,6 +36,7 @@ import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.components.Card
+import com.dompetjatah.app.ui.components.rememberCounted
 import com.dompetjatah.app.ui.components.EmptyInline
 import com.dompetjatah.app.ui.components.ExpenseList
 import com.dompetjatah.app.ui.components.Eyebrow
@@ -50,7 +51,7 @@ import com.dompetjatah.app.ui.theme.Spacing
  *
  * Layout order is the contract: heading, over-budget alert, total-balance card,
  * the wallet stack, then the two recent lists. Beranda always summarises every
- * wallet — the wallet filter lives in Laporan only.
+ * wallet â€” the wallet filter lives in Laporan only.
  */
 @Composable
 fun HomeScreen(
@@ -277,7 +278,7 @@ private fun BalanceCard(
         }
         Spacer(Modifier.height(Spacing.s5))
         Text(
-            text = Money.rupiah(totalBalance),
+            text = Money.rupiah(rememberCounted(totalBalance)),
             style = AppTheme.typography.large.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Bold,
             color = Color.White,

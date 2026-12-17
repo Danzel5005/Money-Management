@@ -35,7 +35,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +53,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +64,9 @@ import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.components.Eyebrow
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Motion
+import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
@@ -69,7 +75,8 @@ import kotlinx.coroutines.launch
 val LocalSheetVisible = compositionLocalOf { true }
 
 private val DISMISS_DISTANCE = 120.dp
-private val DISMISS_VELOCITY = 1200f
+/** dp/s; converted to px/s so a flick threshold feels the same at any density. */
+private val DISMISS_VELOCITY = 800f
 
 
 /**
@@ -90,25 +97,33 @@ fun SheetScaffold(
     val visible = LocalSheetVisible.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val drag = remember { Animatable(0f) }
+    val reduce = LocalReduceMotion.current
+    var dragY by remember { mutableStateOf(0f) }
     val dismissDistance = with(density) { DISMISS_DISTANCE.toPx() }
+    val dismissVelocity = DISMISS_VELOCITY * density.density
 
     BackHandler(enabled = visible) { onDismiss() }
 
     LaunchedEffect(visible) {
-        if (visible) drag.snapTo(0f)
+        if (visible) dragY = 0f
     }
 
     fun settle(velocityY: Float) {
+        val reduceNow = reduce
+        if (dragY > dismissDistance || velocityY > dismissVelocity) {
+            onDismiss()
+            return
+        }
+        if (dragY <= 0f) return
+        val start = dragY
+        if (reduceNow) {
+            dragY = 0f
+            return
+        }
         scope.launch {
-            if (drag.value > dismissDistance || velocityY > DISMISS_VELOCITY) {
-                onDismiss()
-            } else {
-                drag.animateTo(0f, Motion.sheetSpring)
-            }
+            Animatable(start).animateTo(0f, Motion.sheetSpring) { dragY = value }
         }
     }
-
     Box(Modifier.fillMaxSize().semantics { paneTitle = title }) {
         AnimatedVisibility(
             visible = visible,
@@ -119,14 +134,14 @@ fun SheetScaffold(
                 Modifier
                     .fillMaxSize()
                     .background(colors.overlay)
-                    .pointerInput(Unit) { detectTapGestures { onDismiss() } }
-                    .semantics { contentDescription = "Tutup" },
+                    .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
+                    .clearAndSetSemantics { },
             )
         }
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-            enter = slideInVertically(tween(Motion.sheetIn, easing = Motion.easeOut)) { it } +
+            enter = slideInVertically(tween(motionDuration(Motion.sheetIn, reduce), easing = Motion.easeOut)) { it } +
                 fadeIn(tween(Motion.sheetIn)),
             exit = slideOutVertically(tween(Motion.sheetOut)) { it } + fadeOut(tween(Motion.sheetOut)),
         ) {
@@ -136,7 +151,7 @@ fun SheetScaffold(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = maxSheetHeight)
-                        .graphicsLayer { translationY = drag.value }
+                        .graphicsLayer { translationY = dragY }
                         .clip(RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
                         .background(colors.field)
                         .navigationBarsPadding(),
@@ -146,11 +161,8 @@ fun SheetScaffold(
                             .fillMaxWidth()
                             .pointerInput(dismissDistance) {
                                 sheetDrag(
-                                    onDrag = { delta ->
-                                        scope.launch {
-                                            drag.snapTo((drag.value + delta).coerceAtLeast(0f))
-                                        }
-                                    },
+                                    onDrag = { delta -> dragY = (dragY + delta).coerceAtLeast(0f) },
+
                                     onEnd = { velocity -> settle(velocity) },
                                 )
                             }
@@ -200,11 +212,8 @@ fun SheetScaffold(
                                 sheetDrag(
                                     canStart = { scrollState.value == 0 },
                                     pass = PointerEventPass.Initial,
-                                    onDrag = { delta ->
-                                        scope.launch {
-                                            drag.snapTo((drag.value + delta).coerceAtLeast(0f))
-                                        }
-                                    },
+                                    onDrag = { delta -> dragY = (dragY + delta).coerceAtLeast(0f) },
+
                                     onEnd = { velocity -> settle(velocity) },
                                 )
                             }

@@ -1,10 +1,21 @@
 package com.dompetjatah.app.ui.theme
 
+import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * The single source of timing for the whole app.
@@ -26,14 +37,36 @@ object Motion {
     val easeOut = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)
 
     val sheetSpring = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
-    val settleSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
 }
+
+@Composable
+fun rememberReduceMotion(): Boolean {
+    val context = LocalContext.current
+    var reduce by remember { mutableStateOf(animatorDurationScale(context) == 0f) }
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                reduce = animatorDurationScale(context) == 0f
+            }
+        }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer,
+        )
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return reduce
+}
+
+private fun animatorDurationScale(context: Context): Float =
+    runCatching {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+    }.getOrDefault(1f)
 
 /** True when the system animator scale is 0. */
 val LocalReduceMotion = compositionLocalOf { false }
 
 /** Duration that collapses to 0 when reduce motion is on. */
 fun motionDuration(ms: Int, reduce: Boolean): Int = if (reduce) 0 else ms
-
-fun tweenOut(ms: Int, delay: Int = 0) =
-    tween<Float>(durationMillis = ms, delayMillis = delay, easing = Motion.easeOut)

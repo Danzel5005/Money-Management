@@ -1,5 +1,12 @@
 package com.dompetjatah.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -37,7 +45,10 @@ import androidx.compose.ui.unit.dp
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.LocalReduceMotion
+import com.dompetjatah.app.ui.theme.Motion
 import com.dompetjatah.app.ui.theme.Radius
+import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.theme.Spacing
 
 /** One option in a custom select. */
@@ -59,7 +70,13 @@ fun SelectField(
 ) {
     val colors = AppTheme.colors
     var open by remember { mutableStateOf(false) }
+    val reduce = LocalReduceMotion.current
     val current = options.firstOrNull { it.value == value } ?: options.firstOrNull()
+    val chevronTurn by animateFloatAsState(
+        targetValue = if (open) 180f else 0f,
+        animationSpec = tween(motionDuration(Motion.fast, reduce), easing = Motion.easeOut),
+        label = "chevron",
+    )
     Column(modifier) {
         Row(
             modifier = Modifier
@@ -86,15 +103,29 @@ fun SelectField(
                 AppIcon.Chevron,
                 size = 15.dp,
                 color = colors.muted,
-                modifier = Modifier.padding(start = Spacing.s2),
+                modifier = Modifier
+                    .padding(start = Spacing.s2)
+                    .graphicsLayer { rotationZ = chevronTurn },
             )
         }
-        if (open) {
+        AnimatedVisibility(
+            visible = open,
+            enter = fadeIn(tween(motionDuration(Motion.fast, reduce), easing = Motion.easeOut)) +
+                slideInVertically(tween(motionDuration(Motion.fast, reduce), easing = Motion.easeOut)) { -6 } ,
+            exit = fadeOut(tween(motionDuration(Motion.press, reduce))) +
+                slideOutVertically(tween(motionDuration(Motion.press, reduce))) { -6 },
+        ) {
             Column(
                 modifier = Modifier
                     .padding(top = 6.dp)
                     .fillMaxWidth()
                     .heightIn(max = 244.dp)
+                    .graphicsLayer {
+                        val s = 0.985f + 0.015f * (chevronTurn / 180f)
+                        scaleX = s
+                        scaleY = s
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                    }
                     .clip(RoundedCornerShape(Radius.control))
                     .background(colors.field)
                     .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.control))

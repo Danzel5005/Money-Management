@@ -109,6 +109,7 @@ object AutoCaptureActions {
                 if (claimed == null) {
                     // Already handled by another path; the record stands.
                     load(viewModel, silent = true)
+                    viewModel.toast("Transaksi tersimpan.")
                     return@launch
                 }
                 if (claimed.type != TYPE_INCOME && !entry.note.isNullOrBlank() && !entry.category.isNullOrBlank()) {
@@ -140,24 +141,24 @@ object AutoCaptureActions {
     fun undoAccept(viewModel: AppViewModel, action: UndoAction.CaptureAccept) {
         viewModel.scope().launch {
             val context = viewModel.context()
-            val removed = withContext(Dispatchers.IO) { viewModel.repository().deleteExpense(action.expenseId) }
+            val removed = viewModel.repository().deleteExpense(action.expenseId)
             if (!removed) {
                 viewModel.toast("Tidak dapat membatalkan tindakan.")
                 return@launch
             }
-            withContext(Dispatchers.IO) { runCatching { store(context).restore(action.captureId) } }
+            val restored = withContext(Dispatchers.IO) { runCatching { store(context).restore(action.captureId) }.getOrDefault(false) }
             viewModel.publishState()
             load(viewModel, silent = true)
-            viewModel.toast("Konfirmasi dibatalkan.")
+            viewModel.toast(if (restored) "Konfirmasi dibatalkan." else "Tidak dapat membatalkan tindakan.")
         }
     }
 
     fun undoIgnore(viewModel: AppViewModel, action: UndoAction.CaptureIgnore) {
         viewModel.scope().launch {
             val context = viewModel.context()
-            withContext(Dispatchers.IO) { runCatching { store(context).restore(action.captureId) } }
+            val restored = withContext(Dispatchers.IO) { runCatching { store(context).restore(action.captureId) }.getOrDefault(false) }
             load(viewModel, silent = true)
-            viewModel.toast("Transaksi dikembalikan.")
+            viewModel.toast(if (restored) "Transaksi dikembalikan." else "Tidak dapat membatalkan tindakan.")
         }
     }
 

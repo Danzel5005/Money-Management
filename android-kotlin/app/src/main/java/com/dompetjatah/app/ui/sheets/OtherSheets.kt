@@ -1,5 +1,7 @@
 package com.dompetjatah.app.ui.sheets
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +56,9 @@ import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.components.SettingsActionButton
 import com.dompetjatah.app.ui.components.ToggleSwitch
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.LocalReduceMotion
+import com.dompetjatah.app.ui.theme.Motion
+import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 
@@ -145,20 +151,40 @@ fun BackupSheet(
             }
             if (total > 0) {
                 Spacer(Modifier.height(Spacing.s2))
+                val reduce = LocalReduceMotion.current
+                var grown by remember { mutableStateOf(false) }
+                LaunchedEffect(total) { grown = true }
                 Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+                    var index = 0
                     for ((count, tint) in listOf(
                         summary.expense to colors.text3,
                         summary.income to colors.green,
                         summary.transfer to colors.blue,
                     )) {
                         if (count > 0) {
+                            val delay = index * 60
+                            val fraction by animateFloatAsState(
+                                targetValue = if (grown) 1f else 0f,
+                                animationSpec = tween(
+                                    durationMillis = motionDuration(Motion.base, reduce),
+                                    delayMillis = motionDuration(delay, reduce),
+                                    easing = Motion.easeOut,
+                                ),
+                                label = "backupSeg$index",
+                            )
                             Box(
                                 Modifier
                                     .weight(count.toFloat())
                                     .fillMaxWidth()
                                     .height(8.dp)
+                                    .graphicsLayer {
+                                        scaleX = fraction
+                                        alpha = fraction
+                                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                                    }
                                     .background(tint),
                             )
+                            index += 1
                         }
                     }
                 }
