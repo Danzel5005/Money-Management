@@ -7,6 +7,9 @@ tools/parity/orig/
 tools/parity/final/
 tools/parity/run*/
 tmp-*.log
-tmp-probe.cjs
+tmp-*.txt
+tmp-*.cjs
+tmp-*.png
+tmp-*.js
 src/*.orig.js
 src/*.refactored.js

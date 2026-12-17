@@ -1,6 +1,6 @@
-﻿import { app } from "./dom.js";
+import { app } from "./dom.js";
 import { dateLabel, escapeHTML, icon, rupiah } from "./ui.js";
-import { renderAutoCaptureView } from "./auto-capture-flow.js";
+import { renderAutoCaptureView } from "./inbox-view.js";
 import { renderModal } from "./modal-shell.js";
 import { renderSetup } from "./setup.js";
 import { captureFocus, restoreFocus } from "./focus.js";

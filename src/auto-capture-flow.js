@@ -6,14 +6,15 @@
 
 import { AutoCapture, isNativePlatform } from "./native.js";
 import { toExpenseEntry } from "./auto-capture.js";
-import { renderInbox, renderOnboarding } from "./auto-capture-view.js";
+import { renderInbox } from "./auto-capture-view.js";
+import { renderAutoCaptureView } from "./inbox-view.js";
 import { getWalletBalance } from "./budget.js";
 import { showToast } from "./dom.js";
 import { haptic } from "./interaction.js";
 import { askConfirmation, setView } from "./navigation.js";
 import { render } from "./repaint.js";
 import { acceptingCaptures, autoCapture, saveState, state, ui } from "./store.js";
-import { escapeHTML, icon, rupiah } from "./ui.js";
+import { escapeHTML, rupiah } from "./ui.js";
 import { refreshPermissionLabels } from "./notifications.js";
 
 export function autoCaptureAvailable() {
@@ -63,32 +64,6 @@ export function refreshAutoCaptureUi() {
     const container = document.querySelector("#app .page-content");
     if (container) container.innerHTML = `<div class="pager">${renderAutoCaptureView()}</div>`;
   }
-}
-
-export function renderAutoCaptureView() {
-  const granted = Boolean(autoCapture.permission?.granted);
-  const apps = autoCapture.apps.filter((app) => app.enabled);
-  if (!autoCaptureAvailable()) {
-    // Auto-catat needs the native notification listener; say so instead of spinning.
-    return `<div class="ac-inbox"><div class="card ac-empty">
-      <div class="ac-empty-art">${icon("bell", 30)}</div>
-      <h2>Hanya di aplikasi Android</h2>
-      <p class="muted">Auto-catat membaca notifikasi bank dan e-wallet langsung di perangkat. Buka Dompet Jatah versi Android untuk memakainya.</p>
-      <button class="primary-button" type="button" data-action="add-expense">Catat transaksi manual</button>
-    </div></div>`;
-  }
-  if (!autoCapture.loaded && !autoCapture.error) return `<div class="ac-inbox">${renderInbox({ loading: true, transactions: [], permission: autoCapture.permission })}</div>`;
-  if (autoCapture.error) {
-    return `<div class="ac-inbox"><div class="card ac-empty"><h2>Kotak konfirmasi tidak tersedia</h2><p class="muted" role="alert">${escapeHTML(autoCapture.error)}</p><button class="primary-button" type="button" data-action="retry-autocapture">Coba lagi</button></div></div>`;
-  }
-  // Permission and app selection are part of onboarding, not a separate page.
-  if (!granted || !apps.length) return renderOnboarding(autoCapture.permission, autoCapture.apps);
-  return renderInbox({
-    loading: autoCapture.loading,
-    transactions: autoCapture.transactions,
-    permission: autoCapture.permission,
-    categories: state.categories,
-  });
 }
 
 export async function toggleMonitoredApp(packageName) {
