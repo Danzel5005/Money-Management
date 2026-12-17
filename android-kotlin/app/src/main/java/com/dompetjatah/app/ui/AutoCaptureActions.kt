@@ -1,0 +1,272 @@
+package com.dompetjatah.app.ui
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.text.TextUtils
+import com.dompetjatah.app.autocapture.AutoCaptureDb
+import com.dompetjatah.app.autocapture.AutoCapturePrefs
+import com.dompetjatah.app.autocapture.AutoCaptureStore
+import com.dompetjatah.app.autocapture.PendingTransaction
+import com.dompetjatah.app.autocapture.TransactionNotificationListener
+import com.dompetjatah.app.domain.Entry
+import com.dompetjatah.app.domain.TYPE_INCOME
+import com.dompetjatah.app.domain.newId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The Konfirmasi page's behaviour.
+ *
+ * The pending store is the same `auto_capture.db` the Capacitor build wrote: it
+ * is read and written through the existing Java classes, so an update keeps the
+ * queue that is already on the device. Accepting a row claims it exactly once,
+ * then records the transaction through the normal validated path — a second tap
+ * cannot create a second record.
+ */
+object AutoCaptureActions {
+
+    private val accepting = mutableSetOf<String>()
+
+    private fun store(context: Context) = AutoCaptureStore(AutoCaptureDb(context))
+
+    fun granted(context: Context): Boolean {
+        if (TransactionNotificationListener.isConnected()) return true
+        val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+        if (TextUtils.isEmpty(flat)) return false
+        val expected = ComponentName(context, TransactionNotificationListener::class.java)
+        return flat.split(":").any { it.equals(expected.flattenToString(), ignoreCase = true) } ||
+            flat.contains("${context.packageName}/")
+    }
+
+    fun load(viewModel: AppViewModel, silent: Boolean = false) {
+        viewModel.scope().launch {
+            if (!silent) viewModel.updateAutoCapture { it.copy(loading = true) }
+            val context = viewModel.context()
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val helper = AutoCaptureDb(context)
+                    val captureStore = AutoCaptureStore(helper)
+                    val rows = captureStore.pending().map { it.toRow() }
+                    val apps = helper.monitoredApps().map { MonitoredAppRow(it.packageName, it.label, it.enabled) }
+                    Triple(rows, apps, captureStore.pendingCount())
+                }
+                val (rows, apps, count) = result
+                viewModel.updateAutoCapture {
+                    it.copy(
+                        loading = false,
+                        loaded = true,
+                        transactions = rows,
+                        apps = apps,
+                        pendingCount = count,
+                        permissionGranted = granted(context),
+                        rawLogging = AutoCapturePrefs.rawLoggingEnabled(context),
+                        error = "",
+                    )
+                }
+            } catch (error: Exception) {
+                viewModel.updateAutoCapture {
+                    it.copy(loading = false, error = "Data auto-catat tidak dapat dibaca dari perangkat ini.")
+                }
+            }
+        }
+    }
+
+    private fun PendingTransaction.toRow(): PendingCaptureRow = PendingCaptureRow(
+        id = id,
+        sourcePackage = sourcePackage,
+        amount = amount,
+        type = type,
+        merchant = merchant,
+        suggestedCategory = suggestedCategory,
+        postedAt = postedAt,
+        confidence = confidence,
+        possibleDuplicate = possibleDuplicate,
+    )
+
+    /** Category for a capture: parser suggestion, else Lainnya, else the first valid one. */
+    private fun resolveCategory(viewModel: AppViewModel, type: String, suggested: String?): String? {
+        val list = viewModel.stateSnapshot().categories.forType(type)
+        if (list.isEmpty()) return null
+        if (suggested != null && list.contains(suggested)) return suggested
+        return if (list.contains("Lainnya")) "Lainnya" else list.first()
+    }
+
+    /**
+     * Claims the row after the record is already on disk, learns the merchant rule,
+     * and reloads the inbox. Claiming after the save is what makes a double tap
+     * harmless and a failed write keep the capture.
+     */
+    fun claimAfterSave(viewModel: AppViewModel, captureId: String, entry: Entry) {
+        if (!accepting.add(captureId)) return
+        viewModel.scope().launch {
+            val context = viewModel.context()
+            val captureStore = store(context)
+            try {
+                val claimed = withContext(Dispatchers.IO) { captureStore.claimForAccept(captureId) }
+                if (claimed == null) {
+                    // Already handled by another path; the record stands.
+                    load(viewModel, silent = true)
+                    return@launch
+                }
+                if (claimed.type != TYPE_INCOME && !entry.note.isNullOrBlank() && !entry.category.isNullOrBlank()) {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            AutoCaptureDb(context).learnMerchant(
+                                AutoCaptureStore.normalizeMerchant(entry.note),
+                                entry.category,
+                            )
+                        }
+                    }
+                }
+                load(viewModel, silent = true)
+            } catch (error: Exception) {
+                // The transaction is already saved. Reverting would risk recording it
+                // twice, so the row stays claimed and the inbox is simply refreshed.
+                runCatching { load(viewModel, silent = true) }
+            } finally {
+                accepting.remove(captureId)
+            }
+        }
+    }
+
+    /**
+     * Accepts a capture directly from its card, using the same validation as the
+     * form. The claim happens inside [AppViewModel.saveExpense] once the record is
+     * on disk, so a failure never consumes the pending row.
+     */
+    fun acceptDirect(viewModel: AppViewModel, row: PendingCaptureRow) {
+        val state = viewModel.stateSnapshot()
+        val walletId = state.wallets.firstOrNull()?.id
+        if (walletId == null) {
+            viewModel.toast("Buat dompet terlebih dahulu.")
+            return
+        }
+        val category = resolveCategory(viewModel, row.type, row.suggestedCategory)
+        if (category == null) {
+            viewModel.toast("Kategori transaksi tidak tersedia.")
+            return
+        }
+        if (row.type != TYPE_INCOME && !claimingAmountAllowed(viewModel, row, walletId)) return
+        val posted = java.util.Calendar.getInstance().apply { timeInMillis = row.postedAt }
+        viewModel.saveExpense(
+            AppViewModel.ExpenseInput(
+                amount = row.amount,
+                walletId = walletId,
+                category = category,
+                note = (row.merchant ?: "").trim(),
+                entryType = row.type,
+                captureId = row.id,
+                // The record is booked on the confirm day but keeps the clock of the
+                // notification, exactly like `toExpenseEntry` did.
+                time = String.format(
+                    java.util.Locale.US, "%02d:%02d",
+                    posted.get(java.util.Calendar.HOUR_OF_DAY), posted.get(java.util.Calendar.MINUTE),
+                ),
+            ),
+        )
+    }
+
+    private fun claimingAmountAllowed(viewModel: AppViewModel, row: PendingCaptureRow, walletId: String): Boolean {
+        val state = viewModel.stateSnapshot()
+        val wallet = state.wallets.firstOrNull { it.id == walletId } ?: return false
+        val available = com.dompetjatah.app.domain.getWalletBalance(wallet, state.expenses)
+        if (row.amount <= available) return true
+        viewModel.toast(
+            "Nominal melebihi saldo ${com.dompetjatah.app.domain.Money.formatRupiah(available)} di " +
+                "${wallet.name}. Ubah dulu nominalnya.",
+        )
+        return false
+    }
+
+    fun ignore(viewModel: AppViewModel, captureId: String) {
+        viewModel.scope().launch {
+            val context = viewModel.context()
+            try {
+                withContext(Dispatchers.IO) { store(context).ignore(captureId) }
+                load(viewModel, silent = true)
+                viewModel.toast("Transaksi diabaikan.")
+            } catch (error: Exception) {
+                viewModel.toast("Gagal mengabaikan transaksi.")
+            }
+        }
+    }
+
+    fun restore(viewModel: AppViewModel, captureId: String) {
+        viewModel.scope().launch {
+            val context = viewModel.context()
+            withContext(Dispatchers.IO) { runCatching { store(context).restore(captureId) } }
+            load(viewModel, silent = true)
+        }
+    }
+
+    fun acceptAll(viewModel: AppViewModel) {
+        val eligible = InboxRules.eligibleForBulk(viewModel.ui.value.autoCapture.transactions)
+        if (eligible.isEmpty()) {
+            viewModel.toast("Tidak ada transaksi yang aman diterima sekaligus.")
+            return
+        }
+        for (row in eligible) acceptDirect(viewModel, row)
+    }
+
+    fun toggleApp(viewModel: AppViewModel, packageName: String) {
+        val context = viewModel.context()
+        val current = viewModel.ui.value.autoCapture.apps.firstOrNull { it.packageName == packageName } ?: return
+        viewModel.scope().launch {
+            withContext(Dispatchers.IO) { AutoCaptureDb(context).setMonitoredApp(packageName, !current.enabled) }
+            load(viewModel, silent = true)
+            if (!current.enabled && viewModel.ui.value.autoCapture.transactions.isEmpty()) {
+                load(viewModel, silent = true)
+            }
+        }
+    }
+
+    fun setRawLogging(viewModel: AppViewModel, enabled: Boolean) {
+        val context = viewModel.context()
+        viewModel.scope().launch {
+            withContext(Dispatchers.IO) {
+                AutoCapturePrefs.setRawLoggingEnabled(context, enabled)
+                if (!enabled) store(context).purgeRawTextOlderThan(Long.MAX_VALUE)
+            }
+            load(viewModel, silent = true)
+        }
+    }
+
+    fun deleteAll(viewModel: AppViewModel) {
+        viewModel.scope().launch {
+            val context = viewModel.context()
+            val deleted = withContext(Dispatchers.IO) { store(context).deleteAllPending() }
+            load(viewModel, silent = true)
+            viewModel.toast("$deleted transaksi menunggu dihapus.")
+        }
+    }
+
+    fun openNotificationAccessSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }.onFailure {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+            }
+        }
+    }
+
+    fun openBatterySettings(context: Context) {
+        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun openAppSettings(context: Context) {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${context.packageName}"),
+        ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        runCatching { context.startActivity(intent) }
+    }
+}

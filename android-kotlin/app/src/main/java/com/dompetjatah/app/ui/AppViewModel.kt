@@ -1,0 +1,945 @@
+package com.dompetjatah.app.ui
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.dompetjatah.app.backup.Backup
+import com.dompetjatah.app.data.AppearancePrefs
+import com.dompetjatah.app.data.DocumentRepository
+import com.dompetjatah.app.data.DocumentStore
+import com.dompetjatah.app.domain.AppState
+import com.dompetjatah.app.domain.Categories
+import com.dompetjatah.app.domain.DEFAULT_GREETING_HEADER
+import com.dompetjatah.app.domain.DEFAULT_NOTIFICATION_TIMES
+import com.dompetjatah.app.domain.Dates
+import com.dompetjatah.app.domain.Entry
+import com.dompetjatah.app.domain.Greeting
+import com.dompetjatah.app.domain.Money
+import com.dompetjatah.app.domain.Normalise
+import com.dompetjatah.app.domain.NotificationSettings
+import com.dompetjatah.app.domain.TYPE_EXPENSE
+import com.dompetjatah.app.domain.TYPE_INCOME
+import com.dompetjatah.app.domain.TYPE_TRANSFER
+import com.dompetjatah.app.domain.Wallet
+import com.dompetjatah.app.domain.buildNotificationSnapshot
+import com.dompetjatah.app.domain.calculateWalletsBudget
+import com.dompetjatah.app.domain.getTransferBalances
+import com.dompetjatah.app.domain.getWalletBalance
+import com.dompetjatah.app.domain.newId
+import com.dompetjatah.app.migration.LegacyLocalStorage
+import com.dompetjatah.app.native.PdfExporter
+import com.dompetjatah.app.native.Reminders
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+
+/**
+ * Everything the screens can do, in one place.
+ *
+ * Screens never write to the repository directly: an action either changes
+ * session state (a sheet, a filter) or asks the repository for a document
+ * change, and only a change the repository persisted is reflected here.
+ */
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val store = DocumentStore(application)
+    private val repository = DocumentRepository(store)
+    private val appearance = AppearancePrefs(application)
+
+    private val _ui = MutableStateFlow(
+        UiState(
+            theme = appearance.theme,
+            font = appearance.font,
+            todayKey = Dates.key(Dates.now()),
+        ),
+    )
+    val ui: StateFlow<UiState> = _ui.asStateFlow()
+
+    private var toastCounter = 0L
+    private var lastDayKey = Dates.key(Dates.now())
+    private val hiddenSheets = mutableSetOf<String>()
+
+    init {
+        viewModelScope.launch { start() }
+    }
+
+    // -----------------------------------------------------------------------
+    // Startup and migration
+    // -----------------------------------------------------------------------
+
+    private suspend fun start() {
+        val result = withContext(Dispatchers.IO) { repository.boot() }
+        when (result) {
+            is DocumentRepository.Boot.Failed -> {
+                _ui.update { it.copy(ready = true, migrationFailed = result.message) }
+                return
+            }
+            is DocumentRepository.Boot.MigrationPending -> Unit
+            is DocumentRepository.Boot.Fresh,
+            is DocumentRepository.Boot.Ready,
+            is DocumentRepository.Boot.Migrated,
+            -> Unit
+        }
+        // The native document is absent and this device never migrated: read the
+        // Capacitor build's localStorage before deciding anything.
+        if (result is DocumentRepository.Boot.MigrationPending) {
+            // The read hops to the main thread internally: WebView requires it.
+            val legacy = LegacyLocalStorage.read(getApplication())
+            val profile = withContext(Dispatchers.IO) { LegacyLocalStorage.legacyDocumentOnDisk(getApplication()) }
+            val imported = withContext(Dispatchers.IO) {
+                repository.import(legacy, profile) { theme, font -> appearance.seedIfAbsent(theme, font) }
+            }
+            if (imported is DocumentRepository.Boot.Failed) {
+                _ui.update {
+                    it.copy(
+                        ready = true,
+                        migrationFailed = imported.message,
+                        theme = appearance.theme,
+                        font = appearance.font,
+                    )
+                }
+                return
+            }
+        }
+        publishReady()
+    }
+
+    private fun publishReady() {
+        val state = repository.current()
+        _ui.update {
+            it.copy(
+                ready = true,
+                state = state,
+                budget = budgetOf(state),
+                theme = appearance.theme,
+                font = appearance.font,
+                selectedDate = state.selectedDate ?: Dates.key(Dates.now()),
+                calendarYear = Dates.now().get(Calendar.YEAR),
+                calendarMonth = Dates.now().get(Calendar.MONTH),
+                reportFrom = "${Dates.key(Dates.now()).take(7)}-01",
+                reportTo = Dates.key(Dates.now()),
+                migrationFailed = null,
+            )
+        }
+        syncNotifications()
+        refreshAutoCapture()
+    }
+
+    private fun budgetOf(state: AppState) = calculateWalletsBudget(
+        state.wallets,
+        state.expenses,
+        Dates.now(),
+        state.categories.specialExpense,
+    )
+
+    /** Called from the recovery screen's "Coba lagi". */
+    fun retryStartup() {
+        viewModelScope.launch {
+            _ui.update { it.copy(migrationFailed = null, ready = false) }
+            start()
+        }
+    }
+
+    /** Exports the untouched legacy bytes when they exist, otherwise the current document. */
+    fun exportRawLegacy(): Boolean {
+        val context = getApplication<Application>()
+        val raw = store.legacyStateFile.takeIf { it.exists() }?.readText(Charsets.UTF_8)
+            ?: store.readRaw()
+            ?: return false
+        val file = PdfExporter.writeBackup(context, "dompet-jatah-data-mentah.json", raw) ?: return false
+        PdfExporter.share(context, file, "application/json", "Data mentah Dompet Jatah", "Simpan atau bagikan data")
+        return true
+    }
+
+    // -----------------------------------------------------------------------
+    // Navigation
+    // -----------------------------------------------------------------------
+
+    fun setView(view: View) {
+        if (_ui.value.view == view) return
+        _ui.update { it.copy(view = view) }
+        refreshTodayIfNeeded()
+    }
+
+    fun shiftView(direction: Int) {
+        val views = View.entries
+        val index = views.indexOf(_ui.value.view)
+        val next = (index + direction).coerceIn(0, views.lastIndex)
+        if (next == index) return
+        setView(views[next])
+    }
+
+    fun shiftCalendarMonth(delta: Int) {
+        _ui.update {
+            val next = Dates.addMonthsClamped(
+                Calendar.getInstance().apply {
+                    clear()
+                    set(it.calendarYear, it.calendarMonth, 1)
+                },
+                delta,
+            )
+            it.copy(calendarYear = next.get(Calendar.YEAR), calendarMonth = next.get(Calendar.MONTH))
+        }
+    }
+
+    fun selectDate(dateKey: String) {
+        _ui.update { it.copy(selectedDate = dateKey) }
+        repository.setSelectedDate(dateKey)
+    }
+
+    fun expandWalletStack() {
+        _ui.update { it.copy(showWalletBalances = true) }
+    }
+
+    fun collapseWalletStack(walletId: String? = null) {
+        val target = walletId ?: _ui.value.state.homeWalletId
+        if (target != "all" && _ui.value.wallets.any { it.id == target }) {
+            repository.setHomeWallet(target)
+        }
+        _ui.update { it.copy(showWalletBalances = false, state = repository.current()) }
+    }
+
+    fun pickHomeWallet(walletId: String) {
+        repository.setHomeWallet(walletId)
+        _ui.update { it.copy(showWalletBalances = false, state = repository.current(), saveFailed = repository.saveFailed) }
+    }
+
+    fun setReportWallet(walletId: String) {
+        repository.setReportWallet(walletId)
+        _ui.update { it.copy(state = repository.current(), saveFailed = repository.saveFailed) }
+    }
+
+    fun setReportPeriod(period: String) {
+        _ui.update { it.copy(reportPeriod = period) }
+    }
+
+    fun setReportType(type: String) {
+        _ui.update { it.copy(reportType = type, listLimit = 30) }
+    }
+
+    fun setReportRange(range: String) {
+        _ui.update { it.copy(reportRange = range) }
+    }
+
+    fun setReportDates(from: String, to: String) {
+        _ui.update { it.copy(reportFrom = from, reportTo = to) }
+    }
+
+    fun loadMore() {
+        _ui.update { it.copy(listLimit = it.listLimit + 30) }
+    }
+
+    /**
+     * Rolls "today" over at midnight and when the app comes back to the front, the
+     * same rule `refreshToday` applied in the web build.
+     */
+    fun refreshToday() {
+        refreshTodayIfNeeded()
+        refreshAutoCapture()
+    }
+
+    private fun refreshTodayIfNeeded() {
+        val key = Dates.key(Dates.now())
+        if (key == lastDayKey && _ui.value.todayKey == key) return
+        lastDayKey = key
+        _ui.update {
+            it.copy(
+                todayKey = key,
+                budget = budgetOf(it.state),
+                calendarYear = Dates.now().get(Calendar.YEAR),
+                calendarMonth = Dates.now().get(Calendar.MONTH),
+            )
+        }
+        syncNotifications()
+    }
+
+    // -----------------------------------------------------------------------
+    // Sheets
+    // -----------------------------------------------------------------------
+
+    fun openSheet(sheet: Sheet) {
+        hiddenSheets.clear()
+        _ui.update { it.copy(sheet = sheet, sheetVisible = true) }
+    }
+
+    /** Opens Atur with the time picker already visible, as the web app did. */
+    fun openTimePicker(target: String, key: String) {
+        val current = if (target == "draft") _ui.value.addTimeDraft else key
+        val time = if (Dates.parseTime(current) != null) current else "12:00"
+        _ui.update { it.copy(timePicker = Sheet.TimePicker(target, key, time)) }
+    }
+
+    fun pickTime(hour: String, minute: String) {
+        val picker = _ui.value.timePicker ?: return
+        _ui.update { it.copy(timePicker = picker.copy(time = "$hour:$minute")) }
+    }
+
+    fun applyTimePicker() {
+        val picker = _ui.value.timePicker ?: return
+        if (picker.target == "draft") {
+            _ui.update { it.copy(addTimeDraft = picker.time, timePicker = null) }
+        } else {
+            setNotificationTime(picker.key, picker.time)
+            _ui.update { it.copy(timePicker = null) }
+        }
+    }
+
+    fun closeTimePicker() {
+        _ui.update { it.copy(timePicker = null) }
+    }
+
+    fun closeSheet() {
+        val sheet = _ui.value.sheet
+        if (sheet == null) return
+        hiddenSheets.clear()
+        _ui.update { it.copy(sheet = null, sheetVisible = false) }
+    }
+
+    fun hideSheetTemporarily() {
+        val sheet = _ui.value.sheet ?: return
+        hiddenSheets.add(sheetKey(sheet))
+        _ui.update { it.copy(sheetVisible = false) }
+    }
+
+    fun restoreHiddenSheet() {
+        val sheet = _ui.value.sheet
+        if (sheet != null && hiddenSheets.remove(sheetKey(sheet))) {
+            _ui.update { it.copy(sheetVisible = true) }
+        }
+    }
+
+    private fun sheetKey(sheet: Sheet): String = sheet::class.simpleName ?: "sheet"
+
+    fun openTransactionChoice() = openSheet(Sheet.TransactionChoice)
+
+    fun openExpense(captureId: String? = null, row: PendingCaptureRow? = null) {
+        openSheet(
+            Sheet.TransactionEntry(
+                entryType = row?.type ?: TYPE_EXPENSE,
+                prefillAmount = row?.amount,
+                prefillCategory = row?.suggestedCategory,
+                prefillNote = row?.merchant,
+                captureId = captureId ?: row?.id,
+            ),
+        )
+    }
+
+    fun openIncome() = openSheet(Sheet.TransactionEntry(entryType = TYPE_INCOME))
+
+    fun openEditExpense(id: String) {
+        val entry = _ui.value.expenses.firstOrNull { it.id == id } ?: return
+        openSheet(Sheet.TransactionEntry(editingId = entry.id, entryType = entry.type))
+    }
+
+    fun openTransfer(editingId: String? = null) = openSheet(Sheet.Transfer(editingId))
+
+    fun openEditTransfer(id: String) = openSheet(Sheet.Transfer(editingId = id))
+
+    fun openSettings() {
+        openSheet(Sheet.Wallets)
+        refreshNotificationPermission()
+    }
+
+    fun confirm(
+        title: String,
+        message: String,
+        confirmLabel: String,
+        danger: Boolean,
+        action: ConfirmAction,
+    ) {
+        openSheet(Sheet.Confirmation(title, message, confirmLabel, danger, action))
+    }
+
+    // -----------------------------------------------------------------------
+    // Toasts
+    // -----------------------------------------------------------------------
+
+    fun toast(message: String, undo: Boolean = false) {
+        toastCounter += 1
+        val id = toastCounter
+        _ui.update { it.copy(toast = Toast(message, undo, id)) }
+        viewModelScope.launch {
+            delay(if (undo) 5_000 else 2_800)
+            _ui.update { current -> if (current.toast?.id == id) current.copy(toast = null) else current }
+        }
+    }
+
+    fun dismissToast() {
+        _ui.update { it.copy(toast = null) }
+    }
+
+    // -----------------------------------------------------------------------
+    // Setup and wallets
+    // -----------------------------------------------------------------------
+
+    fun createFirstWallet(name: String, amount: Long, dailyAllowance: Long?): Boolean {
+        val created = repository.addWallet(name, amount, dailyAllowance)
+        if (!created) {
+            toast("Penyimpanan gagal. Periksa ruang perangkat.")
+            return false
+        }
+        publishReady()
+        requestNotificationPermission()
+        return true
+    }
+
+    fun saveWallet(editingId: String?, name: String, amount: Long, dailyAllowance: Long?): Boolean {
+        val saved = if (editingId == null) {
+            repository.addWallet(name, amount, dailyAllowance)
+        } else {
+            repository.updateWallet(editingId, name, amount, dailyAllowance)
+        }
+        if (!saved) {
+            toast("Penyimpanan gagal. Periksa ruang perangkat.")
+            return false
+        }
+        _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
+        syncNotifications()
+        toast(if (editingId == null) "Dompet ditambahkan." else "Dompet diperbarui.")
+        return true
+    }
+
+    fun deleteWallet(id: String) {
+        when (repository.deleteWallet(id)) {
+            DocumentRepository.DeleteWalletResult.Deleted -> {
+                _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
+                syncNotifications()
+                toast("Dompet dihapus. Saldo dan transaksi tetap tersimpan.")
+            }
+            DocumentRepository.DeleteWalletResult.LastWalletHasData ->
+                toast("Dompet terakhir memiliki saldo atau transaksi. Tambahkan dompet lain sebelum menghapusnya.")
+            DocumentRepository.DeleteWalletResult.SaveFailed ->
+                toast("Penyimpanan gagal. Periksa ruang perangkat.")
+            DocumentRepository.DeleteWalletResult.NotFound -> Unit
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Transactions
+    // -----------------------------------------------------------------------
+
+    data class ExpenseInput(
+        val amount: Long,
+        val walletId: String,
+        val category: String,
+        val note: String,
+        val entryType: String,
+        val editingId: String? = null,
+        val captureId: String? = null,
+        /** Only a capture supplies this: the record keeps the notification's clock. */
+        val time: String? = null,
+    )
+
+    /** Returns an error message, or null when the record was written. */
+    fun saveExpense(input: ExpenseInput): String? {
+        val state = _ui.value.state
+        val wallet = state.wallets.firstOrNull { it.id == input.walletId }
+            ?: return "Periksa nominal, dompet, dan kategori transaksi."
+        if (!Money.isSafe(input.amount) || input.amount <= 0) {
+            return "Periksa nominal, dompet, dan kategori transaksi."
+        }
+        if (!state.categories.forType(input.entryType).contains(input.category)) {
+            return "Periksa nominal, dompet, dan kategori transaksi."
+        }
+        if (input.entryType == TYPE_EXPENSE) {
+            val available = getWalletBalance(
+                wallet,
+                state.expenses.filter { it.id != input.editingId },
+            )
+            if (input.amount > available) {
+                return "Nominal melebihi saldo tersedia ${Money.formatRupiah(available)} di ${wallet.name}. " +
+                    "Kurangi nominal atau pilih dompet lain."
+            }
+        }
+        val previous = input.editingId?.let { id -> state.expenses.firstOrNull { it.id == id } }
+        val recordedAt = Calendar.getInstance()
+        val date = previous?.date ?: Dates.key(recordedAt)
+        val time = previous?.time ?: input.time ?: String.format(
+            java.util.Locale.US, "%02d:%02d",
+            recordedAt.get(Calendar.HOUR_OF_DAY), recordedAt.get(Calendar.MINUTE),
+        )
+        val entry = Entry(
+            id = previous?.id ?: newId(),
+            type = input.entryType,
+            walletId = input.walletId,
+            amount = input.amount,
+            category = input.category,
+            note = input.note.trim(),
+            date = date,
+            time = time,
+            timestamp = previous?.timestamp ?: "${date}T${time}:00",
+        )
+        val written = if (previous != null) repository.updateExpense(entry) else repository.addExpense(entry)
+        if (!written) {
+            toast("Penyimpanan gagal. Periksa ruang perangkat.")
+            return "Penyimpanan gagal. Periksa ruang perangkat."
+        }
+        _ui.update {
+            it.copy(
+                state = repository.current(),
+                budget = budgetOf(repository.current()),
+                sheet = null,
+                sheetVisible = false,
+            )
+        }
+        syncNotifications()
+        if (input.captureId != null) {
+            // Claimed only after the record is on disk, so a cancelled or failed
+            // edit never consumes the pending row.
+            viewModelScope.launch {
+                AutoCaptureActions.claimAfterSave(this@AppViewModel, input.captureId, entry)
+            }
+        }
+        toast(if (input.entryType == TYPE_INCOME) "Pemasukan tersimpan dan menambah saldo." else "Pengeluaran tersimpan.")
+        return null
+    }
+
+    data class TransferInput(
+        val fromWalletId: String,
+        val toWalletId: String,
+        val amount: Long,
+        val fee: Long,
+        val date: String,
+        val note: String,
+        val editingId: String? = null,
+    )
+
+    /** Returns an error message, or null when both records were written. */
+    fun saveTransfer(input: TransferInput): String? {
+        val state = _ui.value.state
+        val validation = com.dompetjatah.app.domain.transferValidation(
+            input.fromWalletId, input.toWalletId, input.amount, input.fee,
+        )
+        if (validation.isNotEmpty()) return validation
+        val effectEntries = state.expenses.filter {
+            it.id != input.editingId && it.linkedTransferId != input.editingId
+        }
+        val balances = getTransferBalances(
+            state.wallets, effectEntries, input.fromWalletId, input.toWalletId, input.amount, input.fee,
+        )
+        if (!balances.sufficient) return "Saldo asal atau tujuan tidak boleh minus setelah transfer."
+
+        val previous = input.editingId?.let { id -> state.expenses.firstOrNull { it.id == id } }
+        val recordedAt = Calendar.getInstance()
+        val time = previous?.time ?: String.format(
+            java.util.Locale.US, "%02d:%02d",
+            recordedAt.get(Calendar.HOUR_OF_DAY), recordedAt.get(Calendar.MINUTE),
+        )
+        val transfer = Entry(
+            id = previous?.id ?: newId(),
+            type = TYPE_TRANSFER,
+            walletId = null,
+            amount = input.amount,
+            category = null,
+            note = input.note.trim(),
+            date = input.date,
+            time = time,
+            timestamp = previous?.timestamp ?: "${input.date}T${time}:00",
+            fee = input.fee,
+            fromWalletId = input.fromWalletId,
+            toWalletId = input.toWalletId,
+            createdAt = previous?.createdAt ?: Backup.isoInstant(Calendar.getInstance()),
+        )
+        if (!repository.saveTransfer(transfer, input.editingId)) {
+            toast("Penyimpanan gagal. Periksa ruang perangkat.")
+            return "Penyimpanan gagal. Periksa ruang perangkat."
+        }
+        _ui.update {
+            it.copy(
+                state = repository.current(),
+                budget = budgetOf(repository.current()),
+                sheet = null,
+                sheetVisible = false,
+            )
+        }
+        syncNotifications()
+        toast("Transfer tersimpan", undo = true)
+        return null
+    }
+
+    fun undoLastTransfer(transferId: String) {
+        repository.deleteTransfer(transferId)
+        _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
+        syncNotifications()
+        toast("Transfer dibatalkan.")
+    }
+
+    fun runConfirmation(action: ConfirmAction) {
+        when (action) {
+            is ConfirmAction.DeleteExpense -> {
+                repository.deleteExpense(action.id)
+                _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
+                toast("Transaksi dihapus.")
+            }
+            is ConfirmAction.DeleteTransfer -> {
+                repository.deleteTransfer(action.id)
+                _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
+                toast("Transfer dan biaya admin dihapus.")
+            }
+            is ConfirmAction.DeleteWallet -> deleteWallet(action.id)
+            is ConfirmAction.DeleteCategory -> {
+                val deleted = repository.deleteCategory(action.type, action.name)
+                _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
+                if (deleted) toast("Kategori dihapus.") else toast("Kategori Lainnya tidak dapat dihapus.")
+            }
+            is ConfirmAction.DeletePendingCaptures -> deleteAllPendingCaptures()
+            is ConfirmAction.RestoreBackup -> restoreBackup(action.raw)
+        }
+        _ui.update { it.copy(sheet = null, sheetVisible = false) }
+        syncNotifications()
+    }
+
+    // -----------------------------------------------------------------------
+    // Categories
+    // -----------------------------------------------------------------------
+
+    fun saveCategory(type: String, editingName: String?, name: String, special: Boolean): String? {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return "Nama kategori wajib diisi dan tidak boleh sama."
+        val existing = _ui.value.state.categories.forType(type)
+        if (existing.any { it.equals(trimmed, ignoreCase = true) && it != editingName }) {
+            return "Nama kategori wajib diisi dan tidak boleh sama."
+        }
+        val saved = if (editingName == null) {
+            repository.addCategory(type, trimmed, special)
+        } else {
+            repository.updateCategory(type, editingName, trimmed, special)
+        }
+        if (!saved) return "Nama kategori wajib diisi dan tidak boleh sama."
+        _ui.update { it.copy(state = repository.current()) }
+        toast(if (editingName == null) "Kategori ditambahkan." else "Kategori diperbarui.")
+        return null
+    }
+
+    // -----------------------------------------------------------------------
+    // Greeting
+    // -----------------------------------------------------------------------
+
+    fun saveGreeting(header: String, footer: String) {
+        val trimmedHeader = header.trim()
+        val trimmedFooter = footer.trim()
+        repository.setGreeting(
+            header = if (trimmedHeader == DEFAULT_GREETING_HEADER) "" else trimmedHeader,
+            footer = if (trimmedFooter == com.dompetjatah.app.domain.DEFAULT_GREETING_FOOTER) "" else trimmedFooter,
+        )
+        _ui.update { it.copy(state = repository.current(), sheet = null, sheetVisible = false) }
+        toast("Teks sambutan disimpan.")
+    }
+
+    fun resetGreeting() {
+        repository.setGreeting("", "")
+        _ui.update { it.copy(state = repository.current(), sheet = null, sheetVisible = false) }
+        toast("Teks sambutan kembali ke default.")
+    }
+
+    // -----------------------------------------------------------------------
+    // Notifications
+    // -----------------------------------------------------------------------
+
+    fun refreshNotificationPermission() {
+        val context = getApplication<Application>()
+        _ui.update { it.copy(notificationPermission = Reminders.permission(context).notificationsAllowed) }
+    }
+
+    /** Requests POST_NOTIFICATIONS on 33+, then the exact-alarm settings if needed. */
+    fun requestNotificationPermission(launcher: ((String) -> Unit)? = null) {
+        val context = getApplication<Application>()
+        if (!Reminders.hasPostNotifications(context)) {
+            launcher?.invoke(android.Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        Reminders.openExactAlarmSettings(context)
+        val permission = Reminders.permission(context)
+        refreshNotificationPermission()
+        toast(
+            when {
+                !permission.notificationsAllowed -> "Aktifkan izin notifikasi di pengaturan sistem."
+                !permission.exactAlarmAllowed -> "Notifikasi aktif. Aktifkan alarm tepat pada pengaturan Android."
+                else -> "Izin notifikasi dan alarm aktif."
+            },
+        )
+    }
+
+    fun onNotificationPermissionResult(granted: Boolean) {
+        val context = getApplication<Application>()
+        refreshNotificationPermission()
+        if (granted) Reminders.openExactAlarmSettings(context)
+        toast(if (granted) "Izin notifikasi aktif." else "Izin notifikasi belum diberikan.")
+    }
+
+    fun openSystemNotificationSettings() {
+        Reminders.openNotificationSettings(getApplication())
+    }
+
+    fun toggleNotifications() {
+        val state = _ui.value.state
+        val settings = state.notifications.copy(enabled = !state.notifications.enabled)
+        repository.setNotifications(settings)
+        _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
+        syncNotifications()
+    }
+
+    fun setNotificationTime(old: String, new: String) {
+        val state = _ui.value.state
+        val times = state.notifications.times.map { if (it == old) new else it }.distinct().sorted()
+        repository.setNotifications(state.notifications.copy(times = times))
+        _ui.update { it.copy(state = repository.current()) }
+        syncNotifications()
+        toast("Jam pengingat diperbarui.")
+    }
+
+    fun addNotificationTime(time: String) {
+        if (Dates.parseTime(time) == null) {
+            toast("Pilih jam pengingat terlebih dahulu.")
+            return
+        }
+        val state = _ui.value.state
+        val times = (state.notifications.times + time).distinct().sorted()
+        repository.setNotifications(state.notifications.copy(times = times))
+        _ui.update { it.copy(state = repository.current()) }
+        syncNotifications()
+        toast("Pengingat $time ditambahkan.")
+    }
+
+    fun removeNotificationTime(time: String) {
+        val state = _ui.value.state
+        val times = state.notifications.times.filterNot { it == time }
+        if (times.isEmpty()) {
+            toast("Sisakan minimal satu jam, atau matikan jadwal pengingat.")
+            return
+        }
+        repository.setNotifications(state.notifications.copy(times = times))
+        _ui.update { it.copy(state = repository.current()) }
+        syncNotifications()
+    }
+
+    fun resetNotificationTimes() {
+        val state = _ui.value.state
+        repository.setNotifications(NotificationSettings(true, DEFAULT_NOTIFICATION_TIMES))
+        _ui.update { it.copy(state = repository.current()) }
+        syncNotifications()
+        toast("Jadwal notifikasi kembali ke default.")
+    }
+
+    fun createCalendarReminder() {
+        val context = getApplication<Application>()
+        val budget = budgetOf(repository.current())
+        val start = budget.expectedExhaustionDate.clone() as Calendar
+        start.set(Calendar.HOUR_OF_DAY, 20)
+        start.set(Calendar.MINUTE, 0)
+        start.set(Calendar.SECOND, 0)
+        start.set(Calendar.MILLISECOND, 0)
+        val reminderDate = Dates.short(start)
+        val description = "Saldo saat ini: ${Money.rupiah(budget.totalBalance)}\n" +
+            "Jatah harian: ${Money.rupiah(budget.dailyAllowance)}\n" +
+            "Perkiraan habis: $reminderDate\n" +
+            "Kurangi pengeluaran harian atau tambah pemasukan sebelum tanggal ini."
+        when (val result = com.dompetjatah.app.native.CalendarReminder.upsert(context, Dates.key(start), description)) {
+            is com.dompetjatah.app.native.CalendarReminder.Result.Updated ->
+                toast(if (result.created) "Pengingat kalender dibuat." else "Pengingat kalender diperbarui.")
+            com.dompetjatah.app.native.CalendarReminder.Result.PermissionDenied ->
+                toast("Izin kalender belum diberikan.")
+            com.dompetjatah.app.native.CalendarReminder.Result.Failed ->
+                toast("Kalender tidak dapat dibuka.")
+        }
+    }
+
+    private fun syncNotifications() {
+        val context = getApplication<Application>()
+        val state = repository.current()
+        if (state.wallets.isEmpty()) return
+        val budget = budgetOf(state)
+        val snapshot = buildNotificationSnapshot(budget.wallets, Dates.key(Dates.now()))
+        runCatching {
+            Reminders.updateSnapshot(
+                context,
+                snapshot.wallets,
+                snapshot.dateKey,
+                state.notifications.times,
+                state.notifications.enabled,
+            )
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Backup
+    // -----------------------------------------------------------------------
+
+    fun downloadBackup() {
+        val context = getApplication<Application>()
+        val state = _ui.value.state
+        val json = Backup.serialize(state)
+        val file = PdfExporter.writeBackup(context, Backup.filename(), json)
+        if (file == null) {
+            toast("Backup tidak dapat disimpan.")
+            return
+        }
+        runCatching {
+            PdfExporter.share(context, file, "application/json", "Backup catatan Dompet Jatah", "Simpan atau bagikan backup")
+        }.onFailure { toast("Backup tidak dapat disimpan.") }
+    }
+
+    /** Validates the file, then asks for confirmation. Restore only writes on confirm. */
+    fun chooseBackup(raw: String) {
+        when (val parsed = Backup.parse(raw)) {
+            is Backup.ParseResult.Error -> toast(parsed.message)
+            is Backup.ParseResult.Ok -> confirm(
+                title = "Pulihkan backup?",
+                message = "Semua catatan, dompet, dan pengaturan yang ada sekarang akan diganti dengan isi file backup.",
+                confirmLabel = "Pulihkan",
+                danger = true,
+                action = ConfirmAction.RestoreBackup(raw),
+            )
+        }
+    }
+
+    private fun restoreBackup(raw: String) {
+        val parsed = Backup.parse(raw) as? Backup.ParseResult.Ok ?: return
+        if (!repository.restore(parsed.document)) {
+            toast("Backup tidak dapat disimpan. Periksa ruang perangkat.")
+            return
+        }
+        val state = repository.current()
+        _ui.update {
+            it.copy(
+                state = state,
+                budget = budgetOf(state),
+                showWalletBalances = false,
+                selectedDate = state.selectedDate ?: Dates.key(Dates.now()),
+                sheet = null,
+                sheetVisible = false,
+            )
+        }
+        syncNotifications()
+        toast("Backup dipulihkan.")
+    }
+
+    fun exportPdf() {
+        val context = getApplication<Application>()
+        val ui = _ui.value
+        val range = reportRangeKeys(ui)
+        val walletFilter = ui.state.reportWalletId.takeIf { it != "all" }
+        val entries = ui.expenses.filter { entry ->
+            entry.date >= range.first && entry.date <= range.second && (
+                walletFilter == null ||
+                    if (entry.type == TYPE_TRANSFER) {
+                        entry.fromWalletId == walletFilter || entry.toWalletId == walletFilter
+                    } else {
+                        entry.walletId == walletFilter
+                    }
+                )
+        }
+        val rows = entries.map { entry ->
+            val parsed = Dates.parseKey(entry.date)
+            val dateLabel = parsed?.let { Dates.shortTwoDigit(it) } ?: entry.date
+            PdfExporter.Row(
+                type = when (entry.type) {
+                    TYPE_INCOME -> "Pemasukan"
+                    TYPE_TRANSFER -> "Transfer"
+                    else -> "Pengeluaran"
+                },
+                date = "$dateLabel ${entry.time ?: ""}".trim(),
+                category = if (entry.type == TYPE_TRANSFER) "Transfer" else entry.category.orEmpty(),
+                wallet = if (entry.type == TYPE_TRANSFER) {
+                    "${ui.wallets.firstOrNull { it.id == entry.fromWalletId }?.name ?: "Dompet"} \u2192 " +
+                        (ui.wallets.firstOrNull { it.id == entry.toWalletId }?.name ?: "Dompet")
+                } else {
+                    ui.wallets.firstOrNull { it.id == entry.walletId }?.name ?: "Dompet"
+                },
+                note = entry.note?.takeIf { it.isNotBlank() } ?: "-",
+                amount = Money.rupiah(entry.amount),
+            )
+        }
+        val income = entries.filter { it.type == TYPE_INCOME }.sumOf { it.amount }
+        val expense = entries.filter { it.type == TYPE_EXPENSE }.sumOf { it.amount }
+        val report = PdfExporter.Report(
+            rows = rows,
+            from = range.first,
+            to = range.second,
+            walletLabel = ui.wallets.firstOrNull { it.id == ui.state.reportWalletId }?.name ?: "Semua Dompet",
+            totalIncome = Money.rupiah(income),
+            totalExpense = Money.rupiah(expense),
+            difference = Money.rupiah(income - expense),
+        )
+        val file = PdfExporter.write(context, report)
+        if (file == null) {
+            toast("Laporan PDF tidak dapat dibuat.")
+            return
+        }
+        runCatching {
+            PdfExporter.share(context, file, "application/pdf", "Laporan keuangan Dompet Jatah", "Simpan atau bagikan laporan")
+        }.onFailure { toast("Laporan PDF tidak dapat dibagikan.") }
+    }
+
+    fun reportRangeKeys(ui: UiState = _ui.value): Pair<String, String> = when (ui.reportRange) {
+        "today" -> Dates.key(Dates.now()) to Dates.key(Dates.now())
+        "month" -> "${Dates.key(Dates.now()).take(7)}-01" to Dates.key(Dates.now())
+        else -> (ui.reportFrom.ifEmpty { "${Dates.key(Dates.now()).take(7)}-01" }) to
+            (ui.reportTo.ifEmpty { Dates.key(Dates.now()) })
+    }
+
+    // -----------------------------------------------------------------------
+    // Appearance
+    // -----------------------------------------------------------------------
+
+    fun setTheme(theme: String) {
+        appearance.theme = theme
+        _ui.update { it.copy(theme = appearance.theme) }
+    }
+
+    fun setFont(font: String) {
+        appearance.font = font
+        _ui.update { it.copy(font = appearance.font) }
+    }
+
+    fun currentState(): AppState = repository.current()
+
+    fun stateSnapshot(): AppState = _ui.value.state
+
+    @Suppress("unused")
+    private fun categoriesOf(state: AppState): Categories = state.categories
+
+    @Suppress("unused")
+    private fun greetingOf(state: AppState): Greeting = state.greeting
+
+    @Suppress("unused")
+    private fun walletById(id: String?): Wallet? = _ui.value.wallets.firstOrNull { it.id == id }
+
+    // Placeholders filled in by the auto-capture module.
+    internal fun updateAutoCapture(transform: (AutoCaptureUi) -> AutoCaptureUi) {
+        _ui.update { it.copy(autoCapture = transform(it.autoCapture)) }
+    }
+
+    internal fun context(): Context = getApplication()
+
+    internal fun repository(): DocumentRepository = repository
+
+    internal fun scope() = viewModelScope
+
+    internal fun applyState(transform: (UiState) -> UiState) {
+        _ui.update(transform)
+    }
+
+    internal fun completeCapture(captureId: String, entry: Entry) {
+        AutoCaptureActions.claimAfterSave(this, captureId, entry)
+    }
+
+    internal fun deleteAllPendingCaptures() {
+        AutoCaptureActions.deleteAll(this)
+    }
+
+    internal fun refreshAutoCapture() {
+        AutoCaptureActions.load(this, silent = true)
+    }
+
+    @Suppress("unused")
+    private fun unusedNormalise(state: AppState) = Normalise.normalise(state)
+
+}

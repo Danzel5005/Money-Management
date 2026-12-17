@@ -1,0 +1,542 @@
+package com.dompetjatah.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dompetjatah.app.domain.Dates
+import com.dompetjatah.app.ui.components.AddFab
+import com.dompetjatah.app.ui.components.BottomNav
+import com.dompetjatah.app.ui.components.Eyebrow
+import com.dompetjatah.app.ui.components.OutlineButton
+import com.dompetjatah.app.ui.components.PrimaryButton
+import com.dompetjatah.app.ui.components.pageSwipe
+import com.dompetjatah.app.ui.screens.CalendarScreen
+import com.dompetjatah.app.ui.screens.HomeScreen
+import com.dompetjatah.app.ui.screens.InboxScreen
+import com.dompetjatah.app.ui.screens.ReportsScreen
+import com.dompetjatah.app.ui.screens.SetupScreen
+import com.dompetjatah.app.ui.sheets.AutoCaptureSettingsSheet
+import com.dompetjatah.app.ui.sheets.BackupSheet
+import com.dompetjatah.app.ui.sheets.CategoriesSheet
+import com.dompetjatah.app.ui.sheets.CategoryFormSheet
+import com.dompetjatah.app.ui.sheets.ConfirmationSheet
+import com.dompetjatah.app.ui.sheets.GreetingSheet
+import com.dompetjatah.app.ui.sheets.SettingsSheet
+import com.dompetjatah.app.ui.sheets.TimePickerPanel
+import com.dompetjatah.app.ui.sheets.TransactionChoiceSheet
+import com.dompetjatah.app.ui.sheets.TransactionEntrySheet
+import com.dompetjatah.app.ui.sheets.TransferSheet
+import com.dompetjatah.app.ui.sheets.WalletFormSheet
+import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.DompetJatahTheme
+import com.dompetjatah.app.ui.theme.Radius
+import com.dompetjatah.app.ui.theme.Spacing
+
+/**
+ * The whole app: theme, page, navigation, sheet host and toast.
+ *
+ * Mirrors the web app's composition root — one place decides what is on screen,
+ * and the screens themselves only render and report intent.
+ */
+@Composable
+fun DompetJatahApp(viewModel: AppViewModel) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val dark = when (ui.theme) {
+        "light" -> false
+        "dark" -> true
+        else -> isSystemInDarkTheme()
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshToday()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    DompetJatahTheme(dark = dark, fontScale = ui.fontScale) {
+        Surface(color = AppTheme.colors.body, modifier = Modifier.fillMaxSize()) {
+            BackHandler(enabled = true) {
+                when {
+                    ui.timePicker != null -> viewModel.closeTimePicker()
+                    ui.sheet != null -> viewModel.closeSheet()
+                    ui.view != View.Home -> viewModel.setView(View.Home)
+                    else -> Unit
+                }
+            }
+            when {
+                ui.migrationFailed != null -> RecoveryScreen(viewModel, ui.migrationFailed!!)
+                !ui.ready -> LoadingScreen()
+                ui.needsSetup -> SetupScreen(onCreate = { name, amount, allowance ->
+                    if (viewModel.createFirstWallet(name, amount, allowance)) null else "Penyimpanan gagal."
+                })
+                else -> MainShell(viewModel, ui)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingScreen() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text("Memuat…", style = AppTheme.typography.body, color = AppTheme.colors.muted)
+    }
+}
+
+/**
+ * Shown only when the saved document exists but cannot be read — the app must
+ * never fall through to an empty list in that case.
+ */
+@Composable
+private fun RecoveryScreen(viewModel: AppViewModel, message: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(Spacing.s6),
+    ) {
+        Eyebrow("PEMULIHAN DATA")
+        Spacer(Modifier.height(Spacing.s3))
+        Text(
+            "Data tidak dapat dibaca",
+            style = AppTheme.typography.title,
+            fontWeight = FontWeight.Bold,
+            color = AppTheme.colors.ink,
+        )
+        Spacer(Modifier.height(Spacing.s2))
+        Text(message, style = AppTheme.typography.body, color = AppTheme.colors.text2)
+        Spacer(Modifier.height(Spacing.s3))
+        Text(
+            "Data lamamu tidak dihapus. Coba lagi, atau ekspor data mentah untuk diamankan.",
+            style = AppTheme.typography.foot,
+            color = AppTheme.colors.muted,
+        )
+        Spacer(Modifier.height(Spacing.s5))
+        PrimaryButton("Coba lagi", viewModel::retryStartup)
+        Spacer(Modifier.height(Spacing.s2))
+        OutlineButton("Ekspor data mentah", {
+            if (!viewModel.exportRawLegacy()) viewModel.toast("Data mentah tidak dapat diekspor.")
+        })
+    }
+}
+
+@Composable
+private fun MainShell(viewModel: AppViewModel, ui: UiState) {
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> viewModel.onNotificationPermissionResult(granted) }
+    val backupPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val raw = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+        }.getOrNull()
+        if (raw == null) viewModel.toast("File backup tidak dapat dibaca.") else viewModel.chooseBackup(raw)
+    }
+
+    Box(Modifier.fillMaxSize().imePadding()) {
+        Column(Modifier.fillMaxSize()) {
+            TopBar(ui, viewModel::openSettings)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .pageSwipe(
+                        // Only a swipe that does not start inside the calendar card
+                        // moves the page; inside it, the same gesture changes month.
+                        onSwipeLeft = { viewModel.shiftView(1) },
+                        onSwipeRight = { viewModel.shiftView(-1) },
+                    )
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.s4)
+                    .padding(top = Spacing.s5, bottom = 96.dp),
+            ) {
+                when (ui.view) {
+                    View.Home -> HomeScreen(
+                        ui = ui,
+                        onEditGreeting = { viewModel.openSheet(Sheet.GreetingEdit) },
+                        onSettings = viewModel::openSettings,
+                        onOpenReports = { viewModel.setView(View.Reports) },
+                        onOpenExpense = { viewModel.openExpense() },
+                        onOpenIncome = viewModel::openIncome,
+                        onEditExpense = viewModel::openEditExpense,
+                        onExpandStack = viewModel::expandWalletStack,
+                        onPickWallet = { viewModel.pickHomeWallet(it) },
+                    )
+                    View.Calendar -> CalendarScreen(
+                        ui = ui,
+                        onPrevMonth = { viewModel.shiftCalendarMonth(-1) },
+                        onNextMonth = { viewModel.shiftCalendarMonth(1) },
+                        onSelectDate = viewModel::selectDate,
+                        onAddTransaction = { viewModel.openExpense() },
+                        onEditExpense = viewModel::openEditExpense,
+                    )
+                    View.Reports -> ReportsScreen(
+                        ui = ui,
+                        onSelectWallet = viewModel::setReportWallet,
+                        onSelectPeriod = viewModel::setReportPeriod,
+                        onSelectType = viewModel::setReportType,
+                        onLoadMore = viewModel::loadMore,
+                        onExportPdf = viewModel::exportPdf,
+                        onAddTransaction = { viewModel.openExpense() },
+                        onEditExpense = viewModel::openEditExpense,
+                        onSetRange = viewModel::setReportRange,
+                        onFrom = { viewModel.setReportDates(it, ui.reportTo) },
+                        onTo = { viewModel.setReportDates(ui.reportFrom, it) },
+                    )
+                    View.Inbox -> InboxScreen(
+                        auto = ui.autoCapture,
+                        onOpenPermission = { AutoCaptureActions.openNotificationAccessSettings(context) },
+                        onToggleApp = { AutoCaptureActions.toggleApp(viewModel, it) },
+                        onAccept = { AutoCaptureActions.acceptDirect(viewModel, it) },
+                        onEdit = { viewModel.openExpense(row = it) },
+                        onIgnore = { AutoCaptureActions.ignore(viewModel, it.id) },
+                        onAcceptAll = { AutoCaptureActions.acceptAll(viewModel) },
+                        onRetry = { AutoCaptureActions.load(viewModel) },
+                        onOpenSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
+                        onAddTransaction = { viewModel.openExpense() },
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            horizontalAlignment = Alignment.End,
+        ) {
+            Box(Modifier.padding(end = 19.dp, bottom = 12.dp)) {
+                AddFab(onClick = { viewModel.openTransactionChoice() })
+            }
+            BottomNav(
+                current = ui.view,
+                pendingCount = ui.autoCapture.pendingCount,
+                onSelect = { viewModel.setView(it) },
+            )
+        }
+
+        ToastHost(ui)
+
+        SheetHost(viewModel, ui, permissionLauncher::launch, backupPicker::launch)
+    }
+}
+
+@Composable
+private fun TopBar(ui: UiState, onSettings: () -> Unit) {
+    val colors = AppTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(60.dp)
+            .padding(horizontal = Spacing.s4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(29.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(colors.green),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(AppIcon.Wallet, size = 18.dp, color = Color.White)
+        }
+        Spacer(Modifier.width(Spacing.s2))
+        Row {
+            Text(
+                "dompet",
+                style = AppTheme.typography.body,
+                fontWeight = FontWeight.ExtraBold,
+                color = colors.ink,
+                letterSpacing = (-0.7).sp,
+            )
+            Text(
+                "jatah",
+                style = AppTheme.typography.body,
+                fontWeight = FontWeight.ExtraBold,
+                color = colors.green,
+                letterSpacing = (-0.7).sp,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = Dates.weekdayDayMonth(Dates.now()),
+            style = AppTheme.typography.foot,
+            color = colors.text3,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        // On phones the heading's "Atur dompet" label is hidden, so the top bar
+        // carries the settings entry point — exactly what the web app did.
+        Spacer(Modifier.width(Spacing.s2))
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(Radius.control))
+                .clickable(role = Role.Button, onClick = onSettings)
+                .semantics { contentDescription = "Pengaturan dompet" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(AppIcon.Settings, size = 20.dp, color = colors.text3)
+        }
+    }
+}
+
+@Composable
+private fun ToastHost(ui: UiState) {
+    val toast = ui.toast ?: return
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = 96.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = Spacing.s4)
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF263B2D))
+                .padding(horizontal = Spacing.s4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(toast.message, style = AppTheme.typography.foot, color = Color.White)
+        }
+    }
+}
+
+/**
+ * One sheet at a time, chosen from [UiState.sheet].
+ *
+ * Sheets are pure functions of state plus callbacks, so this is the only place
+ * that knows how a sheet's intent reaches the view model.
+ */
+@Composable
+private fun SheetHost(
+    viewModel: AppViewModel,
+    ui: UiState,
+    requestPermission: (String) -> Unit,
+    pickBackup: (Array<String>) -> Unit,
+) {
+    val sheet = ui.sheet ?: return
+    if (!ui.sheetVisible) return
+    when (sheet) {
+        is Sheet.TransactionChoice -> TransactionChoiceSheet(
+            onDismiss = viewModel::closeSheet,
+            onExpense = { viewModel.openExpense() },
+            onIncome = viewModel::openIncome,
+            onTransfer = { viewModel.openTransfer() },
+        )
+        is Sheet.TransactionEntry -> TransactionEntrySheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = viewModel::closeSheet,
+            onSubmit = { amount, walletId, category, note ->
+                viewModel.saveExpense(
+                    AppViewModel.ExpenseInput(
+                        amount = amount,
+                        walletId = walletId,
+                        category = category,
+                        note = note,
+                        entryType = ui.expenses.firstOrNull { it.id == sheet.editingId }?.type ?: sheet.entryType,
+                        editingId = sheet.editingId,
+                        captureId = sheet.captureId,
+                    ),
+                )
+            },
+            onDelete = { id ->
+                viewModel.confirm(
+                    title = "Hapus transaksi?",
+                    message = "Transaksi ini akan dihapus permanen.",
+                    confirmLabel = "Hapus",
+                    danger = true,
+                    action = ConfirmAction.DeleteExpense(id),
+                )
+            },
+        )
+        is Sheet.Transfer -> TransferSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = viewModel::closeSheet,
+            onSubmit = { from, to, amount, fee, date, note ->
+                viewModel.saveTransfer(
+                    AppViewModel.TransferInput(
+                        fromWalletId = from,
+                        toWalletId = to,
+                        amount = amount,
+                        fee = fee,
+                        date = date,
+                        note = note,
+                        editingId = sheet.editingId,
+                    ),
+                )
+            },
+            onDelete = { id ->
+                viewModel.confirm(
+                    title = "Hapus transfer?",
+                    message = "Saldo kedua dompet dikembalikan dan biaya admin terkait akan dihapus.",
+                    confirmLabel = "Hapus",
+                    danger = true,
+                    action = ConfirmAction.DeleteTransfer(id),
+                )
+            },
+            onAddWallet = { viewModel.openSheet(Sheet.WalletForm()) },
+        )
+        is Sheet.Wallets -> SettingsSheet(
+            ui = ui,
+            onDismiss = viewModel::closeSheet,
+            onEditWallet = { id -> viewModel.openSheet(Sheet.WalletForm(id)) },
+            onDeleteWallet = { id ->
+                val wallet = ui.wallets.firstOrNull { it.id == id }
+                if (wallet != null && ui.wallets.size == 1 && (wallet.amount > 0 || ui.expenses.any { it.walletId == id })) {
+                    viewModel.toast("Tambahkan dompet lain dan pindahkan saldo/transaksi sebelum menghapus dompet terakhir.")
+                } else if (wallet != null) {
+                    viewModel.confirm(
+                        title = "Hapus dompet?",
+                        message = if (ui.wallets.size > 1) {
+                            "Saldo awal dan transaksi dari ${wallet.name} akan dipindahkan ke dompet lain agar catatan tidak hilang."
+                        } else {
+                            "Dompet kosong ini akan dihapus."
+                        },
+                        confirmLabel = "Hapus dompet",
+                        danger = true,
+                        action = ConfirmAction.DeleteWallet(wallet.id),
+                    )
+                }
+            },
+            onManageCategories = { viewModel.openSheet(Sheet.Categories("expense")) },
+            onToggleNotifications = viewModel::toggleNotifications,
+            onAddTime = { viewModel.addNotificationTime(ui.addTimeDraft) },
+            onRemoveTime = viewModel::removeNotificationTime,
+            onOpenTimePicker = viewModel::openTimePicker,
+            onResetTimes = viewModel::resetNotificationTimes,
+            onRequestNotifications = { viewModel.requestNotificationPermission(requestPermission) },
+            onOpenBackup = { viewModel.openSheet(Sheet.Backup) },
+            onCalendarReminder = viewModel::createCalendarReminder,
+            onOpenAutoCaptureSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
+            onTheme = viewModel::setTheme,
+            onFont = viewModel::setFont,
+            timePicker = ui.timePicker,
+            onPickTime = viewModel::pickTime,
+            onCancelTime = viewModel::closeTimePicker,
+            onConfirmTime = viewModel::applyTimePicker,
+        )
+        is Sheet.WalletForm -> WalletFormSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = viewModel::closeSheet,
+            onSave = { name, amount, allowance -> viewModel.saveWallet(sheet.editingId, name, amount, allowance) },
+        )
+        is Sheet.Categories -> CategoriesSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = { viewModel.openSheet(Sheet.Wallets) },
+            onBack = { viewModel.openSheet(Sheet.Wallets) },
+            onType = { viewModel.openSheet(Sheet.Categories(it)) },
+            onEdit = { viewModel.openSheet(Sheet.CategoryForm(sheet.type, it)) },
+            onDelete = { name ->
+                val used = ui.expenses.any { it.type == sheet.type && it.category == name }
+                viewModel.confirm(
+                    title = "Hapus kategori?",
+                    message = if (used) "Kategori ini dipakai transaksi. Transaksinya akan dipindahkan ke Lainnya."
+                    else "Kategori $name akan dihapus.",
+                    confirmLabel = if (used) "Pindahkan dan hapus" else "Hapus",
+                    danger = true,
+                    action = ConfirmAction.DeleteCategory(sheet.type, name),
+                )
+            },
+            onAdd = { viewModel.openSheet(Sheet.CategoryForm(sheet.type)) },
+        )
+        is Sheet.CategoryForm -> CategoryFormSheet(
+            state = ui.state,
+            sheet = sheet,
+            onDismiss = { viewModel.openSheet(Sheet.Categories(sheet.type)) },
+            onBack = { viewModel.openSheet(Sheet.Categories(sheet.type)) },
+            onSave = { name, special ->
+                val message = viewModel.saveCategory(sheet.type, sheet.editingName, name, special)
+                if (message == null) viewModel.openSheet(Sheet.Categories(sheet.type))
+                message
+            },
+        )
+        is Sheet.GreetingEdit -> GreetingSheet(
+            state = ui.state,
+            onDismiss = viewModel::closeSheet,
+            onSave = { header, footer -> viewModel.saveGreeting(header, footer) },
+            onReset = viewModel::resetGreeting,
+        )
+        is Sheet.Backup -> BackupSheet(
+            state = ui.state,
+            onDismiss = viewModel::closeSheet,
+            onDownload = viewModel::downloadBackup,
+            onPickFile = { pickBackup(arrayOf("application/json")) },
+        )
+        is Sheet.AutoCaptureSettings -> AutoCaptureSettingsSheet(
+            auto = ui.autoCapture,
+            onDismiss = viewModel::closeSheet,
+            onOpenPermission = { AutoCaptureActions.openNotificationAccessSettings(viewModel.context()) },
+            onToggleApp = { AutoCaptureActions.toggleApp(viewModel, it) },
+            onToggleRaw = { AutoCaptureActions.setRawLogging(viewModel, it) },
+            onOpenBattery = { AutoCaptureActions.openBatterySettings(viewModel.context()) },
+            onOpenInbox = {
+                viewModel.closeSheet()
+                viewModel.setView(View.Inbox)
+            },
+            onDeletePending = {
+                viewModel.confirm(
+                    title = "Hapus semua transaksi menunggu?",
+                    message = "Transaksi yang belum dikonfirmasi akan dihapus. Transaksi yang sudah tercatat tidak terpengaruh.",
+                    confirmLabel = "Hapus semua",
+                    danger = true,
+                    action = ConfirmAction.DeletePendingCaptures,
+                )
+            },
+            onBack = { viewModel.openSheet(Sheet.Wallets) },
+        )
+        is Sheet.ParserTest -> Unit
+        // A picker is a sub-state of Atur and renders inside that sheet.
+        is Sheet.TimePicker -> Unit
+        is Sheet.Confirmation -> ConfirmationSheet(sheet, onDismiss = viewModel::closeSheet) {
+            viewModel.runConfirmation(sheet.action)
+        }
+    }
+}

@@ -1,0 +1,227 @@
+package com.dompetjatah.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.dompetjatah.app.ui.AppIcon
+import com.dompetjatah.app.ui.Icon
+import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.Radius
+import com.dompetjatah.app.ui.theme.Spacing
+
+/** One option in a custom select. */
+data class SelectOption(val value: String, val label: String)
+
+/**
+ * The custom select the web app used everywhere instead of a native `<select>`.
+ *
+ * Rendered as an inline menu under the trigger so it can never be clipped by a
+ * scrolling dialog, which is the bug `positionFloatingMenu` existed to fix.
+ */
+@Composable
+fun SelectField(
+    value: String,
+    options: List<SelectOption>,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    ariaLabel: String = "",
+) {
+    val colors = AppTheme.colors
+    var open by remember { mutableStateOf(false) }
+    val current = options.firstOrNull { it.value == value } ?: options.firstOrNull()
+    Column(modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(Radius.control))
+                .background(colors.field)
+                .border(1.dp, if (open) colors.green else colors.fieldLine, RoundedCornerShape(Radius.control))
+                .clickable(role = Role.DropdownList) { open = !open }
+                .padding(horizontal = Spacing.s3)
+                .semantics { if (ariaLabel.isNotEmpty()) contentDescription = ariaLabel },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = current?.label ?: "",
+                modifier = Modifier.weight(1f),
+                style = AppTheme.typography.foot,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(
+                AppIcon.Chevron,
+                size = 15.dp,
+                color = colors.muted,
+                modifier = Modifier.padding(start = Spacing.s2),
+            )
+        }
+        if (open) {
+            Column(
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 244.dp)
+                    .clip(RoundedCornerShape(Radius.control))
+                    .background(colors.field)
+                    .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.control))
+                    .verticalScroll(rememberScrollState())
+                    .padding(5.dp),
+            ) {
+                for (option in options) {
+                    val selected = option.value == value
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(Radius.small))
+                            .background(if (selected) colors.greenPale else colors.field)
+                            .clickable { open = false; onSelect(option.value) }
+                            .padding(horizontal = Spacing.s3),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = option.label,
+                            modifier = Modifier.weight(1f),
+                            style = AppTheme.typography.foot,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) colors.green else colors.text2,
+                        )
+                        if (selected) Icon(AppIcon.Check, size = 15.dp, color = colors.green)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The chip group used for transaction categories. */
+@Composable
+fun CategoryChips(
+    options: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = AppTheme.colors
+    androidx.compose.foundation.layout.FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+    ) {
+        for (option in options) {
+            val active = option == selected
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(Radius.pill.let { RoundedCornerShape(it) })
+                    .background(if (active) colors.greenPale else colors.field)
+                    .border(
+                        1.dp,
+                        if (active) colors.greenLine else colors.line,
+                        RoundedCornerShape(Radius.pill),
+                    )
+                    .clickable { onSelect(option) }
+                    .padding(horizontal = Spacing.s3),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = option,
+                    style = AppTheme.typography.foot,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (active) colors.green else colors.text2,
+                )
+            }
+        }
+    }
+}
+
+/** Label above a form control, matching `.form-stack > label`. */
+@Composable
+fun FieldLabel(text: String, modifier: Modifier = Modifier, optional: String? = null) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = AppTheme.colors.text2)
+        if (optional != null) {
+            Text(
+                text = " $optional",
+                style = AppTheme.typography.foot,
+                color = AppTheme.colors.text4,
+            )
+        }
+    }
+}
+
+/** Segmented three-way choice: the report period and the theme picker. */
+@Composable
+fun SegmentedChoice(
+    options: List<SelectOption>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = AppTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.control))
+            .background(colors.surface3)
+            .padding(Spacing.s1),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+    ) {
+        for (option in options) {
+            val active = option.value == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(Radius.small))
+                    .background(if (active) colors.field else colors.surface3)
+                    .clickable { onSelect(option.value) }
+                    .padding(horizontal = Spacing.s2),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = option.label,
+                    style = AppTheme.typography.foot,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (active) colors.green else colors.text3,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}

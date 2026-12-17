@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto-capture data is excluded from every backup mechanism. Notification-derived
+  content is sensitive and must stay on the device it was captured on.
+-->
+<full-backup-content>
+    <exclude domain="database" path="auto_capture.db" />
+    <exclude domain="database" path="auto_capture.db-journal" />
+    <exclude domain="database" path="auto_capture.db-wal" />
+    <exclude domain="database" path="auto_capture.db-shm" />
+    <exclude domain="sharedpref" path="auto_capture_prefs.xml" />
+</full-backup-content>

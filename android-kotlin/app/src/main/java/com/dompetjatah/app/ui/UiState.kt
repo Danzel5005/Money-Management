@@ -1,0 +1,199 @@
+package com.dompetjatah.app.ui
+
+import com.dompetjatah.app.domain.AppState
+import com.dompetjatah.app.domain.WalletsBudget
+
+/** The four pages, in swipe order. */
+enum class View(val title: String, val icon: AppIcon) {
+    Home("Beranda", AppIcon.Home),
+    Inbox("Konfirmasi", AppIcon.Bell),
+    Calendar("Kalender", AppIcon.Calendar),
+    Reports("Laporan", AppIcon.Chart),
+}
+
+/** Which sheet is open. Mirrors `ui.modalType` in the web app. */
+sealed class Sheet {
+    data object TransactionChoice : Sheet()
+    data class TransactionEntry(
+        val editingId: String? = null,
+        val entryType: String = "expense",
+        val prefillAmount: Long? = null,
+        val prefillCategory: String? = null,
+        val prefillNote: String? = null,
+        val captureId: String? = null,
+    ) : Sheet()
+
+    data class Transfer(val editingId: String? = null) : Sheet()
+    data object Wallets : Sheet()
+    data class WalletForm(val editingId: String? = null) : Sheet()
+    data class Categories(val type: String = "expense") : Sheet()
+    data class CategoryForm(val type: String = "expense", val editingName: String? = null) : Sheet()
+    data object GreetingEdit : Sheet()
+    data object Backup : Sheet()
+    data object AutoCaptureSettings : Sheet()
+    data object ParserTest : Sheet()
+    data class Confirmation(
+        val title: String,
+        val message: String,
+        val confirmLabel: String,
+        val danger: Boolean,
+        val action: ConfirmAction,
+    ) : Sheet()
+
+    data class TimePicker(val target: String, val key: String, val time: String) : Sheet()
+}
+
+sealed class ConfirmAction {
+    data class DeleteExpense(val id: String) : ConfirmAction()
+    data class DeleteTransfer(val id: String) : ConfirmAction()
+    data class DeleteWallet(val id: String) : ConfirmAction()
+    data class DeleteCategory(val type: String, val name: String) : ConfirmAction()
+    data object DeletePendingCaptures : ConfirmAction()
+    data class RestoreBackup(val raw: String) : ConfirmAction()
+}
+
+/** Everything the screens need that is not persisted. Rebuilt each launch. */
+data class UiState(
+    val ready: Boolean = false,
+    val state: AppState = AppState(),
+    val budget: WalletsBudget? = null,
+    val view: View = View.Home,
+    val sheet: Sheet? = null,
+    val sheetVisible: Boolean = false,
+    val toast: Toast? = null,
+    val todayKey: String = "",
+    val calendarYear: Int = 0,
+    val calendarMonth: Int = 0,
+    val selectedDate: String? = null,
+    val showWalletBalances: Boolean = false,
+    val reportPeriod: String = "week",
+    val reportType: String = "all",
+    val reportRange: String = "month",
+    val reportFrom: String = "",
+    val reportTo: String = "",
+    val listLimit: Int = 30,
+    val notificationPermission: Boolean = false,
+    val autoCapture: AutoCaptureUi = AutoCaptureUi(),
+    val saveFailed: Boolean = false,
+    val theme: String = "system",
+    val font: String = "md",
+    val addTimeDraft: String = "12:00",
+    val timePicker: Sheet.TimePicker? = null,
+    val migrationFailed: String? = null,
+) {
+    val wallets: List<com.dompetjatah.app.domain.Wallet> get() = state.wallets
+    val expenses: List<com.dompetjatah.app.domain.Entry> get() = state.expenses
+    val needsSetup: Boolean get() = ready && state.wallets.isEmpty()
+    val fontScale: Float
+        get() = (com.dompetjatah.app.data.AppearancePrefs.FONT_SCALES[font] ?: 1.0).toFloat()
+}
+
+data class Toast(val message: String, val undo: Boolean = false, val id: Long = 0)
+
+/** The Konfirmasi page's five states, mirroring `renderAutoCaptureView`. */
+data class AutoCaptureUi(
+    val loading: Boolean = false,
+    val loaded: Boolean = false,
+    val transactions: List<PendingCaptureRow> = emptyList(),
+    val permissionGranted: Boolean = false,
+    val rawLogging: Boolean = false,
+    val apps: List<MonitoredAppRow> = emptyList(),
+    val pendingCount: Int = 0,
+    val error: String = "",
+) {
+    val enabledApps: List<MonitoredAppRow> get() = apps.filter { it.enabled }
+}
+
+data class PendingCaptureRow(
+    val id: String,
+    val sourcePackage: String,
+    val amount: Long,
+    val type: String,
+    val merchant: String?,
+    val suggestedCategory: String?,
+    val postedAt: Long,
+    val confidence: Int,
+    val possibleDuplicate: Boolean,
+) {
+    fun provider(): CaptureProvider =
+        CAPTURE_PROVIDERS.firstOrNull { it.packageName == sourcePackage }
+            ?: CaptureProvider(sourcePackage, "Aplikasi", "?", "lain")
+
+    fun confidenceLabel(): String = when {
+        confidence >= 80 -> "Yakin"
+        confidence >= 60 -> "Cukup yakin"
+        else -> "Perlu dicek"
+    }
+
+    fun dayKey(): String = com.dompetjatah.app.domain.Dates.key(
+        java.util.Calendar.getInstance().apply { timeInMillis = postedAt },
+    )
+}
+
+data class MonitoredAppRow(val packageName: String, val label: String, val enabled: Boolean)
+
+data class CaptureProvider(
+    val packageName: String,
+    val label: String,
+    val initial: String,
+    val tone: String,
+)
+
+/** Same nine providers, same order, same tones as `auto-capture.js`. */
+val CAPTURE_PROVIDERS = listOf(
+    CaptureProvider("com.gojek.gopay", "GoPay", "G", "gopay"),
+    CaptureProvider("ovo.id", "OVO", "O", "ovo"),
+    CaptureProvider("id.dana", "DANA", "D", "dana"),
+    CaptureProvider("com.shopeepay.id", "ShopeePay", "S", "shopeepay"),
+    CaptureProvider("com.bca", "BCA mobile", "B", "bca"),
+    CaptureProvider("com.bca.mybca.omni.android", "myBCA", "B", "bca"),
+    CaptureProvider("id.bmri.livin", "Livin' by Mandiri", "L", "livin"),
+    CaptureProvider("id.co.bri.brimo", "BRImo", "R", "brimo"),
+    CaptureProvider("com.jago.digitalBanking", "Jago", "J", "jago"),
+)
+
+/** Inbox grouping and totals, ported from `auto-capture.js`. */
+object InboxRules {
+    fun dayKey(timestamp: Long): String = com.dompetjatah.app.domain.Dates.key(
+        java.util.Calendar.getInstance().apply { timeInMillis = timestamp },
+    )
+
+    data class Group(val key: String, val label: String, val items: List<PendingCaptureRow>)
+
+    fun groupByDay(rows: List<PendingCaptureRow>, now: Long): List<Group> {
+        val today = dayKey(now)
+        val yesterday = dayKey(now - 24 * 60 * 60 * 1000)
+        val buckets = LinkedHashMap<String, MutableList<PendingCaptureRow>>()
+        for (row in rows) buckets.getOrPut(dayKey(row.postedAt)) { mutableListOf() }.add(row)
+        return buckets.keys.sortedDescending().map { key ->
+            Group(
+                key = key,
+                label = when (key) {
+                    today -> "Hari ini"
+                    yesterday -> "Kemarin"
+                    else -> key
+                },
+                items = buckets[key]!!.sortedByDescending { it.postedAt },
+            )
+        }
+    }
+
+    fun totals(rows: List<PendingCaptureRow>): Triple<Long, Long, Int> {
+        var incoming = 0L
+        var outgoing = 0L
+        for (row in rows) {
+            if (row.type == "income") incoming += row.amount else outgoing += row.amount
+        }
+        return Triple(incoming, outgoing, rows.size)
+    }
+
+    /** Bulk accept excludes suspected duplicates and low-confidence rows. */
+    fun eligibleForBulk(rows: List<PendingCaptureRow>, minimumConfidence: Int = 60): List<PendingCaptureRow> =
+        rows.filter { !it.possibleDuplicate && it.confidence >= minimumConfidence }
+
+    fun heldBack(rows: List<PendingCaptureRow>, minimumConfidence: Int = 60): List<PendingCaptureRow> =
+        rows.filter { it.possibleDuplicate || it.confidence < minimumConfidence }
+
+    fun signedAmount(row: PendingCaptureRow): String =
+        (if (row.type == "income") "+" else "-") + com.dompetjatah.app.domain.Money.formatRupiah(row.amount)
+}

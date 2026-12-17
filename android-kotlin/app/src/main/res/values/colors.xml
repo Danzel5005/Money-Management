@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the app background so the window behind the first Compose frame
+         is already the right colour instead of white. -->
+    <color name="body">#F6F7F4</color>
+</resources>

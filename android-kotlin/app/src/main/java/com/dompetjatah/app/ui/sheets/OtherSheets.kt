@@ -1,0 +1,448 @@
+package com.dompetjatah.app.ui.sheets
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.dompetjatah.app.backup.Backup
+import com.dompetjatah.app.domain.DEFAULT_GREETING_FOOTER
+import com.dompetjatah.app.domain.DEFAULT_GREETING_HEADER
+import com.dompetjatah.app.domain.Money
+import com.dompetjatah.app.ui.AppIcon
+import com.dompetjatah.app.ui.AutoCaptureUi
+import com.dompetjatah.app.ui.CAPTURE_PROVIDERS
+import com.dompetjatah.app.ui.ConfirmAction
+import com.dompetjatah.app.ui.Icon
+import com.dompetjatah.app.ui.MonitoredAppRow
+import com.dompetjatah.app.ui.Sheet
+import com.dompetjatah.app.ui.UiState
+import com.dompetjatah.app.ui.components.AppTextField
+import com.dompetjatah.app.ui.components.DangerButton
+import com.dompetjatah.app.ui.components.FieldLabel
+import com.dompetjatah.app.ui.components.FormError
+import com.dompetjatah.app.ui.components.OutlineButton
+import com.dompetjatah.app.ui.components.PrimaryButton
+import com.dompetjatah.app.ui.components.SettingsActionButton
+import com.dompetjatah.app.ui.components.ToggleSwitch
+import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.Radius
+import com.dompetjatah.app.ui.theme.Spacing
+
+/** KONFIRMASI: the destructive action prompt, ported from `renderConfirmation`. */
+@Composable
+fun ConfirmationSheet(sheet: Sheet.Confirmation, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    SheetScaffold(sheet.title, "KONFIRMASI", onDismiss = onDismiss) {
+        Text(
+            sheet.message,
+            style = AppTheme.typography.foot,
+            color = AppTheme.colors.text4,
+        )
+        Spacer(Modifier.height(Spacing.s5))
+        SheetActions {
+            OutlineButton("Batal", onDismiss, Modifier.weight(1f))
+            if (sheet.danger) {
+                DangerButton(sheet.confirmLabel, onConfirm, Modifier.weight(1f))
+            } else {
+                PrimaryButton(sheet.confirmLabel, onConfirm, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Teks sambutan, ported from `renderGreetingModal`. */
+@Composable
+fun GreetingSheet(
+    state: com.dompetjatah.app.domain.AppState,
+    onDismiss: () -> Unit,
+    onSave: (header: String, footer: String) -> Unit,
+    onReset: () -> Unit,
+) {
+    var header by remember { mutableStateOf(state.greeting.header) }
+    var footer by remember { mutableStateOf(state.greeting.footer) }
+
+    SheetScaffold("Teks sambutan", "BERANDA", onDismiss = onDismiss) {
+        FieldLabel("Header")
+        Spacer(Modifier.height(Spacing.s1))
+        AppTextField(header, { header = it }, placeholder = DEFAULT_GREETING_HEADER, maxLength = 60)
+        Spacer(Modifier.height(Spacing.s3))
+        FieldLabel("Footer")
+        Spacer(Modifier.height(Spacing.s1))
+        AppTextField(footer, { footer = it }, placeholder = DEFAULT_GREETING_FOOTER, maxLength = 120)
+        Spacer(Modifier.height(Spacing.s2))
+        Text(
+            "Kosongkan untuk memakai teks default.",
+            style = AppTheme.typography.foot,
+            color = AppTheme.colors.text4,
+        )
+        Spacer(Modifier.height(Spacing.s5))
+        SheetActions {
+            OutlineButton("Kembalikan ke default", onReset, Modifier.weight(1f))
+            PrimaryButton("Simpan", { onSave(header, footer) }, Modifier.weight(1f))
+        }
+    }
+}
+
+/**
+ * Backup catatan, ported from `renderBackupModal`.
+ *
+ * Summary first (counts, range, wallets), then the two actions. Restore reads
+ * the file, validates it, and only then asks for confirmation.
+ */
+@Composable
+fun BackupSheet(
+    state: com.dompetjatah.app.domain.AppState,
+    onDismiss: () -> Unit,
+    onDownload: () -> Unit,
+    onPickFile: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    val summary = Backup.summary(state)
+    val total = summary.total
+    val range = if (summary.firstDate == summary.lastDate) {
+        summary.firstDate
+    } else {
+        "${summary.firstDate} \u2013 ${summary.lastDate}"
+    }
+
+    SheetScaffold("Backup catatan", "BACKUP", onDismiss = onDismiss) {
+        SheetSection("Isi backup") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Jumlah catatan", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text3)
+                Text(
+                    Money.group(total.toLong()),
+                    style = AppTheme.typography.title.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    color = colors.ink,
+                )
+            }
+            if (total > 0) {
+                Spacer(Modifier.height(Spacing.s2))
+                Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))) {
+                    for ((count, tint) in listOf(
+                        summary.expense to colors.text3,
+                        summary.income to colors.green,
+                        summary.transfer to colors.blue,
+                    )) {
+                        if (count > 0) {
+                            Box(
+                                Modifier
+                                    .weight(count.toFloat())
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .background(tint),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(Spacing.s2))
+            BackupTypeRow("Pengeluaran", summary.expense, colors.text3)
+            BackupTypeRow("Pemasukan", summary.income, colors.green)
+            BackupTypeRow("Transfer", summary.transfer, colors.blue)
+            Spacer(Modifier.height(Spacing.s2))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Rentang tanggal", style = AppTheme.typography.foot, color = colors.text3)
+                Spacer(Modifier.weight(1f))
+                Text(range, style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.text2)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Dompet", style = AppTheme.typography.foot, color = colors.text3)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    summary.walletCount.toString(),
+                    style = AppTheme.typography.foot,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.text2,
+                )
+            }
+        }
+
+        SheetSection("Simpan dan pulihkan") {
+            PrimaryButton("Unduh file backup", onDownload)
+            Spacer(Modifier.height(Spacing.s2))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clip(RoundedCornerShape(Radius.control))
+                    .background(colors.field)
+                    .clickable(role = Role.Button, onClick = onPickFile)
+                    .padding(Spacing.s3),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            ) {
+                Box(
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(colors.greenPale),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(AppIcon.Arrow, size = 18.dp, color = colors.green)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Pulihkan dari file", style = AppTheme.typography.sub, fontWeight = FontWeight.SemiBold, color = colors.ink)
+                    Text(
+                        "Pilih file .json hasil backup sebelumnya.",
+                        style = AppTheme.typography.foot,
+                        color = colors.text3,
+                    )
+                }
+            }
+            SheetNote("Memulihkan akan mengganti catatan yang ada sekarang. Simpan file backup di tempat yang aman.")
+        }
+    }
+}
+
+@Composable
+private fun BackupTypeRow(label: String, count: Int, tint: Color) {
+    val colors = AppTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = Spacing.s1),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+    ) {
+        Box(Modifier.size(8.dp).clip(RoundedCornerShape(3.dp)).background(tint))
+        Text(label, modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text3)
+        Text(
+            count.toString(),
+            style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            color = colors.text2,
+        )
+    }
+}
+
+/**
+ * The custom time picker, ported from `renderTimePicker`.
+ *
+ * Two snapping columns, four presets, and the same "Pakai HH:mm" primary action.
+ * Placed inside the Atur sheet, which is where the web app rendered it.
+ */
+@Composable
+fun TimePickerPanel(
+    time: String,
+    onPick: (hour: String, minute: String) -> Unit,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    val hour = time.take(2)
+    val minute = time.takeLast(2)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.control))
+            .background(colors.surface2)
+            .padding(Spacing.s3),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                time,
+                modifier = Modifier.weight(1f),
+                style = AppTheme.typography.title.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = colors.ink,
+            )
+            Text("WIB", style = AppTheme.typography.foot, color = colors.muted)
+        }
+        Spacer(Modifier.height(Spacing.s2))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            TimeColumn("Jam", 24, hour, Modifier.weight(1f)) { onPick(it, minute) }
+            TimeColumn("Menit", 60, minute, Modifier.weight(1f)) { onPick(hour, it) }
+        }
+        Spacer(Modifier.height(Spacing.s2))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+            for (preset in listOf("06:00", "12:00", "18:00", "21:00")) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(Radius.small))
+                        .background(colors.field)
+                        .clickable { onPick(preset.take(2), preset.takeLast(2)) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(preset, style = AppTheme.typography.foot, color = colors.text2)
+                }
+            }
+        }
+        Spacer(Modifier.height(Spacing.s2))
+        SheetActions {
+            OutlineButton("Batal", onCancel, Modifier.weight(1f))
+            PrimaryButton("Pakai $time", onConfirm, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun TimeColumn(
+    label: String,
+    count: Int,
+    selected: String,
+    modifier: Modifier = Modifier,
+    onPick: (String) -> Unit,
+) {
+    val colors = AppTheme.colors
+    val state = rememberScrollState()
+    val index = selected.toIntOrNull() ?: 0
+    LaunchedEffect(selected) {
+        // Keep the chosen row under the thumb instead of jumping to the top.
+        state.animateScrollTo((index * 48 * 2).coerceAtMost(state.maxValue))
+    }
+    Column(modifier) {
+        Text(label, style = AppTheme.typography.foot, color = colors.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+                .clip(RoundedCornerShape(Radius.small))
+                .background(colors.field)
+                .verticalScroll(state),
+        ) {
+            for (value in 0 until count) {
+                val text = String.format(java.util.Locale.US, "%02d", value)
+                val active = text == selected
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .background(if (active) colors.greenPale else Color.Transparent)
+                        .clickable { onPick(text) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text,
+                        style = AppTheme.typography.body.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                        color = if (active) colors.green else colors.text2,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Notifikasi dipantau, ported from `renderAutoCaptureSettings`.
+ *
+ * Same permission block, same app list, same battery hint, same privacy switch.
+ */
+@Composable
+fun AutoCaptureSettingsSheet(
+    auto: AutoCaptureUi,
+    onDismiss: () -> Unit,
+    onOpenPermission: () -> Unit,
+    onToggleApp: (String) -> Unit,
+    onToggleRaw: (Boolean) -> Unit,
+    onOpenBattery: () -> Unit,
+    onOpenInbox: () -> Unit,
+    onDeletePending: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    val granted = auto.permissionGranted
+
+    SheetScaffold("Notifikasi dipantau", "PENGATURAN", onDismiss = onDismiss) {
+        SheetSection("Akses notifikasi") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Status izin", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
+                Text(
+                    if (granted) "Sudah diizinkan" else "Belum diizinkan",
+                    style = AppTheme.typography.foot,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (granted) colors.green else colors.warnInk,
+                )
+            }
+            SettingsActionButton(
+                if (granted) "Kelola akses notifikasi" else "Aktifkan akses notifikasi",
+                onOpenPermission,
+                Modifier.fillMaxWidth(),
+            )
+            SheetNote("${auto.pendingCount} transaksi menunggu konfirmasi.")
+            SettingsActionButton("Buka kotak konfirmasi", onOpenInbox, Modifier.fillMaxWidth())
+        }
+
+        SheetSection("Aplikasi dipantau") {
+            for (app in auto.apps) {
+                val provider = CAPTURE_PROVIDERS.firstOrNull { it.packageName == app.packageName }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                ) {
+                    Text(
+                        provider?.label ?: app.label,
+                        modifier = Modifier.weight(1f),
+                        style = AppTheme.typography.foot,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.ink,
+                    )
+                    ToggleSwitch(app.enabled, { onToggleApp(app.packageName) })
+                }
+            }
+        }
+
+        SheetSection("Daya tahan baterai") {
+            SheetNote(
+                "Beberapa ponsel menghentikan aplikasi di latar belakang. Jika transaksi tidak " +
+                    "muncul, izinkan Dompet Jatah berjalan tanpa batas baterai.",
+            )
+            Spacer(Modifier.height(Spacing.s1))
+            SettingsActionButton("Panduan baterai", onOpenBattery, Modifier.fillMaxWidth())
+        }
+
+        SheetSection("Privasi") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Simpan teks notifikasi mentah",
+                    modifier = Modifier.weight(1f),
+                    style = AppTheme.typography.foot,
+                    color = colors.text2,
+                )
+                ToggleSwitch(auto.rawLogging, { onToggleRaw(!auto.rawLogging) })
+            }
+            SheetNote(
+                "Mati secara default. Jika dinyalakan, teks disimpan maksimal 30 hari untuk " +
+                    "membantu pemeriksaan.",
+            )
+        }
+
+        Spacer(Modifier.height(Spacing.s3))
+        if (auto.pendingCount > 0) {
+            DangerButton(
+                "Hapus semua transaksi menunggu",
+                onDeletePending,
+                Modifier.fillMaxWidth(),
+                leading = { Icon(AppIcon.Trash, size = 17.dp, color = colors.red) },
+            )
+            Spacer(Modifier.height(Spacing.s2))
+        }
+        OutlineButton("Kembali", onBack, Modifier.fillMaxWidth())
+    }
+}

@@ -1,0 +1,173 @@
+# Data contract
+
+What is stored, where, in which shape, and what happens to it on update.
+
+The native build writes the **same JSON document** the Capacitor build wrote, so
+the two apps and their backups stay interchangeable. Nothing is renamed, no
+field is silently dropped, and every migration rule from the reference is applied
+unchanged.
+
+## Where data lives
+
+| Data | Capacitor build | Kotlin build | Notes |
+|---|---|---|---|
+| Main document | WebView localStorage `dompet-jatah-v1`, origin `https://localhost` | `filesDir/state/state.json` | Same JSON shape. |
+| Raw copy of the old document | — | `filesDir/migration/legacy-state.json` | Written before parsing; never deleted. |
+| Migration flag | — | `filesDir/state/migrated.flag` | Set only after a verified import. |
+| Theme | localStorage `dompet-jatah-theme` | SharedPreferences `dompet-jatah-appearance` → `theme` | Seeded once from the old value. |
+| Text size | localStorage `dompet-jatah-font` | SharedPreferences `dompet-jatah-appearance` → `font` | Seeded once from the old value. |
+| Auto-capture queue | SQLite `auto_capture.db` v2 | **unchanged** | Reused through the original Java classes; no schema change. |
+| Auto-capture settings | SharedPreferences `auto_capture_prefs` | **unchanged** | Reused as-is. |
+| Reminder snapshot | SharedPreferences `dompet-jatah-notifications` | **unchanged** | Reused as-is, so pending alarms keep working. |
+| Calendar reminder id | `dompet-jatah-calendar` | same file | Not required for correctness; the event is found by title. |
+
+`app_webview/` is never touched by the native build. It is what the migration
+reads and what makes "read failed" distinguishable from "fresh install".
+
+## The document
+
+```jsonc
+{
+  "wallets": [ Wallet ],
+  "expenses": [ Entry ],
+  "categories": { "expense": [String], "income": [String], "specialExpense": [String] },
+  "notifications": { "enabled": Boolean, "times": ["HH:mm"] },
+  "greeting": { "header": String, "footer": String },
+  "homeWalletId": String,      // wallet id or "all"
+  "reportWalletId": String,    // wallet id or "all"
+  "sidebarCollapsed": Boolean,
+  "selectedDate": String?      // only present when the user picked a day
+}
+```
+
+Any key not listed here is preserved verbatim and written back on save and on
+export. That is what lets a backup from a future build survive a round trip.
+
+### Wallet
+
+| Field | Type | Default | Rule |
+|---|---|---|---|
+| `id` | String | new UUID | Stable; a wallet's colour is hashed from it. |
+| `name` | String | "Dompet Utama" | 32 characters max in the form. |
+| `amount` | Long (rupiah) | required | Must be > 0 in the form; stored as given. |
+| `dailyAllowance` | Long? | null | null means "derive from `amount`/`periods`". Clamped at 0 on read. |
+| `startDate` | String? (`YYYY-MM-DD`) | today | Used by the legacy allowance maths. |
+| `periods` | Int | 0 | Only the legacy single-wallet shape has it. |
+| `mode` | String? | null | `"daily"` or `"monthly"`, legacy only. |
+
+Wallets added by the native build carry `id`, `name`, `amount`, `dailyAllowance`
+and `startDate` — the same fields the web build wrote.
+
+### Entry
+
+| Field | Type | Applies to | Rule |
+|---|---|---|---|
+| `id` | String | all | New UUID. |
+| `type` | `"expense"` \| `"income"` \| `"transfer"` | all | Anything else reads as `expense`. |
+| `walletId` | String? | expense, income | Absent on transfers. |
+| `fromWalletId` / `toWalletId` | String? | transfer | |
+| `amount` | Long (rupiah) | all | Integer rupiah. |
+| `fee` | Long? | transfer | `max(0, value)` on migration. |
+| `category` | String? | expense, income | `"Pemasukan"` becomes `"Lainnya"` on migration. |
+| `note` | String? | all | 80 characters max in the form. |
+| `date` | String (`YYYY-MM-DD`) | all | Device-local day. |
+| `time` | String? (`HH:mm`) | all | Device-local clock at recording time. |
+| `timestamp` | String (`YYYY-MM-DDTHH:mm:00`) | all | Sort key; never parsed for display. |
+| `linkedTransferId` | String? | the auto-created fee | Ties the fee to its transfer. |
+| `createdAt` | String? (ISO instant) | transfer | |
+
+### Categories
+
+`expense` and `income` keep their order; the chip row renders that order.
+`specialExpense` holds expense category names that do **not** count against the
+daily quota. Defaults are `Makanan, Transportasi, Belanja, Tagihan, Hiburan,
+Lainnya` and `Gaji, Bonus, Lainnya`.
+
+### Notifications
+
+`times` keeps only valid `HH:mm` values, de-duplicated and sorted; an empty or
+invalid list falls back to `10:00, 15:00, 19:00, 23:00`. `enabled` defaults to
+true.
+
+### Greeting
+
+Empty strings mean "use the default". Defaults are
+`Halo, tetap di jalur` and `Setiap keputusan kecil bikin uangmu bertahan lebih lama`.
+
+## Migration rules, applied in order
+
+Ported line for line from `migrateLegacyState` and `normaliseState`:
+
+1. If `wallets` is an array, every wallet keeps its fields; a wallet without an
+   `id` gets a new UUID.
+2. If the document has a single `wallet` object instead (the oldest shape), it
+   becomes `wallets: [{ id: "wallet-default", … }]` and its `dailyAllowance` is
+   derived when absent.
+3. Every entry gets a `type`: `income`, `transfer`, or `expense`.
+4. An income entry categorised `"Pemasukan"` becomes `"Lainnya"`.
+5. Every non-transfer entry gets a `walletId` (the first wallet when missing);
+   transfers lose theirs.
+6. A transfer's `fee` is coerced to a non-negative integer.
+7. `categories.expense` / `.income` fall back to the defaults when absent or
+   empty; `specialExpense` falls back to `[]`.
+8. `notifications.times` falls back to the four defaults; `greeting` to empty.
+9. `homeWalletId` / `reportWalletId` fall back to `"all"`.
+10. If any entry has a `linkedTransferId` and `Biaya Admin` is not a category, it
+    is added — this is what keeps an old transfer's fee visible.
+
+## Failure rules
+
+| Situation | Behaviour |
+|---|---|
+| No document, device never ran the old app | Onboarding. |
+| No document, `app_webview/` exists | **Recovery screen**, never onboarding: the old data may be unreadable, not absent. |
+| Legacy read throws, times out, or returns `null` | Recovery screen. |
+| Document exists but is not valid JSON | Recovery screen, with the raw file exportable. |
+| Document is valid but has no `expenses` array | Treated as onboarding (a theme-only document). |
+| Save fails | State stays on the previous value; a toast says storage failed. |
+| Restore backup fails | Current data untouched. |
+
+The recovery screen offers **"Coba lagi"** and **"Ekspor data mentah"**, and the
+raw bytes are never overwritten by the failure path.
+
+## Backup file
+
+`dompet-jatah-backup-YYYY-MM-DD.json`, validated by `src/backup.js`:
+
+```jsonc
+{
+  "app": "dompet-jatah",
+  "version": 1,
+  "createdAt": "2026-12-17T12:05:44.355Z",
+  "wallets": [ … ],
+  "expenses": [ … ],
+  "categories": { … },
+  "notifications": { … },
+  "greeting": { … },
+  "homeWalletId": "all",
+  "reportWalletId": "all",
+  "sidebarCollapsed": false
+}
+```
+
+- Field names and types are identical to the reference.
+- Unknown keys are preserved on import and re-exported.
+- Validation order and error strings are copied verbatim, including
+  "File backup dari versi aplikasi yang lebih baru." for `version > 1`.
+- `version` stays `1`. Theme, text size and auto-capture data are **not** in the
+  file; adding them would change the contract and needs sign-off.
+
+Verified both ways:
+
+- **Capacitor → Kotlin**: a file produced by `createBackup` imports and restores
+  (`BackupTest`, `DocumentRepositoryTest`).
+- **Kotlin → Capacitor**: a file produced by the native export is accepted by the
+  reference `parseBackup` and yields the same summary, types, amounts and times.
+
+## Money
+
+Every amount is a `Long` rupiah. The reference's `Math.floor` divisions are
+`Math.floorDiv` here, and the near-limit threshold is computed in `Double`
+because that is what the browser did (`333_333 * 0.8 = 266_666.4`, so
+`Math.ceil` is `266_667` — a test pins this). Source data was checked for
+non-integers: every stored amount on the reference device is an integer rupiah.
