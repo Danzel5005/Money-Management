@@ -9,6 +9,7 @@ import { toExpenseEntry } from "./auto-capture.js";
 import { renderInbox, renderOnboarding } from "./auto-capture-view.js";
 import { getWalletBalance } from "./budget.js";
 import { showToast } from "./dom.js";
+import { haptic } from "./interaction.js";
 import { askConfirmation, setView } from "./navigation.js";
 import { render } from "./repaint.js";
 import { acceptingCaptures, autoCapture, saveState, state, ui } from "./store.js";

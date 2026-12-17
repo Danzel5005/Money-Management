@@ -18,6 +18,13 @@ export function setView(view, motion = "") {
   render({ motion: motion || (VIEWS.indexOf(view) > previous ? "slide-in-right" : "slide-in-left") });
 }
 
+export function shiftCalendarMonth(delta) {
+  // Clamp the day to 1 so month arithmetic can never skip a month (31 Jan + 1 month).
+  const next = new Date(ui.calendarDate.getFullYear(), ui.calendarDate.getMonth() + delta, 1);
+  ui.calendarDate = next;
+  render({ motion: delta > 0 ? "month-next" : "month-prev" });
+}
+
 /** Shows the confirmation sheet; `action` decides what runs on confirm. */
 export function askConfirmation({ title, message, action, payload = {}, danger = false, confirmLabel }) {
   ui.confirmationAction = { title, message, action, payload, danger, confirmLabel };

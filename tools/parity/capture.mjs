@@ -1,4 +1,4 @@
-﻿// Captures deterministic DOM + screenshots of every screen/state before and after
+// Captures deterministic DOM + screenshots of every screen/state before and after
 // the refactor, so "no behaviour change" is provable rather than asserted.
 //
 // Usage: node tools/parity/capture.mjs <outDir>
@@ -194,7 +194,7 @@ const run = async () => {
     await tap(page, ".settings-button");
     await tap(page, '[data-action="open-time-picker"]');
     results.push(await snapshot(page, "modal-time-picker"));
-    await tap(page, '[data-action="close-time-picker"]');
+    await closeAll(page);
     await page.close();
   }
 
