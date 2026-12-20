@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -147,11 +148,11 @@ fun TransactionEntrySheet(
     val editing: Entry? = sheet.editingId?.let { id -> state.expenses.firstOrNull { it.id == id } }
     val entryType = editing?.type ?: sheet.entryType
     val categories = state.categories.forType(entryType)
-    var amount by remember(sheet) { mutableStateOf(Money.formatInput(editing?.amount ?: sheet.prefillAmount ?: 0L)) }
-    var walletId by remember(sheet) {
+    var amount by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(editing?.amount ?: sheet.prefillAmount ?: 0L)) }
+    var walletId by rememberSaveable(sheet) {
         mutableStateOf(editing?.walletId ?: state.wallets.firstOrNull()?.id ?: "")
     }
-    var category by remember(sheet) {
+    var category by rememberSaveable(sheet) {
         mutableStateOf(
             editing?.category
                 ?: sheet.prefillCategory?.takeIf { categories.contains(it) }
@@ -159,8 +160,8 @@ fun TransactionEntrySheet(
                 ?: "",
         )
     }
-    var note by remember(sheet) { mutableStateOf(editing?.note ?: sheet.prefillNote ?: "") }
-    var error by remember(sheet) { mutableStateOf("") }
+    var note by rememberSaveable(sheet) { mutableStateOf(editing?.note ?: sheet.prefillNote ?: "") }
+    var error by rememberSaveable(sheet) { mutableStateOf("") }
 
     val wallet = state.wallets.firstOrNull { it.id == walletId } ?: state.wallets.firstOrNull()
     val available = wallet?.let {

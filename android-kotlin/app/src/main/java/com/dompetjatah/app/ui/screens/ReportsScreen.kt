@@ -37,6 +37,8 @@ import com.dompetjatah.app.domain.getWalletDisplay
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.components.Card
+import com.dompetjatah.app.ui.components.DateField
+import com.dompetjatah.app.ui.components.TwoPane
 import com.dompetjatah.app.ui.components.EmptyInline
 import com.dompetjatah.app.ui.components.ExpenseList
 import com.dompetjatah.app.ui.components.Eyebrow
@@ -199,41 +201,46 @@ fun ReportsScreen(
         )
         Spacer(Modifier.height(Spacing.s3))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            StatCard("Pengeluaran \u00B7 $periodLabel", periodExpenses.sumOf { it.amount }, Modifier.weight(1f))
-            StatCard("Pemasukan \u00B7 $periodLabel", periodIncome.sumOf { it.amount }, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(Spacing.s3))
+        TwoPane(
+            gap = Spacing.s3,
+            first = {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    StatCard("Pengeluaran \u00B7 $periodLabel", periodExpenses.sumOf { it.amount }, Modifier.weight(1f))
+                    StatCard("Pemasukan \u00B7 $periodLabel", periodIncome.sumOf { it.amount }, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(Spacing.s3))
 
-        ChartCard(periodLabel, chartItems, maxChartValue, periodExpenses.sumOf { it.amount })
-        Spacer(Modifier.height(Spacing.s3))
+                ChartCard(periodLabel, chartItems, maxChartValue, periodExpenses.sumOf { it.amount })
+                Spacer(Modifier.height(Spacing.s3))
 
-        CategoryCard(categories)
-        Spacer(Modifier.height(Spacing.s3))
+                CategoryCard(categories)
+                Spacer(Modifier.height(Spacing.s3))
 
-        PerWalletCard(scopedWallets)
-        Spacer(Modifier.height(Spacing.s3))
+                PerWalletCard(scopedWallets)
+            },
+            second = {
+                ExportCard(
+                    range = ui.reportRange,
+                    from = ui.reportFrom,
+                    to = ui.reportTo,
+                    onSetRange = onSetRange,
+                    onExport = onExportPdf,
+                    onFrom = onFrom,
+                    onTo = onTo,
+                )
+                Spacer(Modifier.height(Spacing.s3))
 
-        ExportCard(
-            range = ui.reportRange,
-            from = ui.reportFrom,
-            to = ui.reportTo,
-            onSetRange = onSetRange,
-            onExport = onExportPdf,
-            onFrom = onFrom,
-            onTo = onTo,
-        )
-        Spacer(Modifier.height(Spacing.s3))
-
-        AllTransactionsCard(
-            visible = visible,
-            shown = shown,
-            type = ui.reportType,
-            onSelectType = onSelectType,
-            onLoadMore = onLoadMore,
-            ui = ui,
-            onAddTransaction = onAddTransaction,
-            onEditExpense = onEditExpense,
+                AllTransactionsCard(
+                    visible = visible,
+                    shown = shown,
+                    type = ui.reportType,
+                    onSelectType = onSelectType,
+                    onLoadMore = onLoadMore,
+                    ui = ui,
+                    onAddTransaction = onAddTransaction,
+                    onEditExpense = onEditExpense,
+                )
+            },
         )
     }
 }
@@ -284,7 +291,7 @@ private fun ChartCard(label: String, items: List<Pair<String, Long>>, maxValue: 
             modifier = Modifier
                 .fillMaxWidth()
                 .height(127.dp)
-                .horizontalScroll(rememberScrollState()),
+                .scrollsWhenNeeded(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -468,9 +475,10 @@ private fun ExportCard(
         )
         if (range == "custom") {
             Spacer(Modifier.height(Spacing.s2))
-            DateFieldRow("Dari", from, onFrom)
+            // Each end limits the other, so the range can never be inverted.
+            DateFieldRow("Dari", from, min = null, max = to, onValue = onFrom)
             Spacer(Modifier.height(Spacing.s2))
-            DateFieldRow("Sampai", to, onTo)
+            DateFieldRow("Sampai", to, min = from, max = null, onValue = onTo)
             Spacer(Modifier.height(Spacing.s1))
         }
         Spacer(Modifier.height(Spacing.s3))
@@ -478,19 +486,17 @@ private fun ExportCard(
     }
 }
 
-/** A plain YYYY-MM-DD field: the web app used `<input type="date">` here. */
 @Composable
-private fun DateFieldRow(label: String, value: String, onValue: (String) -> Unit) {
-    val colors = AppTheme.colors
+private fun DateFieldRow(label: String, value: String, min: String?, max: String?, onValue: (String) -> Unit) {
     Column {
-        Text(label, style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.text2)
-        Spacer(Modifier.height(Spacing.s1))
-        com.dompetjatah.app.ui.components.AppTextField(
-            value = value,
-            onValueChange = onValue,
-            placeholder = "YYYY-MM-DD",
-            maxLength = 10,
+        Text(
+            label,
+            style = AppTheme.typography.foot,
+            fontWeight = FontWeight.SemiBold,
+            color = AppTheme.colors.text2,
         )
+        Spacer(Modifier.height(Spacing.s1))
+        DateField(value = value, onValue = onValue, label = "$label tanggal", min = min, max = max)
     }
 }
 
@@ -529,7 +535,7 @@ private fun AllTransactionsCard(
         Row(
             Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .scrollsWhenNeeded(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         ) {
             for ((value, label) in listOf(
@@ -574,4 +580,9 @@ private fun AllTransactionsCard(
     }
 }
 
-private fun UiState.setReportDates(from: String, to: String) = Unit
+/** Sideways scroll that leaves the swipe to the pager when everything already fits. */
+@Composable
+private fun Modifier.scrollsWhenNeeded(): Modifier {
+    val state = rememberScrollState()
+    return horizontalScroll(state, enabled = state.maxValue > 0)
+}

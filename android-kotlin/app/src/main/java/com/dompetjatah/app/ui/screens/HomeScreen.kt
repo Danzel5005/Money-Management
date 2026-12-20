@@ -1,6 +1,5 @@
 package com.dompetjatah.app.ui.screens
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +40,8 @@ import com.dompetjatah.app.ui.components.rememberCounted
 import com.dompetjatah.app.ui.components.EmptyInline
 import com.dompetjatah.app.ui.components.ExpenseList
 import com.dompetjatah.app.ui.components.Eyebrow
+import com.dompetjatah.app.ui.components.StackFrame
+import com.dompetjatah.app.ui.components.TwoPane
 import com.dompetjatah.app.ui.components.WalletStack
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Radius
@@ -63,8 +66,7 @@ fun HomeScreen(
     onExpandStack: () -> Unit,
     onPickWallet: (String) -> Unit,
     modifier: Modifier = Modifier,
-    scrollState: ScrollState? = null,
-    viewportTop: () -> Float = { 0f },
+    stack: StackFrame? = null,
 ) {
     val state = ui.state
     val budget = ui.budget ?: return
@@ -95,52 +97,62 @@ fun HomeScreen(
             Spacer(Modifier.height(Spacing.s4))
         }
 
-        BalanceCard(
-            totalBalance = budget.totalBalance,
-            remainingDays = budget.remainingDays,
-            walletCount = allWallets.size,
-            expectedExhaustionDate = Dates.short(budget.expectedExhaustionDate),
-            spentPercent = spentPercent,
-        )
+        // Side by side in landscape: the summary on the left, the lists on the right.
+        TwoPane(
+            gap = Spacing.s4,
+            first = {
+                BalanceCard(
+                    // Above the wallet stack in z-order, and the line it may not cross.
+                    modifier = Modifier
+                        .zIndex(1f)
+                        .onGloballyPositioned { card ->
+                            stack?.topOf(card)?.let { stack.balanceBottom = it + card.size.height }
+                        },
+                    totalBalance = budget.totalBalance,
+                    remainingDays = budget.remainingDays,
+                    walletCount = allWallets.size,
+                    expectedExhaustionDate = Dates.short(budget.expectedExhaustionDate),
+                    spentPercent = spentPercent,
+                )
 
-        Spacer(Modifier.height(Spacing.s4))
+                Spacer(Modifier.height(Spacing.s4))
 
-        WalletStack(
-            wallets = allWallets,
-            homeWalletId = state.homeWalletId,
-            expanded = ui.showWalletBalances,
-            onOpen = onExpandStack,
-            onPick = onPickWallet,
-            scrollState = scrollState,
-            viewportTop = viewportTop,
-        )
+                WalletStack(
+                    wallets = allWallets,
+                    homeWalletId = state.homeWalletId,
+                    expanded = ui.showWalletBalances,
+                    onOpen = onExpandStack,
+                    onPick = onPickWallet,
+                    frame = stack,
+                )
+            },
+            second = {
+                RecentCard(
+                    title = "Pengeluaran terbaru",
+                    entries = recentExpenses,
+                    ui = ui,
+                    emptyTitle = "Belum ada pengeluaran",
+                    emptySubtitle = "Catat yang pertama, biar jatahmu terpantau.",
+                    emptyAction = "Catat pengeluaran pertama",
+                    onEmptyAction = onOpenExpense,
+                    onViewAll = onOpenReports,
+                    onEdit = onEditExpense,
+                )
 
-        Spacer(Modifier.height(Spacing.s4))
+                Spacer(Modifier.height(Spacing.s3))
 
-        RecentCard(
-            title = "Pengeluaran terbaru",
-            entries = recentExpenses,
-            ui = ui,
-            emptyTitle = "Belum ada pengeluaran",
-            emptySubtitle = "Catat yang pertama, biar jatahmu terpantau.",
-            emptyAction = "Catat pengeluaran pertama",
-            onEmptyAction = onOpenExpense,
-            onViewAll = onOpenReports,
-            onEdit = onEditExpense,
-        )
-
-        Spacer(Modifier.height(Spacing.s3))
-
-        RecentCard(
-            title = "Pemasukan terbaru",
-            entries = recentIncome,
-            ui = ui,
-            emptyTitle = "Belum ada pemasukan",
-            emptySubtitle = "Pemasukan yang kamu catat akan tampil di sini.",
-            emptyAction = "Catat pemasukan pertama",
-            onEmptyAction = onOpenIncome,
-            onViewAll = onOpenReports,
-            onEdit = onEditExpense,
+                RecentCard(
+                    title = "Pemasukan terbaru",
+                    entries = recentIncome,
+                    ui = ui,
+                    emptyTitle = "Belum ada pemasukan",
+                    emptySubtitle = "Pemasukan yang kamu catat akan tampil di sini.",
+                    emptyAction = "Catat pemasukan pertama",
+                    onEmptyAction = onOpenIncome,
+                    onViewAll = onOpenReports,
+                    onEdit = onEditExpense,
+                )
+            },
         )
     }
 }
@@ -253,6 +265,7 @@ private fun OverBudgetLine(name: String, days: Int, color: Color) {
 /** The green hero card: total balance, coverage, wallets, expected date, progress. */
 @Composable
 private fun BalanceCard(
+    modifier: Modifier,
     totalBalance: Long,
     remainingDays: Int,
     walletCount: Int,
@@ -261,7 +274,7 @@ private fun BalanceCard(
 ) {
     val colors = AppTheme.colors
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 178.dp)
             .clip(RoundedCornerShape(Radius.group))

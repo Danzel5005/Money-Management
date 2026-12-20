@@ -32,6 +32,22 @@ class AppearancePrefs(context: Context) {
             prefs.edit().putString(KEY_FONT, if (FONT_SCALES.containsKey(value)) value else "md").apply()
         }
 
+    /** Custom navigation icon of one page; null means the built-in one. */
+    fun navIconPath(view: String): String? = prefs.getString(KEY_NAV_ICON + view, null)
+
+    fun setNavIconPath(view: String, path: String?) {
+        val editor = prefs.edit()
+        if (path == null) editor.remove(KEY_NAV_ICON + view) else editor.putString(KEY_NAV_ICON + view, path)
+        editor.apply()
+    }
+
+    /** True paints the icon in the bar's own colour, false keeps the picture's. */
+    fun navIconThemed(view: String): Boolean = prefs.getBoolean(KEY_NAV_THEMED + view, true)
+
+    fun setNavIconThemed(view: String, themed: Boolean) {
+        prefs.edit().putBoolean(KEY_NAV_THEMED + view, themed).apply()
+    }
+
     /** Seeded from the migrated localStorage values on first run only. */
     fun seedIfAbsent(theme: String?, font: String?) {
         val editor = prefs.edit()
@@ -43,6 +59,8 @@ class AppearancePrefs(context: Context) {
     companion object {
         private const val KEY_THEME = "theme"
         private const val KEY_FONT = "font"
+        private const val KEY_NAV_ICON = "nav-icon-"
+        private const val KEY_NAV_THEMED = "nav-icon-themed-"
 
         val FONT_SCALES = linkedMapOf("xs" to 0.85, "sm" to 0.93, "md" to 1.0, "lg" to 1.12, "xl" to 1.25)
     }

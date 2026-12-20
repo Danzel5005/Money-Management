@@ -2,12 +2,15 @@ package com.dompetjatah.app.ui
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dompetjatah.app.backup.Backup
 import com.dompetjatah.app.data.AppearancePrefs
 import com.dompetjatah.app.data.DocumentRepository
 import com.dompetjatah.app.data.DocumentStore
+import com.dompetjatah.app.data.NavIconStore
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Categories
 import com.dompetjatah.app.domain.DEFAULT_GREETING_HEADER
@@ -30,6 +33,7 @@ import com.dompetjatah.app.domain.newId
 import com.dompetjatah.app.migration.LegacyLocalStorage
 import com.dompetjatah.app.native.PdfExporter
 import com.dompetjatah.app.native.Reminders
+import com.dompetjatah.app.ui.components.CustomNavIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +56,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val store = DocumentStore(application)
     private val repository = DocumentRepository(store)
     private val appearance = AppearancePrefs(application)
+    private val navIcons = NavIconStore(application, appearance)
 
     private val _ui = MutableStateFlow(
         UiState(
@@ -68,6 +73,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch { start() }
+        viewModelScope.launch { refreshNavIcons() }
     }
 
     // -----------------------------------------------------------------------
@@ -168,12 +174,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         refreshTodayIfNeeded()
     }
 
-    fun shiftView(direction: Int) {
-        val views = View.entries
-        val index = views.indexOf(_ui.value.view)
-        val next = (index + direction).coerceIn(0, views.lastIndex)
-        if (next == index) return
-        setView(views[next])
+    fun setSidebarCollapsed(collapsed: Boolean) {
+        repository.setSidebarCollapsed(collapsed)
+        _ui.update { it.copy(state = repository.current(), saveFailed = repository.saveFailed) }
     }
 
     fun shiftCalendarMonth(delta: Int) {
@@ -279,9 +282,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(timePicker = Sheet.TimePicker(target, key, time)) }
     }
 
-    fun pickTime(hour: String, minute: String) {
-        val picker = _ui.value.timePicker ?: return
-        _ui.update { it.copy(timePicker = picker.copy(time = "$hour:$minute")) }
+    // Each wheel changes only its own half, read from the current state. Passing the
+    // pair let a wheel write back the other half as it was when the picker opened.
+    fun pickHour(hour: Int) = editPickedTime { Dates.withHour(it, hour) }
+
+    fun pickMinute(minute: Int) = editPickedTime { Dates.withMinute(it, minute) }
+
+    private fun editPickedTime(change: (String) -> String) {
+        _ui.update { state ->
+            state.copy(timePicker = state.timePicker?.let { it.copy(time = change(it.time)) })
+        }
     }
 
     fun applyTimePicker() {
@@ -532,9 +542,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             input.fromWalletId, input.toWalletId, input.amount, input.fee,
         )
         if (validation.isNotEmpty()) return validation
-        val effectEntries = state.expenses.filter {
-            it.id != input.editingId && it.linkedTransferId != input.editingId
-        }
+        val effectEntries = com.dompetjatah.app.domain.entriesExcludingTransfer(state.expenses, input.editingId)
         val balances = getTransferBalances(
             state.wallets, effectEntries, input.fromWalletId, input.toWalletId, input.amount, input.fee,
         )
@@ -911,6 +919,38 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setFont(font: String) {
         appearance.font = font
         _ui.update { it.copy(font = appearance.font) }
+    }
+
+    fun setNavIcon(view: View, source: Uri) {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { navIcons.save(view.iconKey, source) }
+            if (saved) refreshNavIcons()
+            toast(if (saved) "Ikon ${view.title} diperbarui." else "Gambar tidak dapat dibaca. Pilih gambar lain.")
+        }
+    }
+
+    fun resetNavIcon(view: View) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { navIcons.reset(view.iconKey) }
+            refreshNavIcons()
+        }
+    }
+
+    fun setNavIconThemed(view: View, themed: Boolean) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { appearance.setNavIconThemed(view.iconKey, themed) }
+            refreshNavIcons()
+        }
+    }
+
+    private suspend fun refreshNavIcons() {
+        val icons = withContext(Dispatchers.IO) {
+            View.entries.mapNotNull { view ->
+                val bitmap = navIcons.load(view.iconKey) ?: return@mapNotNull null
+                view to CustomNavIcon(bitmap.asImageBitmap(), appearance.navIconThemed(view.iconKey))
+            }.toMap()
+        }
+        _ui.update { it.copy(navIcons = icons) }
     }
 
     fun currentState(): AppState = repository.current()

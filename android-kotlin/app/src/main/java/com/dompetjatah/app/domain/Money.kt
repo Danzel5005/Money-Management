@@ -25,6 +25,21 @@ object Money {
 
     fun formatInput(value: String?): String = formatInput(parseInput(value))
 
+    /**
+     * Where the caret belongs in [formatted] after typing left it at [caret] in
+     * [typed]: behind the same number of digits, whatever separators moved.
+     */
+    fun caretAfterFormat(typed: String, caret: Int, formatted: String): Int {
+        val digitsAfter = typed.drop(caret).count { it in '0'..'9' }
+        var index = formatted.length
+        var seen = 0
+        while (index > 0 && seen < digitsAfter) {
+            index--
+            if (formatted[index] in '0'..'9') seen++
+        }
+        return index
+    }
+
     /** `parseCurrencyInput`: strips every non-digit. */
     fun parseInput(value: String?): Long {
         if (value == null) return 0L

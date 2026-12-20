@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
+import com.dompetjatah.app.domain.entriesExcludingTransfer
 import com.dompetjatah.app.domain.getTransferBalances
 import com.dompetjatah.app.domain.getWalletBalance
 import com.dompetjatah.app.domain.transferValidation
@@ -38,6 +40,7 @@ import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.Sheet
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.components.DangerButton
+import com.dompetjatah.app.ui.components.DateField
 import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.FormError
 import com.dompetjatah.app.ui.components.MoneyField
@@ -47,7 +50,6 @@ import com.dompetjatah.app.ui.components.SelectOption
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
-import java.util.Calendar
 import com.dompetjatah.app.ui.components.pressClickable
 
 /**
@@ -95,19 +97,18 @@ fun TransferSheet(
         return
     }
 
-    var fromId by remember(sheet) { mutableStateOf(editing?.fromWalletId ?: state.wallets[0].id) }
-    var toId by remember(sheet) {
+    var fromId by rememberSaveable(sheet) { mutableStateOf(editing?.fromWalletId ?: state.wallets[0].id) }
+    var toId by rememberSaveable(sheet) {
         mutableStateOf(editing?.toWalletId ?: state.wallets.firstOrNull { it.id != state.wallets[0].id }?.id ?: "")
     }
-    var amount by remember(sheet) { mutableStateOf(Money.formatInput(editing?.amount ?: 0L)) }
-    var fee by remember(sheet) { mutableStateOf(Money.formatInput(editing?.fee ?: 0L)) }
-    var date by remember(sheet) { mutableStateOf(editing?.date ?: Dates.key(Dates.now())) }
-    var note by remember(sheet) { mutableStateOf(editing?.note ?: "") }
-    var feeOpen by remember(sheet) { mutableStateOf((editing?.fee ?: 0L) > 0) }
-    var dateOpen by remember(sheet) { mutableStateOf(false) }
-    var error by remember(sheet) { mutableStateOf("") }
+    var amount by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(editing?.amount ?: 0L)) }
+    var fee by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(editing?.fee ?: 0L)) }
+    var date by rememberSaveable(sheet) { mutableStateOf(editing?.date ?: Dates.key(Dates.now())) }
+    var note by rememberSaveable(sheet) { mutableStateOf(editing?.note ?: "") }
+    var feeOpen by rememberSaveable(sheet) { mutableStateOf((editing?.fee ?: 0L) > 0) }
+    var error by rememberSaveable(sheet) { mutableStateOf("") }
 
-    val effectEntries = state.expenses.filter { it.id != sheet.editingId && it.linkedTransferId != sheet.editingId }
+    val effectEntries = entriesExcludingTransfer(state.expenses, sheet.editingId)
     val parsedAmount = Money.parseInput(amount)
     val parsedFee = Money.parseInput(fee)
     val balances = getTransferBalances(state.wallets, effectEntries, fromId, toId, parsedAmount, parsedFee)
@@ -210,34 +211,7 @@ fun TransferSheet(
 
         FieldLabel("Tanggal")
         Spacer(Modifier.height(Spacing.s1))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(Radius.small))
-                .background(colors.field)
-                .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.small))
-                .clickable { dateOpen = !dateOpen }
-                .padding(horizontal = Spacing.s3),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(AppIcon.Calendar, size = 17.dp, color = colors.text3)
-            Spacer(Modifier.size(Spacing.s2))
-            Text(
-                Dates.parseKey(date)?.let { Dates.long(it) } ?: date,
-                modifier = Modifier.weight(1f),
-                style = AppTheme.typography.body,
-                color = colors.ink,
-            )
-            Icon(AppIcon.Chevron, size = 16.dp, color = colors.text3)
-        }
-        if (dateOpen) {
-            Spacer(Modifier.height(Spacing.s2))
-            TransferDatePicker(date) {
-                date = it
-                dateOpen = false
-            }
-        }
+        DateField(value = date, onValue = { date = it }, label = "Tanggal transfer")
         Spacer(Modifier.height(Spacing.s3))
 
         FieldLabel("Catatan", optional = "(opsional)")
@@ -354,92 +328,5 @@ private fun QuickButton(label: String, modifier: Modifier = Modifier, onClick: (
         contentAlignment = Alignment.Center,
     ) {
         Text(label, style = AppTheme.typography.foot, color = colors.text2, maxLines = 1)
-    }
-}
-
-/** The themed date picker: a month grid, no native `<input type="date">`. */
-@Composable
-private fun TransferDatePicker(selected: String, onChoose: (String) -> Unit) {
-    val colors = AppTheme.colors
-    val selectedCalendar = Dates.parseKey(selected) ?: Dates.now()
-    var year by remember(selected) { mutableStateOf(selectedCalendar.get(Calendar.YEAR)) }
-    var month by remember(selected) { mutableStateOf(selectedCalendar.get(Calendar.MONTH)) }
-    val firstWeekday = Dates.weekdayIndex(Calendar.getInstance().apply { clear(); set(year, month, 1) })
-    val days = Dates.daysInMonth(year, month)
-    val prefix = String.format(java.util.Locale.US, "%04d-%02d", year, month + 1)
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.control))
-            .background(colors.surface2)
-            .border(1.dp, colors.line, RoundedCornerShape(Radius.control))
-            .padding(Spacing.s2),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(Radius.control))
-                    .clickable { if (month == 0) { month = 11; year -= 1 } else month -= 1 },
-                contentAlignment = Alignment.Center,
-            ) { Icon(AppIcon.Left, size = 17.dp, color = colors.text2) }
-            Text(
-                Dates.monthLabel(Calendar.getInstance().apply { clear(); set(year, month, 1) }),
-                modifier = Modifier.weight(1f),
-                style = AppTheme.typography.body,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.ink,
-                textAlign = TextAlign.Center,
-            )
-            Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(Radius.control))
-                    .clickable { if (month == 11) { month = 0; year += 1 } else month += 1 },
-                contentAlignment = Alignment.Center,
-            ) { Icon(AppIcon.Right, size = 17.dp, color = colors.text2) }
-        }
-        Row(Modifier.fillMaxWidth()) {
-            for (day in Dates.DAYS_SHORT) {
-                Text(
-                    day,
-                    modifier = Modifier.weight(1f),
-                    style = AppTheme.typography.foot,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.text4,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-        var cell = 0
-        var day = 0
-        val total = firstWeekday + days
-        while (cell < total) {
-            Row(Modifier.fillMaxWidth()) {
-                for (column in 0 until 7) {
-                    if (cell >= total || cell < firstWeekday) {
-                        Spacer(Modifier.weight(1f))
-                    } else {
-                        day += 1
-                        val key = "$prefix-" + String.format(java.util.Locale.US, "%02d", day)
-                        val active = key == selected
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(Radius.control))
-                                .then(if (active) Modifier.background(colors.greenPale) else Modifier)
-                                .clickable { onChoose(key) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                day.toString(),
-                                style = AppTheme.typography.body,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                color = if (active) colors.green else colors.text2,
-                            )
-                        }
-                    }
-                    cell += 1
-                }
-            }
-        }
     }
 }

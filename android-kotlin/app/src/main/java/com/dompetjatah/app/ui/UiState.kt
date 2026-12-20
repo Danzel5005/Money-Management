@@ -2,6 +2,7 @@ package com.dompetjatah.app.ui
 
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.WalletsBudget
+import com.dompetjatah.app.ui.components.CustomNavIcon
 
 /** The four pages, in swipe order. */
 enum class View(val title: String, val icon: AppIcon) {
@@ -9,6 +10,10 @@ enum class View(val title: String, val icon: AppIcon) {
     Inbox("Konfirmasi", AppIcon.Bell),
     Calendar("Kalender", AppIcon.Calendar),
     Reports("Laporan", AppIcon.Chart),
+    ;
+
+    /** File and preference name of this page's custom icon. */
+    val iconKey: String get() = name.lowercase(java.util.Locale.ROOT)
 }
 
 /** Which sheet is open. Mirrors `ui.modalType` in the web app. */
@@ -80,6 +85,8 @@ data class UiState(
     val addTimeDraft: String = "12:00",
     val timePicker: Sheet.TimePicker? = null,
     val migrationFailed: String? = null,
+    /** Decoded custom navigation icons; a page without one uses the built-in icon. */
+    val navIcons: Map<View, CustomNavIcon> = emptyMap(),
 ) {
     val wallets: List<com.dompetjatah.app.domain.Wallet> get() = state.wallets
     val expenses: List<com.dompetjatah.app.domain.Entry> get() = state.expenses

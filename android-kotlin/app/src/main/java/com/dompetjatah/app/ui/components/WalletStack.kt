@@ -21,9 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,9 +36,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,8 +71,7 @@ fun WalletStack(
     onOpen: () -> Unit,
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
-    scrollState: ScrollState? = null,
-    viewportTop: () -> Float = { 0f },
+    frame: StackFrame? = null,
 ) {
     if (wallets.isEmpty()) return
     val colors = AppTheme.colors
@@ -123,12 +123,11 @@ fun WalletStack(
                         )
                     }
                 }
-            } else if (multi && scrollState != null) {
+            } else if (multi && frame != null) {
                 ScrollWalletStack(
                     wallets = ordered,
                     front = front,
-                    scrollState = scrollState,
-                    viewportTop = viewportTop,
+                    frame = frame,
                     onOpen = onOpen,
                     onPick = onPick,
                 )
@@ -178,112 +177,133 @@ fun WalletStack(
 }
 
 /**
- * Scroll stack: each card pins under the top bar as the page scrolls and the
- * next card piles on top. Position, scale and dim are read inside
- * `graphicsLayer` / `draw`, so scrolling never recomposes. Translation stops at
- * the last card's offset so the stack releases and content below scrolls
- * normally. Max three layers are visible; deeper cards are hidden.
+ * Where the scroll stack lives: the page's scroll, the line under the top bar, and
+ * the balance card it must never cover.
+ *
+ * Positions are measured against the scrolling content itself, not the screen, so
+ * they are the same number at any scroll offset and cannot jump mid-fling.
+ */
+@Stable
+class StackFrame(val scroll: ScrollState) {
+    /** The page's content column; its top is scroll offset zero. */
+    var content: LayoutCoordinates? = null
+
+    /** Bottom of the top bar, in pixels from the top of the page. */
+    var barBottom by mutableFloatStateOf(0f)
+
+    /** Bottom of the "Total saldo" card, in content pixels. */
+    var balanceBottom by mutableFloatStateOf(Float.NEGATIVE_INFINITY)
+
+    fun topOf(child: LayoutCoordinates): Float? =
+        content?.takeIf { it.isAttached && child.isAttached }?.localPositionOf(child, Offset.Zero)?.y
+}
+
+/**
+ * Scroll stack: each card pins under the top bar as the page scrolls and the next
+ * card piles on top, leaving a strip with the covered card's name above it. At
+ * most two strips show. The geometry lives in [StackMath] and is read only inside
+ * `graphicsLayer` / draw, so scrolling never recomposes, and touches follow the
+ * cards because the layer moves their hit area too.
  */
 @Composable
 private fun ScrollWalletStack(
     wallets: List<WalletBudget>,
     front: WalletBudget,
-    scrollState: ScrollState,
-    viewportTop: () -> Float,
+    frame: StackFrame,
     onOpen: () -> Unit,
     onPick: (String) -> Unit,
 ) {
     val density = LocalDensity.current
     val gap = Spacing.s3
-    val gapPx = with(density) { gap.toPx() }
-    val peekPx = with(density) { 12.dp.toPx() }
-    // K = viewport top + stack content y; constant while only the content scrolls.
-    var stackK by remember { mutableFloatStateOf(Float.NaN) }
+    // Grows with the text so the name in the strip is never cut.
+    val peek = maxOf(16.dp, with(density) { AppTheme.typography.min.lineHeight.toDp() })
+    var stackTop by remember { mutableFloatStateOf(Float.NaN) }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cardHeight = maxWidth / 1.7f
-        val stride = with(density) { cardHeight.toPx() } + gapPx
-        val lastIndex = wallets.lastIndex
-        val hiddenBefore by remember(stride, lastIndex) {
-            derivedStateOf {
-                if (stackK.isNaN()) 0 else {
-                    val contentTop = stackK - viewportTop()
-                    val lastTop = contentTop + lastIndex * stride
-                    val s = scrollState.value.toFloat().coerceAtMost(lastTop)
-                    (((s - contentTop) / stride).toInt()).coerceIn(0, lastIndex) - 2
-                }
+        val math = remember(stackTop, cardHeight, peek, wallets.size, frame.barBottom, frame.balanceBottom, density) {
+            if (stackTop.isNaN()) null else with(density) {
+                val peekPx = peek.toPx()
+                StackMath(
+                    stackTop = stackTop,
+                    stride = (cardHeight + gap).toPx(),
+                    count = wallets.size,
+                    // Room for both strips between the bar and the front card.
+                    pin = frame.barBottom + Spacing.s2.toPx() + peekPx * StackMath.MAX_BEHIND,
+                    peek = peekPx,
+                    guardBottom = frame.balanceBottom,
+                )
             }
         }
         Column(
             Modifier
                 .fillMaxWidth()
-                .onGloballyPositioned { coords ->
-                    if (coords.isAttached) stackK = coords.positionInRoot().y + scrollState.value
-                },
+                .onGloballyPositioned { coords -> frame.topOf(coords)?.let { stackTop = it } },
         ) {
             wallets.forEachIndexed { index, wallet ->
                 val isFront = wallet.id == front.id
                 val display = getWalletDisplay(wallet)
-                val label = walletCardLabel(
-                    wallet,
-                    display,
-                    if (isFront) ". Ketuk untuk melihat semua dompet." else "",
-                )
+                val shape = RoundedCornerShape(Radius.group)
+                val covered = { math?.depth(index, frame.scroll.value.toFloat())?.coerceAtMost(1f) ?: 0f }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(cardHeight)
                         .zIndex(index.toFloat())
                         .graphicsLayer {
-                            val k = stackK
-                            val contentTop = if (k.isNaN()) 0f else k - viewportTop()
-                            val top = contentTop + index * stride
-                            val lastTop = contentTop + lastIndex * stride
-                            val s = scrollState.value.toFloat()
-                            val dy = (s - top).coerceIn(0f, (lastTop - top).coerceAtLeast(0f))
-                            val lvl = level(s.coerceAtMost(lastTop), top, stride)
-                            translationY = dy + peekPx * lvl
-                            val scale = 1f - 0.04f * lvl
+                            val m = math ?: return@graphicsLayer
+                            val scroll = frame.scroll.value.toFloat()
+                            translationY = m.translation(index, scroll)
+                            val scale = m.scale(index, scroll)
                             scaleX = scale
                             scaleY = scale
+                            alpha = m.alpha(index, scroll)
                             transformOrigin = TransformOrigin(0.5f, 0f)
+                            this.shape = shape
+                            clip = true
                         }
                         .drawWithContent {
-                            if (index <= hiddenBefore) return@drawWithContent
                             drawContent()
-                            val k = stackK
-                            val contentTop = if (k.isNaN()) 0f else k - viewportTop()
-                            val top = contentTop + index * stride
-                            val lastTop = contentTop + lastIndex * stride
-                            val lvl = level(scrollState.value.toFloat().coerceAtMost(lastTop), top, stride)
-                            if (lvl > 0f) drawRect(Color.Black, alpha = 0.07f * lvl)
+                            val dim = math?.dim(index, frame.scroll.value.toFloat()) ?: 0f
+                            if (dim > 0f) drawRect(Color.Black, alpha = dim)
                         },
                 ) {
-                    // Cards deeper than two layers are covered: skip them so TalkBack
-                    // and touch never reach them.
-                    if (index > hiddenBefore) {
-                        WalletCardFace(
-                            wallet = wallet,
-                            label = label,
-                            onClick = { if (isFront) onOpen() else onPick(wallet.id) },
+                    WalletCardFace(
+                        wallet = wallet,
+                        label = walletCardLabel(
+                            wallet,
+                            display,
+                            if (isFront) ". Ketuk untuk melihat semua dompet." else "",
+                        ),
+                        // The full content gives way to the strip as the card is covered.
+                        contentAlpha = { (1f - (covered() - 0.6f) / 0.3f).coerceIn(0f, 1f) },
+                        onClick = { if (isFront) onOpen() else onPick(wallet.id) },
+                    )
+                    if (index != wallets.lastIndex) {
+                        Text(
+                            text = wallet.name,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(peek)
+                                .graphicsLayer { alpha = ((covered() - 0.7f) / 0.3f).coerceIn(0f, 1f) }
+                                .clearAndSetSemantics { }
+                                .padding(horizontal = Spacing.s4),
+                            style = AppTheme.typography.min,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                if (index != lastIndex) Spacer(Modifier.height(gap))
+                if (index != wallets.lastIndex) Spacer(Modifier.height(gap))
             }
         }
     }
 }
 
-/**
- * Depth of a card under the pinned front: 0 when it is still in flow, up to 2
- * while it is covered. Past 2 the card is hidden (not composed).
- */
-private fun level(scroll: Float, top: Float, stride: Float): Float =
-    ((scroll - top) / stride).coerceIn(0f, 2f)
-
 @Composable
-private fun WalletCardFace(wallet: WalletBudget, label: String, onClick: () -> Unit) {
+private fun WalletCardFace(wallet: WalletBudget, label: String, contentAlpha: () -> Float, onClick: () -> Unit) {
     val display = getWalletDisplay(wallet)
     val face = walletFace(wallet.id)
     Column(
@@ -293,6 +313,7 @@ private fun WalletCardFace(wallet: WalletBudget, label: String, onClick: () -> U
             .background(Brush.linearGradient(listOf(face.first, face.second)))
             .pressClickable(onClick = onClick)
             .semantics { contentDescription = label }
+            .graphicsLayer { alpha = contentAlpha() }
             .padding(Spacing.s4),
     ) {
         Row(verticalAlignment = Alignment.Top) {

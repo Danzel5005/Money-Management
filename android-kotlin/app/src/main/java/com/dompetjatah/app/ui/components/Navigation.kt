@@ -8,20 +8,27 @@ import com.dompetjatah.app.ui.theme.Motion
 import com.dompetjatah.app.ui.theme.motionDuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import com.dompetjatah.app.domain.Money
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,12 +37,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
@@ -43,13 +52,12 @@ import com.dompetjatah.app.ui.View
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
-import kotlin.math.abs
 
 /**
  * Bottom navigation: four items, badge for pending captures.
  *
- * Same order, labels and icons as the web build. The bar is only shown in
- * portrait/compact widths, which is where the web app showed it too.
+ * Same order, labels and icons as the web build. In phone landscape ([compact])
+ * the bar is lower and puts the label beside the icon.
  */
 @Composable
 fun BottomNav(
@@ -57,16 +65,21 @@ fun BottomNav(
     pendingCount: Int,
     onSelect: (View) -> Unit,
     modifier: Modifier = Modifier,
+    icons: Map<View, CustomNavIcon> = emptyMap(),
+    height: Dp = 56.dp,
+    compact: Boolean = false,
+    insets: WindowInsets = WindowInsets(0),
 ) {
-    val colors = AppTheme.colors
     val reduce = LocalReduceMotion.current
     val haze = LocalHazeState.current
     val bar: @Composable () -> Unit = {
+        val colors = AppTheme.colors
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .height(56.dp),
+                .windowInsetsPadding(insets)
+                .height(height),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (view in View.entries) {
@@ -76,52 +89,54 @@ fun BottomNav(
                     animationSpec = tween(motionDuration(Motion.fast, reduce)),
                     label = "navTint",
                 )
+                val description = navLabel(view, pendingCount)
+                val icon: @Composable () -> Unit = {
+                    Box {
+                        NavIcon(view, icons[view], active, tint, if (compact) 20.dp else 25.dp)
+                        if (view == View.Inbox) NavBadge(pendingCount)
+                    }
+                }
+                val label: @Composable () -> Unit = {
+                    Text(
+                        text = view.title,
+                        style = AppTheme.typography.min,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = tint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(56.dp)
-                        .pointerInput(view) { detectTapGestures { onSelect(view) } }
-                        .semantics { contentDescription = view.title },
+                        .height(height)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                        ) { onSelect(view) }
+                        .semantics {
+                            contentDescription = description
+                            selected = active
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
-                    androidx.compose.foundation.layout.Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Box {
-                            Icon(
-                                view.icon,
-                                size = 25.dp,
-                                color = tint,
-                                strokeWidth = 1.6f,
-                            )
-                            if (view == View.Inbox && pendingCount > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(start = 14.dp)
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.red),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = if (pendingCount > 99) "99+" else pendingCount.toString(),
-                                        style = AppTheme.typography.min,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
+                    if (compact) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                        ) {
+                            icon()
+                            label()
                         }
-                        Text(
-                            text = view.title,
-                            style = AppTheme.typography.min,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                            color = tint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            icon()
+                            label()
+                        }
                     }
                 }
             }
@@ -132,26 +147,27 @@ fun BottomNav(
             hazeState = haze,
             shape = RoundedCornerShape(topStart = Radius.group, topEnd = Radius.group),
             modifier = modifier.fillMaxWidth(),
-            tint = colors.navBg,
+            tint = AppTheme.colors.navBg,
             blurRadius = 28,
             content = { bar() },
         )
     } else {
-        Box(modifier.background(colors.navBg)) { bar() }
+        Box(modifier.background(AppTheme.colors.navBg)) { bar() }
     }
 }
 
-/** The round add button, 51dp with a 17dp radius, sitting above the nav bar. */
+/** The round add button, sitting above the nav bar: 52dp, or 46dp in phone landscape. */
 @Composable
-fun AddFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AddFab(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 52.dp) {
     val colors = AppTheme.colors
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(com.dompetjatah.app.ui.theme.Motion.press), label = "fab")
     Box(
         modifier = modifier
             .scale(scale)
-            .size(52.dp)
-            .clip(RoundedCornerShape(17.dp))
+            .minimumInteractiveComponentSize()
+            .size(size)
+            .clip(RoundedCornerShape(size / 3))
             .background(colors.green)
             .pointerInput(Unit) {
                 detectTapGestures(
@@ -169,38 +185,6 @@ fun AddFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Icon(AppIcon.Plus, size = 24.dp, color = colors.actionInk)
     }
 }
-
-/**
- * Swipe left/right to change page, outside the calendar card.
- *
- * The gesture is claimed only after a clearly horizontal move, so vertical
- * scrolling and taps keep working.
- */
-fun Modifier.pageSwipe(
-    onSwipeLeft: () -> Unit,
-    onSwipeRight: () -> Unit,
-    minDistance: Float = 72f,
-): Modifier = this.pointerInput(onSwipeLeft, onSwipeRight) {
-    var dx = 0f
-    var claimed = false
-    detectHorizontalDragGestures(
-        onDragStart = { dx = 0f; claimed = false },
-        onHorizontalDrag = { change, amount ->
-            dx += amount
-            if (!claimed && abs(dx) > 24f) claimed = true
-            if (claimed) change.consume()
-        },
-        onDragEnd = {
-            if (claimed && abs(dx) >= minDistance) {
-                if (dx < 0) onSwipeLeft() else onSwipeRight()
-            }
-            dx = 0f
-            claimed = false
-        },
-        onDragCancel = { dx = 0f; claimed = false },
-    )
-}
-
 
 /** A single-line text field styled exactly like `.form-stack input`. */
 @Composable
@@ -250,6 +234,10 @@ fun MoneyField(
 ) {
     val colors = AppTheme.colors
     val typography = AppTheme.typography
+    // Grouping moves the digits, so the caret is kept here and moved with them;
+    // a plain String field would leave it before the last digit.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val shown = if (field.text == value) field else TextFieldValue(value, TextRange(value.length))
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -266,8 +254,18 @@ fun MoneyField(
             color = colors.text2,
         )
         androidx.compose.foundation.text.BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = shown,
+            onValueChange = { typed ->
+                val text = Money.formatInput(typed.text)
+                field = TextFieldValue(
+                    text,
+                    TextRange(
+                        Money.caretAfterFormat(typed.text, typed.selection.start, text),
+                        Money.caretAfterFormat(typed.text, typed.selection.end, text),
+                    ),
+                )
+                if (text != value) onValueChange(text)
+            },
             singleLine = true,
             textStyle = (if (large) typography.large else typography.body).copy(
                 color = colors.ink,

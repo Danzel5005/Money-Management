@@ -3,16 +3,12 @@ package com.dompetjatah.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,11 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,9 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -79,7 +71,6 @@ import com.dompetjatah.app.ui.components.BottomNav
 import com.dompetjatah.app.ui.components.Eyebrow
 import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.components.PrimaryButton
-import com.dompetjatah.app.ui.components.pageSwipe
 import com.dompetjatah.app.ui.screens.CalendarScreen
 import com.dompetjatah.app.ui.screens.HomeScreen
 import com.dompetjatah.app.ui.screens.InboxScreen
@@ -104,6 +95,33 @@ import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.theme.rememberReduceMotion
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import com.dompetjatah.app.ui.components.BrandMark
+import com.dompetjatah.app.ui.components.LocalOverlay
+import com.dompetjatah.app.ui.components.PagePager
+import com.dompetjatah.app.ui.components.Sidebar
+import com.dompetjatah.app.ui.components.StackFrame
+import com.dompetjatah.app.ui.sheets.LocalSheetProgress
+import com.dompetjatah.app.ui.theme.UnscaledMotion
+import kotlinx.coroutines.withContext
 
 /**
  * The whole app: theme, page, navigation, sheet host and toast.
@@ -214,183 +232,276 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
         if (raw == null) viewModel.toast("File backup tidak dapat dibaca.") else viewModel.chooseBackup(raw)
     }
 
+    val iconPicker = rememberNavIconPicker(viewModel::setNavIcon)
+
     val haze = rememberHazeState()
-    CompositionLocalProvider(LocalHazeState provides haze) {
-    Box(Modifier.fillMaxSize().imePadding()) {
-        val pageScroll = remember { mutableMapOf<View, ScrollState>() }
-        val density = LocalDensity.current
-        var viewportTop by remember { mutableFloatStateOf(0f) }
-        val currentScroll = pageScroll.getOrPut(ui.view) { ScrollState(0) }
-        Column(Modifier.fillMaxSize()) {
-            val compactTitle = when (ui.view) {
-                View.Home -> ui.state.greeting.headerOr()
-                else -> ui.view.title
-            }
-            TopBar(currentScroll, compactTitle, viewModel::openSettings)
-            AnimatedContent(
-                targetState = ui.view,
-                modifier = Modifier
-                    .weight(1f)
-                    .pageSwipe(
-                        // Only a swipe that does not start inside the calendar card
-                        // moves the page; inside it, the same gesture changes month.
-                        onSwipeLeft = { viewModel.shiftView(1) },
-                        onSwipeRight = { viewModel.shiftView(-1) },
-                    ),
-                transitionSpec = {
-                    val forward = targetState.ordinal > initialState.ordinal
-                    val reduce = reduceMotion
-                    val alpha = if (reduce) 1f else 0.35f
-                    val offset = if (reduce) 0 else (26 * density.density * (if (forward) 1 else -1)).toInt()
-                    val slide = tween<IntOffset>(motionDuration(Motion.page, reduce), easing = Motion.easeOut)
-                    val fade = tween<Float>(motionDuration(Motion.page, reduce), easing = Motion.easeOut)
-                    (slideInHorizontally(slide) { offset } + fadeIn(fade, initialAlpha = alpha))
-                        .togetherWith(fadeOut(tween(motionDuration(Motion.page, reduce)))) using SizeTransform(clip = false)
-                },
-                label = "page",
-            ) { view ->
-                val scroll = pageScroll.getOrPut(view) { ScrollState(0) }
-                Column(
-                    modifier = Modifier
+    val overlay = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    // One scroll position per page, kept through rotation and recreation.
+    val scrolls = View.entries.map { rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) } }
+    // Pages skip recomposition while only sheets, toasts or pickers change.
+    val candidate = ui.copy(
+        view = View.Home, sheet = null, sheetVisible = false, toast = null,
+        timePicker = null, addTimeDraft = "", navIcons = emptyMap(),
+    )
+    val pageUi = remember(candidate) { candidate }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val layout = AppLayout.of(maxWidth.value, maxHeight.value)
+        // The sidebar already covers the start side, its cutout included.
+        val sides = WindowInsets.safeDrawing.only(
+            if (layout.sidebar) WindowInsetsSides.End else WindowInsetsSides.Horizontal,
+        )
+        val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+        CompositionLocalProvider(
+            LocalHazeState provides haze,
+            LocalAppLayout provides layout,
+            LocalOverlay provides overlay,
+        ) {
+            Box(Modifier.fillMaxSize().imePadding()) {
+                val collapsed = ui.state.sidebarCollapsed
+                val cutoutStart = WindowInsets.safeDrawing.only(WindowInsetsSides.Start).asPaddingValues()
+                    .calculateLeftPadding(LocalLayoutDirection.current)
+                val railWidth = if (collapsed) AppLayout.sidebarCollapsedWidth else AppLayout.sidebarWidth
+                val shownRail by animateDpAsState(
+                    railWidth,
+                    tween(motionDuration(Motion.fast, reduceMotion), easing = Motion.easeOut),
+                    label = "rail",
+                )
+                // Content takes its final width at once and slides into place, so the
+                // pages are measured one time instead of on every frame.
+                Box(
+                    Modifier
                         .fillMaxSize()
-                        .glassSource(haze)
-                        .onGloballyPositioned { viewportTop = it.positionInRoot().y }
-                        .verticalScroll(scroll)
-                        .padding(horizontal = Spacing.s4)
-                        .padding(top = Spacing.s5, bottom = 96.dp),
+                        .padding(start = if (layout.sidebar) railWidth + cutoutStart else 0.dp)
+                        .graphicsLayer { if (layout.sidebar) translationX = (shownRail - railWidth).toPx() },
                 ) {
-                    when (view) {
-                    View.Home -> HomeScreen(
-                        ui = ui,
-                        onEditGreeting = { viewModel.openSheet(Sheet.GreetingEdit) },
+                    PagePager(
+                        current = ui.view.ordinal,
+                        count = View.entries.size,
+                        onSettle = { viewModel.setView(View.entries[it]) },
+                        modifier = Modifier.fillMaxSize().glassSource(haze),
+                        edgeGuardStart = if (layout.sidebar) 0.dp else 24.dp,
+                    ) { index ->
+                        PageHost(
+                            view = View.entries[index],
+                            ui = pageUi,
+                            viewModel = viewModel,
+                            scroll = scrolls[index],
+                            topBar = bars.calculateTopPadding() + AppLayout.topBarHeight,
+                            bottom = bars.calculateBottomPadding() + layout.bottomNavHeight + Spacing.s8,
+                            sides = sides,
+                        )
+                    }
+                    TopBar(
+                        scroll = scrolls[ui.view.ordinal],
+                        compactTitle = if (ui.view == View.Home) ui.state.greeting.headerOr() else ui.view.title,
+                        brand = !layout.sidebar,
+                        sides = sides,
                         onSettings = viewModel::openSettings,
-                        onOpenReports = { viewModel.setView(View.Reports) },
-                        onOpenExpense = { viewModel.openExpense() },
-                        onOpenIncome = viewModel::openIncome,
-                        onEditExpense = viewModel::openEditExpense,
-                        onExpandStack = viewModel::expandWalletStack,
-                        onPickWallet = { viewModel.pickHomeWallet(it) },
-                        scrollState = scroll,
-                        viewportTop = { viewportTop },
                     )
-                    View.Calendar -> CalendarScreen(
-                        ui = ui,
-                        onPrevMonth = { viewModel.shiftCalendarMonth(-1) },
-                        onNextMonth = { viewModel.shiftCalendarMonth(1) },
-                        onSelectDate = viewModel::selectDate,
-                        onAddTransaction = { viewModel.openExpense() },
-                        onEditExpense = viewModel::openEditExpense,
-                    )
-                    View.Reports -> ReportsScreen(
-                        ui = ui,
-                        onSelectWallet = viewModel::setReportWallet,
-                        onSelectPeriod = viewModel::setReportPeriod,
-                        onSelectType = viewModel::setReportType,
-                        onLoadMore = viewModel::loadMore,
-                        onExportPdf = viewModel::exportPdf,
-                        onAddTransaction = { viewModel.openExpense() },
-                        onEditExpense = viewModel::openEditExpense,
-                        onSetRange = viewModel::setReportRange,
-                        onFrom = { viewModel.setReportDates(it, ui.reportTo) },
-                        onTo = { viewModel.setReportDates(ui.reportFrom, it) },
-                    )
-                    View.Inbox -> InboxScreen(
-                        auto = ui.autoCapture,
-                        onOpenPermission = { AutoCaptureActions.openNotificationAccessSettings(context) },
-                        onToggleApp = { AutoCaptureActions.toggleApp(viewModel, it) },
-                        onAccept = { AutoCaptureActions.acceptDirect(viewModel, it) },
-                        onEdit = { viewModel.openExpense(row = it) },
-                        onIgnore = { AutoCaptureActions.ignore(viewModel, it.id) },
-                        onAcceptAll = { AutoCaptureActions.acceptAll(viewModel) },
-                        onRetry = { AutoCaptureActions.load(viewModel) },
-                        onOpenSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
-                        onAddTransaction = { viewModel.openExpense() },
-                    )
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                        horizontalAlignment = Alignment.End,
+                    ) {
+                        Box(
+                            Modifier
+                                .windowInsetsPadding(sides)
+                                .padding(end = 19.dp, bottom = Spacing.s3)
+                                .then(if (layout.sidebar) Modifier.navigationBarsPadding() else Modifier),
+                        ) {
+                            AddFab(onClick = { viewModel.openTransactionChoice() }, size = layout.fabSize)
+                        }
+                        if (!layout.sidebar) {
+                            BottomNav(
+                                current = ui.view,
+                                pendingCount = ui.autoCapture.pendingCount,
+                                onSelect = { viewModel.setView(it) },
+                                icons = ui.navIcons,
+                                height = layout.bottomNavHeight,
+                                compact = layout.compact,
+                                insets = sides,
+                            )
+                        }
                     }
                 }
+                if (layout.sidebar) {
+                    Sidebar(
+                        current = ui.view,
+                        pendingCount = ui.autoCapture.pendingCount,
+                        icons = ui.navIcons,
+                        collapsed = collapsed,
+                        width = shownRail,
+                        onSelect = { viewModel.setView(it) },
+                        onCollapse = viewModel::setSidebarCollapsed,
+                    )
+                }
+
+                SheetHost(viewModel, ui, permissionLauncher::launch, backupPicker::launch, iconPicker)
+
+                overlay.value?.invoke()
+
+                ToastHost(ui, viewModel::undo)
             }
         }
-
-        Column(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            horizontalAlignment = Alignment.End,
-        ) {
-            Box(Modifier.padding(end = 19.dp, bottom = 12.dp)) {
-                AddFab(onClick = { viewModel.openTransactionChoice() })
-            }
-            BottomNav(
-                current = ui.view,
-                pendingCount = ui.autoCapture.pendingCount,
-                onSelect = { viewModel.setView(it) },
-            )
-        }
-
-        SheetHost(viewModel, ui, permissionLauncher::launch, backupPicker::launch)
-
-        ToastHost(ui, viewModel::undo)
-    }
     }
 }
 
+/** One page: its own scroll, under the top bar and above the bottom bar. */
+@Composable
+private fun PageHost(
+    view: View,
+    ui: UiState,
+    viewModel: AppViewModel,
+    scroll: ScrollState,
+    topBar: Dp,
+    bottom: Dp,
+    sides: WindowInsets,
+) {
+    val context = LocalContext.current
+    val stack = remember(scroll) { StackFrame(scroll) }
+    stack.barBottom = with(LocalDensity.current) { topBar.toPx() }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            // Opaque, because a page slides over its neighbour when a tab is tapped.
+            .background(AppTheme.colors.body)
+            .verticalScroll(scroll),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            modifier = Modifier
+                .onGloballyPositioned { stack.content = it }
+                .windowInsetsPadding(sides)
+                .widthIn(max = AppLayout.contentMaxWidth)
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.s4)
+                .padding(top = topBar + Spacing.s5, bottom = bottom),
+        ) {
+            when (view) {
+                View.Home -> HomeScreen(
+                    ui = ui,
+                    onEditGreeting = { viewModel.openSheet(Sheet.GreetingEdit) },
+                    onSettings = viewModel::openSettings,
+                    onOpenReports = { viewModel.setView(View.Reports) },
+                    onOpenExpense = { viewModel.openExpense() },
+                    onOpenIncome = viewModel::openIncome,
+                    onEditExpense = viewModel::openEditExpense,
+                    onExpandStack = viewModel::expandWalletStack,
+                    onPickWallet = { viewModel.pickHomeWallet(it) },
+                    stack = stack,
+                )
+                View.Calendar -> CalendarScreen(
+                    ui = ui,
+                    onPrevMonth = { viewModel.shiftCalendarMonth(-1) },
+                    onNextMonth = { viewModel.shiftCalendarMonth(1) },
+                    onSelectDate = viewModel::selectDate,
+                    onAddTransaction = { viewModel.openExpense() },
+                    onEditExpense = viewModel::openEditExpense,
+                )
+                View.Reports -> ReportsScreen(
+                    ui = ui,
+                    onSelectWallet = viewModel::setReportWallet,
+                    onSelectPeriod = viewModel::setReportPeriod,
+                    onSelectType = viewModel::setReportType,
+                    onLoadMore = viewModel::loadMore,
+                    onExportPdf = viewModel::exportPdf,
+                    onAddTransaction = { viewModel.openExpense() },
+                    onEditExpense = viewModel::openEditExpense,
+                    onSetRange = viewModel::setReportRange,
+                    onFrom = { viewModel.setReportDates(it, ui.reportTo) },
+                    onTo = { viewModel.setReportDates(ui.reportFrom, it) },
+                )
+                View.Inbox -> InboxScreen(
+                    auto = ui.autoCapture,
+                    onOpenPermission = { AutoCaptureActions.openNotificationAccessSettings(context) },
+                    onToggleApp = { AutoCaptureActions.toggleApp(viewModel, it) },
+                    onAccept = { AutoCaptureActions.acceptDirect(viewModel, it) },
+                    onEdit = { viewModel.openExpense(row = it) },
+                    onIgnore = { AutoCaptureActions.ignore(viewModel, it.id) },
+                    onAcceptAll = { AutoCaptureActions.acceptAll(viewModel) },
+                    onRetry = { AutoCaptureActions.load(viewModel) },
+                    onOpenSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
+                    onAddTransaction = { viewModel.openExpense() },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One row: brand, a flexible middle slot, settings. The slot holds the date until
+ * the large heading has scrolled away, then the compact title; the date is fully
+ * gone before the title starts to show, so the two never overlap.
+ */
 @Composable
 private fun TopBar(
     scroll: ScrollState,
     compactTitle: String,
+    brand: Boolean,
+    sides: WindowInsets,
     onSettings: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val reduce = LocalReduceMotion.current
     val haze = LocalHazeState.current
-    // Collapses once the large heading has scrolled away (64dp).
-    val collapse by remember(scroll) {
-        derivedStateOf { (scroll.value / 96f).coerceIn(0f, 1f) }
-    }
     val bar: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
+        val colors = AppTheme.colors
+        val reduce = LocalReduceMotion.current
+        val collapse = {
+            val raw = (scroll.value / 96f).coerceIn(0f, 1f)
+            if (reduce) (if (raw > 0.5f) 1f else 0f) else raw
+        }
+        val today = Dates.weekdayDayMonth(Dates.now())
+        val dateStyle = AppTheme.typography.foot
+        val brandStyle = AppTheme.typography.body.copy(fontWeight = FontWeight.ExtraBold)
+        val measurer = rememberTextMeasurer()
+        BoxWithConstraints(
+            Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(56.dp),
+                .windowInsetsPadding(sides)
+                .padding(horizontal = Spacing.s4),
         ) {
+            val density = LocalDensity.current
+            val fit = remember(maxWidth, today, dateStyle, density) {
+                with(density) {
+                    // Logo, settings button and the gaps beside the slot are always there.
+                    val fixed = (if (brand) 29.dp + Spacing.s2 else 0.dp) + 48.dp + Spacing.s2
+                    HeaderFit.of(
+                        available = (maxWidth - fixed).toPx(),
+                        brand = if (brand) measurer.measure("dompetjatah", brandStyle).size.width.toFloat() else 0f,
+                        date = measurer.measure(today, dateStyle, maxLines = 1).size.width.toFloat(),
+                        gap = Spacing.s4.toPx(),
+                    )
+                }
+            }
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = Spacing.s4),
+                modifier = Modifier.fillMaxWidth().height(AppLayout.topBarHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier
-                        .size(29.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(colors.green),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(AppIcon.Wallet, size = 18.dp, color = Color.White)
+                if (brand) {
+                    BrandMark(showName = fit.showBrand)
+                    Spacer(Modifier.width(Spacing.s2))
                 }
-                Spacer(Modifier.width(Spacing.s2))
-                Row {
+                Box(Modifier.weight(1f)) {
+                    if (fit.showDate) {
+                        Text(
+                            text = today,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .graphicsLayer { alpha = (1f - 2f * collapse()).coerceIn(0f, 1f) },
+                            style = dateStyle,
+                            color = colors.text3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
-                        "dompet",
-                        style = AppTheme.typography.body,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = compactTitle,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .graphicsLayer { alpha = (2f * collapse() - 1f).coerceIn(0f, 1f) },
+                        style = dateStyle,
+                        fontWeight = FontWeight.SemiBold,
                         color = colors.ink,
-                        letterSpacing = (-0.7).sp,
-                    )
-                    Text(
-                        "jatah",
-                        style = AppTheme.typography.body,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = colors.green,
-                        letterSpacing = (-0.7).sp,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                if (collapse < 0.5f) {
-                    Text(
-                        text = Dates.weekdayDayMonth(Dates.now()),
-                        style = AppTheme.typography.foot,
-                        color = colors.text3,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -407,32 +518,15 @@ private fun TopBar(
                     Icon(AppIcon.Settings, size = 20.dp, color = colors.text3)
                 }
             }
-            // Compact title fades in as the large heading scrolls under the bar.
-            if (collapse > 0f) {
-                Text(
-                    text = compactTitle,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(start = 124.dp, end = 56.dp)
-                        .graphicsLayer {
-                            alpha = if (reduce) (if (collapse > 0.5f) 1f else 0f) else collapse
-                        },
-                    style = AppTheme.typography.foot,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
     if (haze != null) {
-        // Blurs the content scrolling under the bar, including behind the status bar.
+        // Pages scroll under the bar, so it blurs them, status bar included.
         GlassSurface(
             hazeState = haze,
-            shape = RoundedCornerShape(0.dp),
+            shape = RectangleShape,
             modifier = Modifier.fillMaxWidth(),
-            tint = colors.navBg,
+            tint = AppTheme.colors.navBg,
             blurRadius = 28,
             content = { bar() },
         )
@@ -516,25 +610,32 @@ private fun SheetHost(
     ui: UiState,
     requestPermission: (String) -> Unit,
     pickBackup: (Array<String>) -> Unit,
+    pickNavIcon: (View) -> Unit,
 ) {
     // Keep the last sheet in the tree for the exit animation, then drop it.
     val reduce = LocalReduceMotion.current
-    var lastSheet by remember { mutableStateOf<Sheet?>(null) }
+    var lastSheet by remember { mutableStateOf(ui.sheet) }
     if (ui.sheet != null && lastSheet !== ui.sheet) lastSheet = ui.sheet
     val visible = ui.sheet != null && ui.sheetVisible
-    LaunchedEffect(ui.sheet) {
-        if (ui.sheet == null) {
-            kotlinx.coroutines.delay(motionDuration(Motion.sheetOut, reduce).toLong())
-            lastSheet = null
+    // Starts open when the activity comes back with a sheet already up.
+    val progress = remember { Animatable(if (visible) 1f else 0f) }
+    LaunchedEffect(visible) {
+        val goal = if (visible) 1f else 0f
+        if (reduce) {
+            withContext(UnscaledMotion) { progress.animateTo(goal, tween(Motion.reducedFade)) }
+        } else {
+            progress.animateTo(goal, tween(if (visible) Motion.sheetIn else Motion.sheetOut, easing = Motion.sheetEasing))
         }
+        if (!visible) lastSheet = null
     }
     val sheet = lastSheet ?: return
-    if (!visible && ui.sheet != null) return
+    val shown = remember(progress) { { progress.value } }
     CompositionLocalProvider(
+        LocalSheetProgress provides shown,
         com.dompetjatah.app.ui.sheets.LocalSheetVisible provides visible,
         com.dompetjatah.app.ui.sheets.LocalInsideSheet provides true,
     ) {
-        SheetContent(viewModel, ui, sheet, requestPermission, pickBackup)
+        SheetContent(viewModel, ui, sheet, requestPermission, pickBackup, pickNavIcon)
     }
 }
 
@@ -545,6 +646,7 @@ private fun SheetContent(
     sheet: Sheet,
     requestPermission: (String) -> Unit,
     pickBackup: (Array<String>) -> Unit,
+    pickNavIcon: (View) -> Unit,
 ) {
     when (sheet) {
         is Sheet.TransactionChoice -> TransactionChoiceSheet(
@@ -643,9 +745,13 @@ private fun SheetContent(
             onTheme = viewModel::setTheme,
             onFont = viewModel::setFont,
             timePicker = ui.timePicker,
-            onPickTime = viewModel::pickTime,
+            onPickHour = viewModel::pickHour,
+            onPickMinute = viewModel::pickMinute,
             onCancelTime = viewModel::closeTimePicker,
             onConfirmTime = viewModel::applyTimePicker,
+            onPickNavIcon = pickNavIcon,
+            onResetNavIcon = viewModel::resetNavIcon,
+            onThemeNavIcon = viewModel::setNavIconThemed,
         )
         is Sheet.WalletForm -> WalletFormSheet(
             ui = ui,

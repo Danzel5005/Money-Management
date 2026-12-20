@@ -10,8 +10,10 @@ class MotionTest {
         assertEquals(200, Motion.fast)
         assertEquals(280, Motion.base)
         assertEquals(350, Motion.slow)
-        assertEquals(260, Motion.page)
+        assertEquals(200, Motion.page)
         assertEquals(240, Motion.month)
+        assertEquals(300, Motion.sheetIn)
+        assertEquals(220, Motion.sheetOut)
     }
 
     @Test fun reduceMotionCollapsesEveryDuration() {

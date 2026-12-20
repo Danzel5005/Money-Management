@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,11 +33,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.dompetjatah.app.backup.Backup
 import com.dompetjatah.app.domain.DEFAULT_GREETING_FOOTER
 import com.dompetjatah.app.domain.DEFAULT_GREETING_HEADER
+import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.AutoCaptureUi
@@ -64,6 +73,7 @@ import com.dompetjatah.app.ui.theme.Motion
 import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
+import kotlinx.coroutines.flow.filter
 
 /**
  * KONFIRMASI: destructive prompts as an iOS-style action sheet.
@@ -151,8 +161,8 @@ fun GreetingSheet(
     onSave: (header: String, footer: String) -> Unit,
     onReset: () -> Unit,
 ) {
-    var header by remember { mutableStateOf(state.greeting.header) }
-    var footer by remember { mutableStateOf(state.greeting.footer) }
+    var header by rememberSaveable { mutableStateOf(state.greeting.header) }
+    var footer by rememberSaveable { mutableStateOf(state.greeting.footer) }
 
     SheetScaffold("Teks sambutan", "BERANDA", onDismiss = onDismiss) {
         FieldLabel("Header")
@@ -333,13 +343,17 @@ private fun BackupTypeRow(label: String, count: Int, tint: Color) {
 @Composable
 fun TimePickerPanel(
     time: String,
-    onPick: (hour: String, minute: String) -> Unit,
+    onHour: (Int) -> Unit,
+    onMinute: (Int) -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     val colors = AppTheme.colors
-    val hour = time.take(2)
-    val minute = time.takeLast(2)
+    val (hour, minute) = Dates.parseTime(time) ?: (0 to 0)
+    // Seeded once, when the picker opens. Later values only move a wheel when they
+    // came from somewhere else, never while a finger is on it.
+    val hours = rememberLazyListState(hour)
+    val minutes = rememberLazyListState(minute)
     Column(
         Modifier
             .fillMaxWidth()
@@ -359,8 +373,8 @@ fun TimePickerPanel(
         }
         Spacer(Modifier.height(Spacing.s2))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            TimeColumn("Jam", 24, hour, Modifier.weight(1f)) { onPick(it, minute) }
-            TimeColumn("Menit", 60, minute, Modifier.weight(1f)) { onPick(hour, it) }
+            TimeColumn("Jam", 24, hour, hours, onHour, Modifier.weight(1f))
+            TimeColumn("Menit", 60, minute, minutes, onMinute, Modifier.weight(1f))
         }
         Spacer(Modifier.height(Spacing.s2))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
@@ -371,7 +385,12 @@ fun TimePickerPanel(
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(Radius.small))
                         .background(colors.field)
-                        .clickable { onPick(preset.take(2), preset.takeLast(2)) },
+                        .clickable {
+                            Dates.parseTime(preset)?.let { (presetHour, presetMinute) ->
+                                onHour(presetHour)
+                                onMinute(presetMinute)
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(preset, style = AppTheme.typography.foot, color = colors.text2)
@@ -381,44 +400,65 @@ fun TimePickerPanel(
         Spacer(Modifier.height(Spacing.s2))
         SheetActions {
             OutlineButton("Batal", onCancel, Modifier.weight(1f))
-            PrimaryButton("Pakai $time", onConfirm, Modifier.weight(1f))
+            PrimaryButton("Pakai $time", onClick = {
+                // A wheel may still be coasting: what is centred is what gets saved.
+                if (hours.isScrollInProgress) onHour(hours.centred(24))
+                if (minutes.isScrollInProgress) onMinute(minutes.centred(60))
+                onConfirm()
+            }, modifier = Modifier.weight(1f))
         }
     }
+}
+
+/** The row under the marker, also between two snaps. */
+private fun LazyListState.centred(count: Int): Int {
+    val row = layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: return firstVisibleItemIndex
+    return (firstVisibleItemIndex + if (firstVisibleItemScrollOffset > row / 2) 1 else 0).coerceIn(0, count - 1)
+}
+
+/** Keeps a wheel's leftover scroll at 00 or 59 from dragging the sheet behind it. */
+private val keepScroll = object : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = available
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) = available
 }
 
 @Composable
 private fun TimeColumn(
     label: String,
     count: Int,
-    selected: String,
+    index: Int,
+    state: LazyListState,
+    onPick: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    onPick: (String) -> Unit,
 ) {
     val colors = AppTheme.colors
     val reduce = LocalReduceMotion.current
     val rowHeight = 48.dp
-    val state = rememberLazyListState()
-    val index = (selected.toIntOrNull() ?: 0).coerceIn(0, count - 1)
+    val current by rememberUpdatedState(index)
+    val pick by rememberUpdatedState(onPick)
 
-    // Centre the chosen row whenever selection changes from outside (tap/preset).
+    // Which tap or preset is moving the wheel; null while only the finger does.
+    val mover = remember { arrayOfNulls<Any>(1) }
+
+    // A tap or a preset moves the wheel; a wheel that is being turned is left alone.
     LaunchedEffect(index) {
-        if (state.firstVisibleItemIndex != index || state.firstVisibleItemScrollOffset != 0) {
-            state.animateScrollToItem(index)
+        if (state.isScrollInProgress && mover[0] == null) return@LaunchedEffect
+        if (state.firstVisibleItemIndex == index && state.firstVisibleItemScrollOffset == 0) return@LaunchedEffect
+        val self = Any()
+        mover[0] = self
+        try {
+            if (reduce) state.scrollToItem(index) else state.animateScrollToItem(index)
+        } finally {
+            if (mover[0] === self) mover[0] = null
         }
     }
-    // After a drag or fling settles, snap to the centred row and report it.
+    // The snap fling has finished: report the row it stopped on.
     LaunchedEffect(state) {
         snapshotFlow { state.isScrollInProgress }
-            .collect { scrolling ->
-                if (scrolling) return@collect
-                val layout = state.layoutInfo
-                val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
-                val closest = layout.visibleItemsInfo.minByOrNull { item ->
-                    kotlin.math.abs((item.offset + item.size / 2) - center)
-                } ?: return@collect
-                val target = closest.index
-                if (reduce) state.scrollToItem(target) else state.animateScrollToItem(target)
-                if (target != index) onPick(String.format(java.util.Locale.US, "%02d", target))
+            .filter { !it && mover[0] == null }
+            .collect {
+                val settled = state.centred(count)
+                if (settled != current) pick(settled)
             }
     }
     Column(modifier) {
@@ -432,7 +472,7 @@ private fun TimeColumn(
         ) {
             LazyColumn(
                 state = state,
-                modifier = Modifier.fillMaxWidth().height(rowHeight * 3),
+                modifier = Modifier.fillMaxWidth().height(rowHeight * 3).nestedScroll(keepScroll),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 flingBehavior = rememberSnapFlingBehavior(lazyListState = state),
                 contentPadding = PaddingValues(vertical = rowHeight),
@@ -447,7 +487,7 @@ private fun TimeColumn(
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                            ) { onPick(text) },
+                            ) { onPick(value) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

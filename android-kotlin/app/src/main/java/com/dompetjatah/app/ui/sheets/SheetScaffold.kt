@@ -1,19 +1,8 @@
 package com.dompetjatah.app.ui.sheets
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.Brush
 import com.dompetjatah.app.ui.components.LocalHazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
 import com.dompetjatah.app.ui.components.glassPanelModifier
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,19 +16,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -68,16 +64,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.ui.AppIcon
+import com.dompetjatah.app.ui.AppLayout
+import com.dompetjatah.app.ui.LocalAppLayout
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.components.Eyebrow
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.LocalColors
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Motion
-import com.dompetjatah.app.ui.theme.motionDuration
+import com.dompetjatah.app.ui.theme.onGlass
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import com.dompetjatah.app.ui.components.pressClickable
+
+/**
+ * How open the sheet is, 0 to 1, owned by the sheet host. One value drives the
+ * slide and the scrim, and it survives moving from one sheet to another, so only
+ * the first sheet slides up.
+ */
+val LocalSheetProgress = compositionLocalOf<() -> Float> { { 1f } }
 
 /** Set by the sheet host so one sheet can play its exit animation before leaving the tree. */
 val LocalSheetVisible = compositionLocalOf { true }
@@ -135,38 +141,47 @@ fun SheetScaffold(
             Animatable(start).animateTo(0f, Motion.sheetSpring) { dragY = value }
         }
     }
+    val progress = LocalSheetProgress.current
+    // Landscape phones centre the sheet as a card, like the web's modal there.
+    val centered = LocalAppLayout.current.landscape
+    val sheetShape = if (centered) RoundedCornerShape(Radius.sheet) else RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
     Box(Modifier.fillMaxSize().semantics { paneTitle = title }) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(tween(motionDuration(Motion.fast, reduce))),
-            exit = fadeOut(tween(motionDuration(Motion.sheetOut, reduce))),
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = progress() }
+                .background(colors.overlay)
+                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
+                .clearAndSetSemantics { },
+        )
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (centered) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)) else Modifier),
+            contentAlignment = if (centered) Alignment.Center else Alignment.BottomCenter,
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(colors.overlay)
-                    .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
-                    .clearAndSetSemantics { },
-            )
-        }
-        AnimatedVisibility(
-            visible = visible,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-            enter = slideInVertically(tween(motionDuration(Motion.sheetIn, reduce), easing = Motion.easeOut)) { it } +
-                fadeIn(tween(Motion.sheetIn)),
-            exit = slideOutVertically(tween(motionDuration(Motion.sheetOut, reduce))) { it } + fadeOut(tween(motionDuration(Motion.sheetOut, reduce))),
-        ) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val maxSheetHeight = maxHeight * 0.92f
-                val haze = LocalHazeState.current
-                val sheetShape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
+            val maxSheetHeight = if (centered) maxHeight - Spacing.s4 else maxHeight * 0.92f
+            val hostHeight = constraints.maxHeight
+            CompositionLocalProvider(LocalColors provides colors.onGlass()) {
+                val colors = AppTheme.colors
                 Column(
                     modifier = Modifier
+                        .then(if (centered) Modifier.widthIn(max = AppLayout.sheetMaxWidth) else Modifier)
                         .fillMaxWidth()
                         .heightIn(max = maxSheetHeight)
-                        .graphicsLayer { translationY = dragY }
-                        .then(glassPanelModifier(haze = haze, shape = sheetShape, tint = colors.field, blurRadius = 26))
-                        .navigationBarsPadding(),
+                        .graphicsLayer {
+                            val shown = progress()
+                            if (reduce) {
+                                alpha = shown
+                                translationY = dragY
+                            } else {
+                                // Off screen at 0; leaves from wherever the finger let go.
+                                val hidden = if (centered) (hostHeight + size.height) / 2f + 48.dp.toPx() else size.height
+                                translationY = dragY + (hidden - dragY).coerceAtLeast(0f) * (1f - shown)
+                            }
+                        }
+                        .then(glassPanelModifier(haze = LocalHazeState.current, shape = sheetShape, tint = colors.field, blurRadius = 26))
+                        .then(if (centered) Modifier else Modifier.navigationBarsPadding()),
                 ) {
                     Column(
                         modifier = Modifier
@@ -255,7 +270,10 @@ private suspend fun PointerInputScope.sheetDrag(
         val down = awaitFirstDown(requireUnconsumed = false, pass = pass)
         if (!canStart()) return@awaitEachGesture
         val tracker = VelocityTracker()
-        tracker.addPosition(down.uptimeMillis, Offset(0f, down.position.y))
+        // The sheet moves under the finger, so local positions stand still: the
+        // fling speed has to come from the distance travelled.
+        var travelled = 0f
+        tracker.addPosition(down.uptimeMillis, Offset.Zero)
         var dy = 0f
         var dragging = false
         while (true) {
@@ -266,7 +284,8 @@ private suspend fun PointerInputScope.sheetDrag(
                 break
             }
             val delta = change.positionChange().y
-            tracker.addPosition(change.uptimeMillis, Offset(0f, change.position.y))
+            travelled += delta
+            tracker.addPosition(change.uptimeMillis, Offset(0f, travelled))
             if (!dragging) {
                 if (!canStart()) break
                 dy += delta
@@ -353,7 +372,10 @@ fun SettingsRow(
     }
 }
 
-/** A "manage row": name, optional detail lines, then trailing actions. */
+/**
+ * A "manage row": name, optional detail lines, then trailing actions. The badge
+ * moves under the text when the row is too narrow to keep names whole.
+ */
 @Composable
 fun ManageRow(
     title: String,
@@ -363,8 +385,10 @@ fun ManageRow(
     actions: @Composable () -> Unit = {},
 ) {
     val colors = AppTheme.colors
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val stacked = maxWidth < 320.dp * LocalDensity.current.fontScale
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 58.dp)
             .padding(vertical = Spacing.s2),
@@ -382,9 +406,14 @@ fun ManageRow(
                 Spacer(Modifier.height(Spacing.s1))
                 Text(detail, style = AppTheme.typography.foot, color = colors.text3)
             }
+            if (stacked && badge != null) {
+                Spacer(Modifier.height(Spacing.s1))
+                badge()
+            }
         }
-        badge?.invoke()
+        if (!stacked) badge?.invoke()
         actions()
+    }
     }
 }
 

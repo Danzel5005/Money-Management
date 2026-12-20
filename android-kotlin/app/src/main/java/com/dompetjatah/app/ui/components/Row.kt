@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -40,7 +42,9 @@ import com.dompetjatah.app.ui.theme.Spacing
  * One transaction row, ported from `expenseRow()`.
  *
  * Copy and order are fixed: "17 Des 2026 \u00B7 12.30 \u00B7 Dompet Utama \u00B7 Makan siang"
- * under the category name, amount on the right, edit affordance last.
+ * under the category name, amount on the right, edit affordance last. In a narrow
+ * column (landscape detail pane, 320dp phones, large fonts) the amount moves under
+ * the name, so the name is never squeezed to a few letters.
  */
 @Composable
 fun ExpenseRow(
@@ -58,8 +62,28 @@ fun ExpenseRow(
     val timeLabel = time?.let { Dates.timeLabel(it.first, it.second) } ?: (entry.time ?: "")
     val note = entry.note?.takeIf { it.isNotBlank() }
 
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val stacked = maxWidth < NARROW_ROW * LocalDensity.current.fontScale
+    val amount: @Composable () -> Unit = {
+        Text(
+            text = when (entry.type) {
+                TYPE_TRANSFER -> ""
+                TYPE_INCOME -> "+"
+                else -> "-"
+            } + Money.rupiah(entry.amount),
+            style = typography.body.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Medium,
+            color = when (entry.type) {
+                TYPE_TRANSFER -> colors.blue
+                TYPE_INCOME -> colors.green
+                else -> colors.ink
+            },
+            textAlign = TextAlign.End,
+            maxLines = 1,
+        )
+    }
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = if (compact) 52.dp else 56.dp)
             .padding(vertical = Spacing.s2),
@@ -91,22 +115,16 @@ fun ExpenseRow(
                     if (note != null) append(" \u00B7 $note")
                     if ((entry.fee ?: 0L) > 0) append(" \u00B7 Biaya ${Money.rupiah(entry.fee!!)}")
                 }
+                if (stacked) amount()
                 Spacer(Modifier.size(Spacing.s1))
                 Text(meta, style = typography.foot, color = colors.text3, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Text(
-                text = Money.rupiah(entry.amount),
-                style = typography.body.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Medium,
-                color = colors.blue,
-                textAlign = TextAlign.End,
-            )
+            if (!stacked) amount()
             EditAffordance("Edit transfer") { onEdit(entry.id) }
             return@Row
         }
 
         val walletName = wallets.firstOrNull { it.id == entry.walletId }?.name ?: "Dompet"
-        val isIncome = entry.type == TYPE_INCOME
         val category = entry.category ?: "Lainnya"
         MarkCell(
             label = category.take(1).uppercase(),
@@ -124,6 +142,7 @@ fun ExpenseRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (stacked) amount()
             Spacer(Modifier.size(Spacing.s1))
             val meta = buildString {
                 append(dateLabel)
@@ -133,16 +152,14 @@ fun ExpenseRow(
             }
             Text(meta, style = typography.foot, color = colors.text3, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Text(
-            text = (if (isIncome) "+" else "-") + Money.rupiah(entry.amount),
-            style = typography.body.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.Medium,
-            color = if (isIncome) colors.green else colors.ink,
-            textAlign = TextAlign.End,
-        )
+        if (!stacked) amount()
         EditAffordance("Edit transaksi") { onEdit(entry.id) }
     }
+    }
 }
+
+/** Below this row width (at 1x font) the amount gets its own line. */
+private val NARROW_ROW = 290.dp
 
 @Composable
 private fun EditAffordance(label: String, onClick: () -> Unit) {

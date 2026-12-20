@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,8 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,10 +47,13 @@ import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.Sheet
 import com.dompetjatah.app.ui.UiState
+import com.dompetjatah.app.ui.View
+import com.dompetjatah.app.ui.components.CustomNavIcon
 import com.dompetjatah.app.ui.components.DangerButton
 import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.FormError
 import com.dompetjatah.app.ui.components.MoneyField
+import com.dompetjatah.app.ui.components.NavIcon
 import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.sheets.RowIconButton
 import com.dompetjatah.app.ui.components.OutlineButton
@@ -84,9 +91,13 @@ fun SettingsSheet(
     onTheme: (String) -> Unit,
     onFont: (String) -> Unit,
     timePicker: Sheet.TimePicker? = null,
-    onPickTime: (String, String) -> Unit = { _, _ -> },
+    onPickHour: (Int) -> Unit = {},
+    onPickMinute: (Int) -> Unit = {},
     onCancelTime: () -> Unit = {},
     onConfirmTime: () -> Unit = {},
+    onPickNavIcon: (View) -> Unit = {},
+    onResetNavIcon: (View) -> Unit = {},
+    onThemeNavIcon: (View, Boolean) -> Unit = { _, _ -> },
 ) {
     val colors = AppTheme.colors
     val state = ui.state
@@ -140,6 +151,21 @@ fun SettingsSheet(
             }
         }
 
+        // --- Navigation icons ---------------------------------------------
+        SheetSection("Ikon navigasi") {
+            for (view in View.entries) {
+                NavIconRow(
+                    view = view,
+                    custom = ui.navIcons[view],
+                    onPick = { onPickNavIcon(view) },
+                    onReset = { onResetNavIcon(view) },
+                    onThemed = { onThemeNavIcon(view, it) },
+                )
+            }
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote("Gambar dipotong persegi dan hanya disimpan di perangkat ini. Ikon kustom tidak ikut tersimpan di file backup.")
+        }
+
         // --- Wallets ------------------------------------------------------
         SheetSection("Dompet") {
             for (wallet in budget.wallets) {
@@ -178,10 +204,16 @@ fun SettingsSheet(
                 Text("Jadwal pengingat", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
                 ToggleSwitch(state.notifications.enabled, { onToggleNotifications() })
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            // Wraps instead of squeezing, so the tenth time is as tappable as the first.
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            ) {
                 for (time in state.notifications.times) {
                     Row(
                         modifier = Modifier
+                            .widthIn(min = 96.dp)
                             .clip(RoundedCornerShape(Radius.control))
                             .background(colors.tintChip)
                             .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.control)),
@@ -202,6 +234,8 @@ fun SettingsSheet(
                                 style = AppTheme.typography.foot,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.ink,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                         RowIconButton(AppIcon.Close, "Hapus jam $time") { onRemoveTime(time) }
@@ -219,12 +253,16 @@ fun SettingsSheet(
             // The picker renders inside Atur, exactly where the web app put it.
             if (timePicker != null) {
                 Spacer(Modifier.height(Spacing.s2))
-                TimePickerPanel(
-                    time = timePicker.time,
-                    onPick = onPickTime,
-                    onCancel = onCancelTime,
-                    onConfirm = onConfirmTime,
-                )
+                // One set of wheels per opening; the picked value never rebuilds them.
+                key(timePicker.target, timePicker.key) {
+                    TimePickerPanel(
+                        time = timePicker.time,
+                        onHour = onPickHour,
+                        onMinute = onPickMinute,
+                        onCancel = onCancelTime,
+                        onConfirm = onConfirmTime,
+                    )
+                }
             }
             Spacer(Modifier.height(Spacing.s2))
             Row(
@@ -265,6 +303,61 @@ fun SettingsSheet(
     }
 }
 
+/** Preview, then "Pilih gambar" and "Reset"; the colour choice only once there is a picture. */
+@Composable
+private fun NavIconRow(
+    view: View,
+    custom: CustomNavIcon?,
+    onPick: () -> Unit,
+    onReset: () -> Unit,
+    onThemed: (Boolean) -> Unit,
+) {
+    val colors = AppTheme.colors
+    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.s1), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s1),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.weight(1f).widthIn(min = 132.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            ) {
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(Radius.control)).background(colors.field)
+                        .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.control)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    NavIcon(view, custom, active = true, tint = colors.green, size = 25.dp)
+                }
+                Text(view.title, style = AppTheme.typography.sub, fontWeight = FontWeight.Medium, color = colors.ink, maxLines = 1)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            SettingsActionButton(
+                "Pilih gambar",
+                onPick,
+                Modifier.semantics { contentDescription = "Pilih gambar ikon ${view.title}" },
+            )
+            SettingsActionButton(
+                "Reset",
+                onReset,
+                Modifier.semantics { contentDescription = "Reset ikon ${view.title}" },
+                enabled = custom != null,
+            )
+            }
+        }
+        if (custom != null) {
+            SegmentedChoice(
+                options = listOf(SelectOption("theme", "Ikuti warna tema"), SelectOption("original", "Warna asli")),
+                selected = if (custom.themed) "theme" else "original",
+                onSelect = { onThemed(it == "theme") },
+            )
+        }
+    }
+}
+
 /** A wallet form: name, starting balance, optional daily allowance. */
 @Composable
 fun WalletFormSheet(
@@ -275,10 +368,10 @@ fun WalletFormSheet(
 ) {
     val colors = AppTheme.colors
     val wallet = sheet.editingId?.let { id -> ui.wallets.firstOrNull { it.id == id } }
-    var name by remember(sheet) { mutableStateOf(wallet?.name ?: "") }
-    var amount by remember(sheet) { mutableStateOf(Money.formatInput(wallet?.amount ?: 0L)) }
-    var allowance by remember(sheet) { mutableStateOf(Money.formatInput(wallet?.dailyAllowance ?: 0L)) }
-    var error by remember(sheet) { mutableStateOf("") }
+    var name by rememberSaveable(sheet) { mutableStateOf(wallet?.name ?: "") }
+    var amount by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(wallet?.amount ?: 0L)) }
+    var allowance by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(wallet?.dailyAllowance ?: 0L)) }
+    var error by rememberSaveable(sheet) { mutableStateOf("") }
 
     SheetScaffold(
         title = if (wallet != null) "Ubah dompet" else "Dompet baru",
@@ -366,11 +459,11 @@ fun CategoryFormSheet(
     onSave: (name: String, special: Boolean) -> String?,
 ) {
     val colors = AppTheme.colors
-    var name by remember(sheet) { mutableStateOf(sheet.editingName ?: "") }
-    var special by remember(sheet) {
+    var name by rememberSaveable(sheet) { mutableStateOf(sheet.editingName ?: "") }
+    var special by rememberSaveable(sheet) {
         mutableStateOf(sheet.editingName != null && state.categories.specialExpense.contains(sheet.editingName))
     }
-    var error by remember(sheet) { mutableStateOf("") }
+    var error by rememberSaveable(sheet) { mutableStateOf("") }
 
     SheetScaffold(
         title = if (sheet.editingName != null) "Ubah kategori" else "Kategori baru",

@@ -118,6 +118,14 @@ fun applyTransferEffect(entries: List<Entry>, walletId: String): Long =
         else sum
     }
 
+/**
+ * Everything except the transfer being edited (and its admin fee). With nothing
+ * being edited all entries count: a null id must not match the null
+ * [Entry.linkedTransferId] that every ordinary entry has.
+ */
+fun entriesExcludingTransfer(entries: List<Entry>, transferId: String?): List<Entry> =
+    if (transferId == null) entries else entries.filter { it.id != transferId && it.linkedTransferId != transferId }
+
 data class TransferBalances(
     val fromBalance: Long,
     val toBalance: Long,

@@ -68,6 +68,19 @@ object Dates {
         set(year, month, 1)
     }.getActualMaximum(Calendar.DAY_OF_MONTH)
 
+    /** Empty cells before the 1st of a month in a 7-column grid. */
+    fun leadingBlanks(year: Int, month: Int, mondayFirst: Boolean): Int {
+        val weekday = weekdayIndex(Calendar.getInstance().apply { clear(); set(year, month, 1) })
+        return if (mondayFirst) (weekday + 6) % 7 else weekday
+    }
+
+    /** Keeps a date key inside an optional range; keys compare in date order. */
+    fun clampKey(key: String, min: String?, max: String?): String = when {
+        min != null && key < min -> min
+        max != null && key > max -> max
+        else -> key
+    }
+
     /** 0 = Min … 6 = Sab */
     fun weekdayIndex(calendar: Calendar): Int = calendar.get(Calendar.DAY_OF_WEEK) - 1
 
@@ -115,6 +128,13 @@ object Dates {
         if (hour !in 0..23 || minute !in 0..59) return null
         return hour to minute
     }
+
+    /** Replaces only the hour of "HH:mm"; the minute is never touched, and vice versa. */
+    fun withHour(time: String, hour: Int): String = timeKey(hour, parseTime(time)?.second ?: 0)
+
+    fun withMinute(time: String, minute: Int): String = timeKey(parseTime(time)?.first ?: 0, minute)
+
+    fun timeKey(hour: Int, minute: Int): String = String.format(Locale.US, "%02d:%02d", hour, minute)
 
     fun currentTimeKey(): String {
         val now = now()

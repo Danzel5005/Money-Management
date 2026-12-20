@@ -21,11 +21,11 @@ native build is `android-kotlin/`.
 | Toast, 2.8 s | `dom.js` `showToast` | `App.kt` `ToastHost` | ✔ |
 | Toast with "Urungkan" (5 s) | `dom.js` `showToast({undo})` | `ToastHost` + `UndoAction` | ✔ |
 | Page transition slide (left/right by index) | `navigation.js` `setView` | `AppViewModel.setView` | ✔ |
-| Swipe left/right between pages | `gestures.js` | `App.kt` `Modifier.pageSwipe` | ✔ |
-| Sidebar (≥761 dp landscape) | `shell.js` `.sidebar` | phone-only layout | — |
+| Swipe left/right between pages | `gestures.js` | `components/PagePager.kt` | ✔ |
+| Sidebar (≥761 dp landscape) | `shell.js` `.sidebar` | `components/Sidebar.kt`, `AppLayout` | ✔ |
 
-> The native app ships the phone layout. The sidebar exists only for wide
-> landscape screens; it is listed so the omission is a decision, not an accident.
+> Landscape follows the web breakpoints: sidebar (250 ↔ 76 dp, swipe) from 761 dp,
+> compact bottom bar below that.
 
 ## Beranda
 
@@ -93,7 +93,7 @@ native build is `android-kotlin/`.
 | Catat / Edit transaksi | `renderTransactionModal` | `TransactionEntrySheet` | ✔ |
 | Konfirmasi transaksi (from capture) | same, `draft.acId` | `TransactionEntrySheet` | ◑ |
 | Transfer antar dompet | `renderTransferModal` | `TransferSheet` | ✔ |
-| "Butuh dua dompet" | `renderTransferModal` early return | `TransferSheet` | ◑ || Transfer date picker (themed) | `renderTransferDatePicker` | `TransferDatePicker` | ✔ |
+| "Butuh dua dompet" | `renderTransferModal` early return | `TransferSheet` | ◑ || Transfer date picker (themed) | `renderTransferDatePicker` | `components/DatePicker.kt` `DateField` (Monday-first) | ✔ |
 | Atur | `renderWalletsModal` | `SettingsSheet` | ✔ |
 | Dompet baru / Ubah dompet | `renderWalletForm` | `WalletFormSheet` | ✔ |
 | Atur kategori | `renderCategoriesModal` | `CategoriesSheet` | ◑ |
@@ -114,7 +114,7 @@ native build is `android-kotlin/`.
 | Gesture | Reference | Kotlin | Status |
 |---|---|---|---|
 | Swipe in calendar card = month | `gestures.js` | `SwipeableCalendarCard` | ✔ |
-| Swipe outside card = page | `gestures.js` | `Modifier.pageSwipe` | ✔ |
+| Swipe outside card = page | `gestures.js` | `PagePager` | ✔ |
 | Inbox swipe: right accept / left ignore, 96 dp | `inbox-swipe.js` | `SwipeableCaptureCard` | ✔ |
 | Sheet drag-down to dismiss, 120 dp | `sheet.js` | `SheetScaffold` header + content at scroll top | ✔ |
 | Android Back: picker → sheet → stack → Beranda | `back.js` `handleBack` | `App.kt` `BackHandler` | ✔ |
@@ -153,7 +153,7 @@ label that also appears in the tables above.
 | Change | Why |
 |---|---|
 | Settings icon always in the top bar | The web build showed it only under 760 dp and hid the heading action there; the native shell is phone-only, so the always-visible icon is the same affordance. |
-| Sidebar layout omitted | Wide-landscape-only layout; a phone-native app does not need it. |
+| Custom navigation icons | Native only. Stored on the device, never in the backup file, so backups stay interchangeable. |
 | Escape key | There is no physical Escape on Android. |
 | "Uji parser" debug panel | Debug-only in the reference too; no user-visible surface in a release build. |
 | Status dot inside a calendar day | The native cell uses the day's tint plus a ring instead of a 3 px dot under the number; the colour and the accessible label carry the same status. |
