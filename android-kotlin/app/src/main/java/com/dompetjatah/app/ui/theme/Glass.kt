@@ -23,6 +23,12 @@ object GlassTokens {
     val floorLight = Color(0xFFCCCCCC)
     val ceilingDark = Color(0xFF525252)
 
+    /**
+     * Liquid glass is clearer than hyperglass: the lens rim and the backdrop
+     * clamp carry the legibility, so the tint is a fifth lighter.
+     */
+    fun liquidAlpha(base: Float): Float = base * opacityScale * 0.8f
+
     fun tintAlpha(base: Float, blurred: Boolean): Float =
         if (blurred) base * opacityScale else maxOf(base * opacityScale, fallbackMinAlpha)
 }

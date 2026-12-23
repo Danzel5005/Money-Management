@@ -1,0 +1,50 @@
+# Changelog
+
+Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
+
+## 2.1.0 (24 Desember 2026)
+
+Aplikasi berganti nama dari Dompet Jatah menjadi **Dompet DEN**. Data lama tetap
+terbaca karena ID aplikasi (`com.dompetjatah.app`) dan lokasi penyimpanannya sama.
+Pasang versi ini langsung di atas versi lama, jangan hapus aplikasinya dulu.
+Backup dari versi sebelumnya tetap bisa dipulihkan.
+
+### Baru
+
+- Kartu dompet di Beranda digeser ke samping, menggantikan tumpukan kartu. Total
+  saldo tetap di atas. Ketuk kartu untuk membuka Laporan dompet itu.
+- Menghapus dompet juga menghapus saldo dan catatannya. Sebelum itu muncul
+  peringatan berisi apa saja yang hilang, dan nama dompet harus diketik. Dompet
+  terakhir juga bisa dihapus.
+- Transfer dengan dompet yang sudah dihapus tetap tersimpan dengan nama "Dompet
+  dihapus", supaya saldo dompet lainnya tidak berubah.
+- Atur > Laporkan bug membuka issue GitHub yang sudah terisi. Data keuangan tidak
+  ikut terkirim.
+- Backup dan laporan PDF langsung tersimpan di folder Download/Dompet DEN dan bisa
+  dibuka dari File Manager. Menu bagikan tidak dipakai lagi.
+- Splash screen baru dengan logo dan nama Dompet DEN.
+- Widget dompet untuk layar utama.
+- Pilihan efek kaca: Liquid Glass, Hyperglass, atau mati.
+
+### Diubah
+
+- Formulir dompet langsung tertutup setelah dompet berhasil ditambah atau diedit.
+- Tampilan semua halaman dan modal dirapikan: judul, jarak, status, dan pesan
+  kosong. Teks abu-abu lebih gelap supaya mudah dibaca.
+- Catatan transaksi yang panjang tampil sampai tiga baris.
+- Nama berkas backup sekarang diawali `dompet-den`.
+
+### Diperbaiki
+
+- Menggulir daftar pilihan (dropdown) tidak lagi ikut menggulir halaman atau modal
+  di belakangnya.
+- Mengedit transfer membuka formulir transfer. Sebelumnya yang terbuka formulir
+  pengeluaran.
+- Ikon jam dan baterai terbaca di mode gelap saat tema berganti.
+- Tanggal di halaman Konfirmasi tampil lengkap, bukan sebagai kode seperti
+  `2026-12-22`.
+
+## 2.0.0
+
+- Aplikasi Android ditulis ulang dengan Kotlin dan Jetpack Compose. Data dari versi
+  sebelumnya dipindahkan otomatis.

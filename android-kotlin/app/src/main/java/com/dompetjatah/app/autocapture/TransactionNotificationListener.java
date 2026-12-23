@@ -174,7 +174,7 @@ public class TransactionNotificationListener extends NotificationListenerService
         String merchant = capture.merchant == null || capture.merchant.trim().isEmpty()
                 ? ParserRegistry.labelFor(capture.sourcePackage) : capture.merchant.trim();
         String body = merchant + " · " + ParserRegistry.labelFor(capture.sourcePackage)
-                + " — menunggu konfirmasi";
+                + ". Menunggu konfirmasi.";
 
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, capture.possibleDuplicate

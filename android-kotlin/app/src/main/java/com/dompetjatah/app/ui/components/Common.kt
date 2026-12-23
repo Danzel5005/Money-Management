@@ -6,8 +6,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,12 +106,23 @@ fun Card(
 @Composable
 fun pressableScale(interaction: MutableInteractionSource): Float {
     val pressed = interaction.collectIsPressedAsState().value
+    val reduce = LocalReduceMotion.current
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = tween(Motion.press, easing = Motion.easeOut),
+        targetValue = if (pressed && !reduce) 0.97f else 1f,
+        animationSpec = tween(motionDuration(Motion.press, reduce), easing = Motion.easeOut),
         label = "press",
     )
     return scale
+}
+
+/**
+ * Green outline on the control a keyboard or remote is on. These controls draw no
+ * ripple, so without it there is nothing to see. Touch never focuses them.
+ */
+@Composable
+fun Modifier.focusRing(interaction: InteractionSource, radius: Dp = Radius.control): Modifier {
+    val focused by interaction.collectIsFocusedAsState()
+    return if (focused) border(2.dp, AppTheme.colors.green, RoundedCornerShape(radius)) else this
 }
 
 @Composable
@@ -167,6 +186,7 @@ fun Modifier.pressClickable(
             scaleX = scale
             scaleY = scale
         }
+        .focusRing(interaction)
         .clickable(
             interactionSource = interaction,
             indication = null,
@@ -234,17 +254,42 @@ fun StatusBadge(status: String, modifier: Modifier = Modifier) {
 
 private data class StatusLook(val label: String, val symbol: String, val ink: Color, val tint: Color)
 
-/** The small uppercase label above every section heading. */
+/** The small label of a group or figure, where it says something the title does not. */
 @Composable
 fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = AppTheme.colors.text3) {
     Text(
-        text = text.uppercase(),
+        text = text,
         modifier = modifier,
         style = AppTheme.typography.foot,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.1.sp,
+        fontWeight = FontWeight.SemiBold,
         color = color,
     )
+}
+
+/** The top of a page: its name, one line about it, and at most one control beside the name. */
+@Composable
+fun PageHeading(title: String, subtitle: String, trailing: (@Composable () -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(bottom = Spacing.s4)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f).semantics { heading() },
+                style = AppTheme.typography.large,
+                color = AppTheme.colors.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (trailing != null) trailing()
+        }
+        Spacer(Modifier.height(Spacing.s1))
+        Text(
+            text = subtitle,
+            style = AppTheme.typography.sub,
+            color = AppTheme.colors.text3,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
@@ -269,7 +314,7 @@ fun SectionTitle(
             )
             if (subtitle != null) {
                 Spacer(Modifier.height(Spacing.s1))
-                Text(text = subtitle, style = AppTheme.typography.min, color = AppTheme.colors.muted)
+                Text(text = subtitle, style = AppTheme.typography.foot, color = AppTheme.colors.text3)
             }
         }
         if (trailing != null) trailing()
@@ -287,13 +332,16 @@ fun PrimaryButton(
     val colors = AppTheme.colors
     val interaction = rememberPress()
     val scale = pressableScale(interaction)
+    val focused by interaction.collectIsFocusedAsState()
     Box(
         modifier = modifier
             .fillMaxWidth()
             .scale(scale)
             .heightIn(min = Spacing.row)
             .clip(RoundedCornerShape(Radius.control))
-            .background(if (enabled) colors.green else colors.green.copy(alpha = 0.5f))
+            .background(if (enabled) colors.green else colors.surface3)
+            // Inside the green, so the ring needs the button's own ink to show.
+            .then(if (focused) Modifier.padding(3.dp).border(2.dp, colors.actionInk, RoundedCornerShape(Radius.small)) else Modifier)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -308,7 +356,7 @@ fun PrimaryButton(
             text = label,
             style = AppTheme.typography.body,
             fontWeight = FontWeight.SemiBold,
-            color = colors.actionInk,
+            color = if (enabled) colors.actionInk else colors.text3,
             textAlign = TextAlign.Center,
         )
     }
@@ -332,6 +380,7 @@ fun OutlineButton(
             .clip(RoundedCornerShape(Radius.control))
             .background(colors.field)
             .border(1.dp, colors.greenLine, RoundedCornerShape(Radius.control))
+            .focusRing(interaction)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.s3),
         contentAlignment = Alignment.Center,
@@ -343,31 +392,49 @@ fun OutlineButton(
     }
 }
 
-/** Destructive action: red ink, red hairline. */
+/**
+ * Destructive action: red ink and hairline where it leads to a warning, [filled]
+ * where it is the step that actually deletes.
+ */
 @Composable
 fun DangerButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
+    filled: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val colors = AppTheme.colors
     val interaction = rememberPress()
+    val ink = when {
+        !enabled -> colors.text3
+        // The red is light in dark mode, so its label takes the page colour there.
+        filled -> colors.surface
+        else -> colors.red
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .scale(pressableScale(interaction))
             .heightIn(min = Spacing.row)
             .clip(RoundedCornerShape(Radius.control))
-            .background(colors.field)
-            .border(1.dp, colors.dangerLine, RoundedCornerShape(Radius.control))
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .background(if (!filled) colors.field else if (enabled) colors.red else colors.surface3)
+            .border(1.dp, if (filled) Color.Transparent else colors.dangerLine, RoundedCornerShape(Radius.control))
+            .focusRing(interaction)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(horizontal = Spacing.s3),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             if (leading != null) leading()
-            Text(label, style = AppTheme.typography.body, fontWeight = FontWeight.Medium, color = colors.red)
+            Text(label, style = AppTheme.typography.body, fontWeight = FontWeight.SemiBold, color = ink)
         }
     }
 }
@@ -387,9 +454,10 @@ fun SettingsActionButton(
         modifier = modifier
             .scale(pressableScale(interaction))
             .heightIn(min = Spacing.row)
-            .clip(RoundedCornerShape(Radius.small))
+            .clip(RoundedCornerShape(Radius.control))
             .background(colors.field)
-            .border(1.dp, colors.greenLine, RoundedCornerShape(Radius.small))
+            .border(1.dp, if (enabled) colors.greenLine else colors.line, RoundedCornerShape(Radius.control))
+            .focusRing(interaction)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -404,7 +472,7 @@ fun SettingsActionButton(
             if (leading != null) leading()
             Text(
                 text = label,
-                style = AppTheme.typography.min,
+                style = AppTheme.typography.foot,
                 fontWeight = FontWeight.SemiBold,
                 color = if (enabled) colors.green else colors.muted,
                 textAlign = TextAlign.Center,
@@ -415,15 +483,9 @@ fun SettingsActionButton(
 
 /** 52Ã—32 track, 24dp knob, 20dp travel â€” the web app's switch. */
 @Composable
-fun ToggleSwitch(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
+private fun SwitchTrack(checked: Boolean) {
     val colors = AppTheme.colors
     val reduce = LocalReduceMotion.current
-    val haptic = rememberHaptic()
     val thumbFraction by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
         animationSpec = tween(motionDuration(180, reduce), easing = Motion.easeOut),
@@ -435,20 +497,11 @@ fun ToggleSwitch(
         label = "switchTrack",
     )
     Box(
-        modifier = modifier
+        modifier = Modifier
             .size(width = 52.dp, height = 32.dp)
             .clip(CircleShape)
             .background(track)
-            .border(1.dp, if (checked) colors.green else colors.fieldLine, CircleShape)
-            .clickable(
-                enabled = enabled,
-                role = Role.Switch,
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-            ) {
-                haptic.performHapticFeedback(Haptic.tap)
-                onCheckedChange(!checked)
-            }
+            .border(1.dp, if (checked) colors.green else colors.muted, CircleShape)
             .padding(3.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -457,9 +510,49 @@ fun ToggleSwitch(
                 .offset(x = 22.dp * thumbFraction)
                 .size(24.dp)
                 .clip(CircleShape)
-                .background(colors.field)
-                .border(1.dp, colors.fieldLine.copy(alpha = 0.4f), CircleShape),
+                .background(if (checked) colors.field else colors.muted),
         )
+    }
+}
+
+/** A setting that is on or off. The whole row is the switch, so the label can be tapped too. */
+@Composable
+fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val haptic = rememberHaptic()
+    val interaction = rememberPress()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .focusRing(interaction)
+            .toggleable(
+                value = checked,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Switch,
+            ) {
+                haptic.performHapticFeedback(Haptic.tap)
+                onToggle()
+            }
+            .padding(vertical = Spacing.s1),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+    ) {
+        if (leading != null) leading()
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            style = AppTheme.typography.sub,
+            color = AppTheme.colors.ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        SwitchTrack(checked)
     }
 }
 
@@ -521,9 +614,11 @@ fun FormError(message: String, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.control))
             .background(colors.dangerPale)
+            // Read out on its own: it usually shows up below where the thumb is.
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(Spacing.s3),
     ) {
-        Text(message, style = AppTheme.typography.min, color = colors.red)
+        Text(message, style = AppTheme.typography.foot, color = colors.red)
     }
 }
 

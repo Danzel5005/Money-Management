@@ -105,7 +105,7 @@ class BackupTest {
 
     @Test
     fun `filename uses the local date key`() {
-        assertEquals("dompet-jatah-backup-2026-12-17.json", Backup.filename(date(2026, 12, 17)))
+        assertEquals("dompet-den-backup-2026-12-17.json", Backup.filename(date(2026, 12, 17)))
     }
 
     // -----------------------------------------------------------------------

@@ -91,8 +91,8 @@ fun ExpenseRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
     ) {
         if (entry.type == TYPE_TRANSFER) {
-            val from = wallets.firstOrNull { it.id == entry.fromWalletId }?.name ?: "Dompet"
-            val to = wallets.firstOrNull { it.id == entry.toWalletId }?.name ?: "Dompet"
+            val from = wallets.firstOrNull { it.id == entry.fromWalletId }?.name ?: DELETED_WALLET
+            val to = wallets.firstOrNull { it.id == entry.toWalletId }?.name ?: DELETED_WALLET
             MarkCell(
                 label = null,
                 icon = AppIcon.Swap,
@@ -117,7 +117,7 @@ fun ExpenseRow(
                 }
                 if (stacked) amount()
                 Spacer(Modifier.size(Spacing.s1))
-                Text(meta, style = typography.foot, color = colors.text3, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(meta, style = typography.foot, color = colors.text3, maxLines = META_LINES, overflow = TextOverflow.Ellipsis)
             }
             if (!stacked) amount()
             EditAffordance("Edit transfer") { onEdit(entry.id) }
@@ -150,13 +150,19 @@ fun ExpenseRow(
                 append(" \u00B7 $walletName")
                 if (note != null) append(" \u00B7 $note")
             }
-            Text(meta, style = typography.foot, color = colors.text3, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(meta, style = typography.foot, color = colors.text3, maxLines = META_LINES, overflow = TextOverflow.Ellipsis)
         }
         if (!stacked) amount()
         EditAffordance("Edit transaksi") { onEdit(entry.id) }
     }
     }
 }
+
+/** Date, time and wallet fill two lines on a phone; the third keeps the note readable. */
+private const val META_LINES = 3
+
+/** The other side of a transfer whose wallet is gone; the transfer itself is kept. */
+const val DELETED_WALLET = "Dompet dihapus"
 
 /** Below this row width (at 1x font) the amount gets its own line. */
 private val NARROW_ROW = 290.dp

@@ -107,9 +107,9 @@ fun DateField(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = Spacing.row)
-            .clip(RoundedCornerShape(Radius.small))
+            .clip(RoundedCornerShape(Radius.control))
             .background(colors.field)
-            .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.small))
+            .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.control))
             .clickable(role = Role.Button) {
                 focus.clearFocus()
                 open = true

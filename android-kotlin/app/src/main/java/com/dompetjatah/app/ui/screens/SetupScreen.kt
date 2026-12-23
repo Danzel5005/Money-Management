@@ -1,7 +1,6 @@
 package com.dompetjatah.app.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,27 +17,27 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
-import com.dompetjatah.app.ui.components.Eyebrow
+import androidx.compose.ui.text.style.TextAlign
+import com.dompetjatah.app.ui.components.PageHeading
 import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.FormError
 import com.dompetjatah.app.ui.components.MoneyField
 import com.dompetjatah.app.ui.components.AppTextField
 import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.theme.AppTheme
-import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 
 /**
@@ -53,6 +52,7 @@ fun SetupScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = AppTheme.colors
+    val keyboard = LocalSoftwareKeyboardController.current
     var name by rememberSaveable { mutableStateOf("Dompet Utama") }
     var amount by rememberSaveable { mutableStateOf("") }
     var allowance by rememberSaveable { mutableStateOf("") }
@@ -76,39 +76,29 @@ fun SetupScreen(
             }
             Spacer(Modifier.size(Spacing.s3))
             Row {
-                Text("dompet", style = AppTheme.typography.title, fontWeight = FontWeight.ExtraBold, color = colors.ink, letterSpacing = (-1).sp)
-                Text("jatah", style = AppTheme.typography.title, fontWeight = FontWeight.ExtraBold, color = colors.green, letterSpacing = (-1).sp)
+                Text("Dompet ", style = AppTheme.typography.title, fontWeight = FontWeight.ExtraBold, color = colors.ink, letterSpacing = (-1).sp)
+                Text("DEN", style = AppTheme.typography.title, fontWeight = FontWeight.ExtraBold, color = colors.green, letterSpacing = (-1).sp)
             }
         }
         Spacer(Modifier.height(Spacing.s8))
-        Eyebrow("MULAI DENGAN RENCANA", color = colors.green)
-        Spacer(Modifier.height(Spacing.s3))
-        Text(
-            "Uangmu, punya\narah yang jelas.",
-            style = AppTheme.typography.large,
-            fontWeight = FontWeight.ExtraBold,
-            color = colors.ink,
-            letterSpacing = (-1.8).sp,
+        PageHeading(
+            "Buat dompet pertamamu",
+            "Isi saldo yang kamu punya sekarang. Dari situ aplikasi menghitung jatah harian dan berapa hari uangmu cukup.",
         )
-        Spacer(Modifier.height(Spacing.s3))
-        Text(
-            "Buat Dompet Utama dan tentukan jatah harian agar saldomu terpantau.",
-            style = AppTheme.typography.foot,
-            color = colors.text3,
-        )
-        Spacer(Modifier.height(Spacing.s6))
+        Spacer(Modifier.height(Spacing.s2))
 
         FieldLabel("Nama dompet")
         Spacer(Modifier.height(Spacing.s1))
-        AppTextField(name, { name = it }, maxLength = 32)
+        AppTextField(name, { name = it }, maxLength = 32, label = "Nama dompet")
         Spacer(Modifier.height(Spacing.s3))
 
         FieldLabel("Saldo awal")
         Spacer(Modifier.height(Spacing.s1))
         MoneyField(
             value = amount,
-            onValueChange = { amount = Money.formatInput(it) },
+            onValueChange = { amount = Money.formatInput(it); error = "" },
             placeholder = "3.000.000",
+            label = "Saldo awal",
         )
         Spacer(Modifier.height(Spacing.s3))
 
@@ -116,8 +106,9 @@ fun SetupScreen(
         Spacer(Modifier.height(Spacing.s1))
         MoneyField(
             value = allowance,
-            onValueChange = { allowance = Money.formatInput(it) },
+            onValueChange = { allowance = Money.formatInput(it); error = "" },
             placeholder = "100.000",
+            label = "Jatah harian, opsional",
         )
         Spacer(Modifier.height(Spacing.s2))
         FormError(error)
@@ -126,24 +117,19 @@ fun SetupScreen(
             val parsedAmount = Money.parseInput(amount)
             val parsedAllowance = if (allowance.isBlank()) 0L else Money.parseInput(allowance)
             if (!Money.isSafe(parsedAmount) || parsedAmount <= 0 || parsedAllowance < 0) {
-                error = "Masukkan saldo awal lebih dari Rp0 dan jatah harian yang valid."
+                error = "Isi saldo awal lebih dari Rp0."
                 return@PrimaryButton
             }
+            keyboard?.hide()
             error = onCreate(name, parsedAmount, parsedAllowance) ?: ""
         })
         Spacer(Modifier.height(Spacing.s4))
-        Row(
+        Text(
+            "Disimpan di perangkatmu, tanpa perlu akun.",
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(AppIcon.Wallet, size = 15.dp, color = colors.text4)
-            Spacer(Modifier.size(Spacing.s1))
-            Text(
-                "Disimpan di perangkatmu, tanpa perlu akun.",
-                style = AppTheme.typography.foot,
-                color = colors.text4,
-            )
-        }
+            style = AppTheme.typography.foot,
+            color = colors.text4,
+            textAlign = TextAlign.Center,
+        )
     }
 }

@@ -7,4 +7,9 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- Only until the first frame; MainActivity switches back to AppTheme. values-v31 adds the system splash. -->
+    <style name="AppTheme.Launch">
+        <item name="android:windowBackground">@drawable/splash_window</item>
+    </style>
 </resources>

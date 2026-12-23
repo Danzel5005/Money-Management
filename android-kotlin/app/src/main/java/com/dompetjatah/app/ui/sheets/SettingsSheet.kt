@@ -1,5 +1,8 @@
 package com.dompetjatah.app.ui.sheets
 
+import androidx.compose.foundation.selection.toggleable
+import com.dompetjatah.app.ui.components.GlassMode
+import com.dompetjatah.app.ui.components.liquidSupported
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,16 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,11 +35,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.data.AppearancePrefs
-import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.getWalletDisplay
 import com.dompetjatah.app.ui.AppIcon
@@ -49,7 +46,6 @@ import com.dompetjatah.app.ui.Sheet
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.View
 import com.dompetjatah.app.ui.components.CustomNavIcon
-import com.dompetjatah.app.ui.components.DangerButton
 import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.FormError
 import com.dompetjatah.app.ui.components.MoneyField
@@ -62,7 +58,9 @@ import com.dompetjatah.app.ui.components.SelectField
 import com.dompetjatah.app.ui.components.SelectOption
 import com.dompetjatah.app.ui.components.SettingsActionButton
 import com.dompetjatah.app.ui.components.StatusBadge
-import com.dompetjatah.app.ui.components.ToggleSwitch
+import com.dompetjatah.app.ui.components.SwitchRow
+import com.dompetjatah.app.ui.components.AppTextField
+import androidx.compose.ui.semantics.selected
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
@@ -86,10 +84,16 @@ fun SettingsSheet(
     onResetTimes: () -> Unit,
     onRequestNotifications: () -> Unit,
     onOpenBackup: () -> Unit,
+    onReportBug: () -> Unit,
     onCalendarReminder: () -> Unit,
     onOpenAutoCaptureSettings: () -> Unit,
     onTheme: (String) -> Unit,
     onFont: (String) -> Unit,
+    onGlass: (String) -> Unit = {},
+    onWidgetWallet: (String) -> Unit = {},
+    onWidgetTotal: (Boolean) -> Unit = {},
+    onWidgetBackground: (String) -> Unit = {},
+    onAddWidget: () -> Unit = {},
     timePicker: Sheet.TimePicker? = null,
     onPickHour: (Int) -> Unit = {},
     onPickMinute: (Int) -> Unit = {},
@@ -103,7 +107,7 @@ fun SettingsSheet(
     val state = ui.state
     val budget = ui.budget ?: return
 
-    SheetScaffold("Atur", "PENGATURAN", onDismiss = onDismiss) {
+    SheetScaffold("Atur", onDismiss = onDismiss) {
         // --- Appearance ---------------------------------------------------
         SheetSection("Tampilan") {
             SegmentedChoice(
@@ -140,15 +144,60 @@ fun SettingsSheet(
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(Radius.small))
                             .background(if (active) colors.greenPale else colors.field)
-                            .border(1.dp, if (active) colors.greenLine else colors.line, RoundedCornerShape(Radius.small))
+                            .border(1.dp, if (active) colors.green else colors.fieldLine, RoundedCornerShape(Radius.small))
                             .clickable(role = Role.RadioButton) { onFont(key) }
-                            .semantics { contentDescription = "Ukuran teks ${labels[index]}" },
+                            .semantics {
+                                contentDescription = "Ukuran teks ${labels[index]}"
+                                selected = active
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("Aa", style = AppTheme.typography.body.copy(fontSize = (17 * scale).sp), color = if (active) colors.green else colors.text2)
                     }
                 }
             }
+        }
+
+        SheetSection("Efek kaca") {
+            SegmentedChoice(
+                options = GlassMode.entries.map { SelectOption(it.key, it.label) },
+                selected = ui.glass,
+                onSelect = onGlass,
+            )
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote(
+                when (GlassMode.of(ui.glass)) {
+                    GlassMode.Liquid -> if (liquidSupported) "Bar, modal, dan pemilih tanggal membiaskan isi di belakangnya seperti lensa."
+                    else "Perangkat ini belum mendukung Liquid Glass, jadi yang tampil Hyperglass."
+                    GlassMode.Hyper -> "Bar, modal, dan pemilih tanggal memburamkan isi di belakangnya."
+                    GlassMode.Off -> "Bar, modal, dan pemilih tanggal memakai latar solid. Paling hemat baterai."
+                },
+            )
+        }
+
+        // --- Home screen widget -------------------------------------------
+        SheetSection("Widget layar utama") {
+            SwitchRow("Total semua dompet", ui.widgetTotal, { onWidgetTotal(!ui.widgetTotal) })
+            for (wallet in ui.wallets) {
+                val shown = ui.widgetWallets?.contains(wallet.id) ?: true
+                SwitchRow(wallet.name, shown, { onWidgetWallet(wallet.id) })
+            }
+            Spacer(Modifier.height(Spacing.s2))
+            Text("Latar widget", style = AppTheme.typography.foot, color = colors.text2)
+            Spacer(Modifier.height(Spacing.s1))
+            SegmentedChoice(
+                options = listOf(
+                    SelectOption("liquid", "Liquid Glass"),
+                    SelectOption("hyper", "Hyperglass"),
+                    SelectOption("solid", "Solid"),
+                ),
+                selected = ui.widgetBackground,
+                onSelect = onWidgetBackground,
+            )
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote("Layar utama tidak bisa memburamkan wallpaper, jadi kaca di widget berupa latar tembus pandang. Mengikuti mode terang/gelap perangkat.")
+            Spacer(Modifier.height(Spacing.s2))
+            SettingsActionButton("Tambah widget ke layar utama", onAddWidget, Modifier.fillMaxWidth())
         }
 
         // --- Navigation icons ---------------------------------------------
@@ -175,8 +224,8 @@ fun SettingsSheet(
                     detail = "Saldo ${Money.rupiah(wallet.balance)}\nJatah ${Money.rupiah(wallet.dailyAllowance)}/hari\nSisa ${Money.rupiah(display.amount)}",
                     badge = { StatusBadge(display.status) },
                 ) {
-                    RowIconButton(AppIcon.Edit, "Ubah dompet") { onEditWallet(wallet.id) }
-                    RowIconButton(AppIcon.Trash, "Hapus dompet") { onDeleteWallet(wallet.id) }
+                    RowIconButton(AppIcon.Edit, "Ubah dompet ${wallet.name}") { onEditWallet(wallet.id) }
+                    RowIconButton(AppIcon.Trash, "Hapus dompet ${wallet.name}") { onDeleteWallet(wallet.id) }
                 }
             }
             Spacer(Modifier.height(Spacing.s2))
@@ -198,12 +247,10 @@ fun SettingsSheet(
                 )
             }
             if (!ui.notificationPermission) {
-                SettingsActionButton("Atur Izin Notifikasi", onRequestNotifications, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(Spacing.s2))
+                SettingsActionButton("Izinkan notifikasi", onRequestNotifications, Modifier.fillMaxWidth())
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Jadwal pengingat", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
-                ToggleSwitch(state.notifications.enabled, { onToggleNotifications() })
-            }
+            SwitchRow("Jadwal pengingat", state.notifications.enabled, onToggleNotifications)
             // Wraps instead of squeezing, so the tenth time is as tappable as the first.
             FlowRow(
                 Modifier.fillMaxWidth(),
@@ -266,11 +313,11 @@ fun SettingsSheet(
             }
             Spacer(Modifier.height(Spacing.s2))
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onResetTimes),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onResetTimes),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
-                Text("Kembalikan ke default", style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.green)
+                Text("Kembalikan jam default", style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.green)
             }
         }
 
@@ -299,6 +346,12 @@ fun SettingsSheet(
             SettingsActionButton("Kelola notifikasi dipantau", onOpenAutoCaptureSettings, Modifier.fillMaxWidth())
             Spacer(Modifier.height(Spacing.s1))
             SheetNote("${ui.autoCapture.pendingCount} transaksi menunggu konfirmasi.")
+        }
+
+        SheetSection("Bantuan") {
+            SettingsActionButton("Laporkan bug", onReportBug, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote("Dompet DEN versi ${com.dompetjatah.app.BuildConfig.VERSION_NAME}")
         }
     }
 }
@@ -375,30 +428,29 @@ fun WalletFormSheet(
 
     SheetScaffold(
         title = if (wallet != null) "Ubah dompet" else "Dompet baru",
-        eyebrow = "DOMPET",
         onDismiss = onDismiss,
     ) {
         FieldLabel("Nama dompet")
         Spacer(Modifier.height(Spacing.s1))
-        com.dompetjatah.app.ui.components.AppTextField(name, { name = it }, placeholder = "Dompet Utama", maxLength = 32)
+        AppTextField(name, { name = it }, placeholder = "Contoh: Tabungan", maxLength = 32, label = "Nama dompet")
         Spacer(Modifier.height(Spacing.s3))
         FieldLabel("Saldo awal")
         Spacer(Modifier.height(Spacing.s1))
-        MoneyField(amount, { amount = Money.formatInput(it) }, placeholder = "3.000.000")
+        MoneyField(amount, { amount = Money.formatInput(it); error = "" }, placeholder = "3.000.000", label = "Saldo awal")
         Spacer(Modifier.height(Spacing.s3))
         FieldLabel("Jatah harian", optional = "(opsional)")
         Spacer(Modifier.height(Spacing.s1))
-        MoneyField(allowance, { allowance = Money.formatInput(it) }, placeholder = "100.000")
+        MoneyField(allowance, { allowance = Money.formatInput(it); error = "" }, placeholder = "100.000", label = "Jatah harian, opsional")
         Spacer(Modifier.height(Spacing.s2))
         FormError(error)
         Spacer(Modifier.height(Spacing.s3))
         SheetActions {
             OutlineButton(label = "Batal", onClick = onDismiss, modifier = Modifier.weight(1f))
-            PrimaryButton("Simpan dompet", modifier = Modifier.weight(1f), onClick = {
+            PrimaryButton("Simpan", modifier = Modifier.weight(1f), onClick = {
                 val parsedAmount = Money.parseInput(amount)
                 val parsedAllowance = Money.parseInput(allowance)
                 if (!Money.isSafe(parsedAmount) || parsedAmount <= 0 || parsedAllowance < 0) {
-                    error = "Masukkan saldo dan jatah harian yang valid."
+                    error = "Isi saldo awal lebih dari Rp0."
                 } else if (!onSave(name, parsedAmount, parsedAllowance)) {
                     error = "Penyimpanan gagal. Periksa ruang perangkat."
                 }
@@ -422,7 +474,7 @@ fun CategoriesSheet(
     val colors = AppTheme.colors
     val state = ui.state
     val type = sheet.type
-    SheetScaffold("Atur kategori", "KATEGORI", onDismiss = onDismiss) {
+    SheetScaffold("Atur kategori", onDismiss = onDismiss) {
         FieldLabel("Jenis kategori")
         Spacer(Modifier.height(Spacing.s1))
         SelectField(
@@ -435,16 +487,17 @@ fun CategoriesSheet(
         for (name in state.categories.forType(type)) {
             val special = type == "expense" && state.categories.specialExpense.contains(name)
             ManageRow(
-                title = if (special) "$name  ·  Khusus" else name,
+                title = name,
+                detail = if (special) "Kategori khusus" else null,
             ) {
-                RowIconButton(AppIcon.Edit, "Ubah kategori") { onEdit(name) }
-                RowIconButton(AppIcon.Trash, "Hapus kategori") { onDelete(name) }
+                RowIconButton(AppIcon.Edit, "Ubah kategori $name") { onEdit(name) }
+                RowIconButton(AppIcon.Trash, "Hapus kategori $name") { onDelete(name) }
             }
         }
         Spacer(Modifier.height(Spacing.s3))
         SheetActions {
             OutlineButton(label = "Kembali", onClick = onBack, modifier = Modifier.weight(1f))
-            PrimaryButton("Tambah kategori", onClick = onAdd, modifier = Modifier.weight(1f))
+            PrimaryButton("Tambah", onClick = onAdd, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -467,33 +520,35 @@ fun CategoryFormSheet(
 
     SheetScaffold(
         title = if (sheet.editingName != null) "Ubah kategori" else "Kategori baru",
-        eyebrow = "KATEGORI",
         onDismiss = onDismiss,
     ) {
         FieldLabel("Nama kategori")
         Spacer(Modifier.height(Spacing.s1))
-        com.dompetjatah.app.ui.components.AppTextField(name, { name = it }, maxLength = 32)
+        AppTextField(name, { name = it }, maxLength = 32, label = "Nama kategori")
         if (sheet.type == "expense") {
             Spacer(Modifier.height(Spacing.s3))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(Radius.small))
+                    .clip(RoundedCornerShape(Radius.control))
                     .background(colors.field)
-                    .border(1.dp, colors.line, RoundedCornerShape(Radius.small))
-                    .clickable { special = !special }
+                    .border(1.dp, if (special) colors.green else colors.fieldLine, RoundedCornerShape(Radius.control))
+                    .toggleable(special, role = Role.Checkbox) { special = it }
                     .padding(Spacing.s3),
                 verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
             ) {
                 Box(
                     Modifier
-                        .size(16.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .size(20.dp)
+                        .clip(RoundedCornerShape(6.dp))
                         .background(if (special) colors.green else Color.Transparent)
-                        .border(1.dp, colors.fieldLine, RoundedCornerShape(4.dp)),
-                )
-                Spacer(Modifier.size(Spacing.s2))
-                Column {
+                        .border(1.dp, if (special) colors.green else colors.muted, RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (special) Icon(AppIcon.Check, size = 14.dp, color = colors.actionInk, strokeWidth = 2.6f)
+                }
+                Column(Modifier.weight(1f)) {
                     Text("Kategori khusus", style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.ink)
                     Text(
                         "Tetap mengurangi saldo dan hari estimasi habis, tetapi tidak mengurangi jatah harian.",
@@ -508,7 +563,7 @@ fun CategoryFormSheet(
         Spacer(Modifier.height(Spacing.s3))
         SheetActions {
             OutlineButton(label = "Batal", onClick = onBack, modifier = Modifier.weight(1f))
-            PrimaryButton("Simpan kategori", modifier = Modifier.weight(1f), onClick = {
+            PrimaryButton("Simpan",modifier = Modifier.weight(1f), onClick = {
                 val message = onSave(name, special)
                 if (message != null) error = message
             })

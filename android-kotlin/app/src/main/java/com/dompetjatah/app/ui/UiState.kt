@@ -1,6 +1,8 @@
 package com.dompetjatah.app.ui
 
 import com.dompetjatah.app.domain.AppState
+import com.dompetjatah.app.domain.Entry
+import com.dompetjatah.app.domain.TYPE_TRANSFER
 import com.dompetjatah.app.domain.WalletsBudget
 import com.dompetjatah.app.ui.components.CustomNavIcon
 
@@ -15,6 +17,11 @@ enum class View(val title: String, val icon: AppIcon) {
     /** File and preference name of this page's custom icon. */
     val iconKey: String get() = name.lowercase(java.util.Locale.ROOT)
 }
+
+/** The form a saved entry is edited in. The expense form has no second wallet or fee, so a transfer never opens there. */
+fun editSheet(entry: Entry): Sheet =
+    if (entry.type == TYPE_TRANSFER) Sheet.Transfer(editingId = entry.id)
+    else Sheet.TransactionEntry(editingId = entry.id, entryType = entry.type)
 
 /** Which sheet is open. Mirrors `ui.modalType` in the web app. */
 sealed class Sheet {
@@ -31,12 +38,16 @@ sealed class Sheet {
     data class Transfer(val editingId: String? = null) : Sheet()
     data object Wallets : Sheet()
     data class WalletForm(val editingId: String? = null) : Sheet()
+
+    /** Deleting a wallet deletes its money, so it asks for the wallet's name. */
+    data class DeleteWallet(val id: String) : Sheet()
     data class Categories(val type: String = "expense") : Sheet()
     data class CategoryForm(val type: String = "expense", val editingName: String? = null) : Sheet()
     data object GreetingEdit : Sheet()
     data object Backup : Sheet()
     data object AutoCaptureSettings : Sheet()
     data object ParserTest : Sheet()
+    data object BugReport : Sheet()
     data class Confirmation(
         val title: String,
         val message: String,
@@ -45,16 +56,18 @@ sealed class Sheet {
         val action: ConfirmAction,
     ) : Sheet()
 
+    /** "Lihat semua" from Beranda: every entry of one type. */
+    data class AllEntries(val type: String) : Sheet()
     data class TimePicker(val target: String, val key: String, val time: String) : Sheet()
 }
 
 sealed class ConfirmAction {
     data class DeleteExpense(val id: String) : ConfirmAction()
     data class DeleteTransfer(val id: String) : ConfirmAction()
-    data class DeleteWallet(val id: String) : ConfirmAction()
     data class DeleteCategory(val type: String, val name: String) : ConfirmAction()
     data object DeletePendingCaptures : ConfirmAction()
     data class RestoreBackup(val raw: String) : ConfirmAction()
+    data object ExitApp : ConfirmAction()
 }
 
 /** Everything the screens need that is not persisted. Rebuilt each launch. */
@@ -65,12 +78,21 @@ data class UiState(
     val view: View = View.Home,
     val sheet: Sheet? = null,
     val sheetVisible: Boolean = false,
+    /** A modal opened from inside [sheet], drawn on top of it; closing it returns to [sheet]. */
+    val overSheet: Sheet? = null,
+    val overVisible: Boolean = false,
+    val glass: String = "liquid",
+    /** Set once the person confirmed leaving; the activity finishes on it. */
+    val exitRequested: Boolean = false,
+    /** Home screen widget, set in Atur: wallets shown (null = all), total row, background. */
+    val widgetWallets: Set<String>? = null,
+    val widgetTotal: Boolean = true,
+    val widgetBackground: String = "liquid",
     val toast: Toast? = null,
     val todayKey: String = "",
     val calendarYear: Int = 0,
     val calendarMonth: Int = 0,
     val selectedDate: String? = null,
-    val showWalletBalances: Boolean = false,
     val reportPeriod: String = "week",
     val reportType: String = "all",
     val reportRange: String = "month",
@@ -94,6 +116,10 @@ data class UiState(
     val fontScale: Float
         get() = (com.dompetjatah.app.data.AppearancePrefs.FONT_SCALES[font] ?: 1.0).toFloat()
 }
+
+/** Closes the modal on top: the stacked one if there is one, else the sheet. */
+fun UiState.withTopClosed(): UiState =
+    if (overSheet != null) copy(overSheet = null, overVisible = false) else copy(sheet = null, sheetVisible = false)
 
 /** Undo target attached to a toast; mirrors the web's `ui.undoAction`. */
 sealed class UndoAction {
@@ -185,7 +211,7 @@ object InboxRules {
                 label = when (key) {
                     today -> "Hari ini"
                     yesterday -> "Kemarin"
-                    else -> key
+                    else -> com.dompetjatah.app.domain.Dates.run { parseKey(key)?.let(::full) } ?: key
                 },
                 items = buckets[key]!!.sortedByDescending { it.postedAt },
             )

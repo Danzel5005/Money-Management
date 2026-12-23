@@ -1,5 +1,14 @@
 package com.dompetjatah.app.ui
 
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import com.dompetjatah.app.native.Downloads
+import com.dompetjatah.app.ui.components.GlassBackdrop
+import com.dompetjatah.app.ui.components.GlassMode
+import com.dompetjatah.app.ui.components.LocalGlassBackdrop
+import com.dompetjatah.app.ui.components.LocalGlassMode
+import com.dompetjatah.app.ui.components.liquidGlassSource
+import com.dompetjatah.app.ui.components.liquidSupported
+import com.dompetjatah.app.ui.sheets.AllEntriesSheet
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,7 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -55,7 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -65,10 +75,10 @@ import dev.chrisbanes.haze.rememberHazeState
 import com.dompetjatah.app.ui.components.LocalHazeState
 import com.dompetjatah.app.ui.components.glassSource
 import com.dompetjatah.app.ui.components.GlassSurface
+import com.dompetjatah.app.ui.components.ignoresJumpedTaps
 import com.dompetjatah.app.ui.components.pressClickable
 import com.dompetjatah.app.ui.components.AddFab
 import com.dompetjatah.app.ui.components.BottomNav
-import com.dompetjatah.app.ui.components.Eyebrow
 import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.screens.CalendarScreen
@@ -81,6 +91,8 @@ import com.dompetjatah.app.ui.sheets.BackupSheet
 import com.dompetjatah.app.ui.sheets.CategoriesSheet
 import com.dompetjatah.app.ui.sheets.CategoryFormSheet
 import com.dompetjatah.app.ui.sheets.ConfirmationSheet
+import com.dompetjatah.app.ui.sheets.BugReportSheet
+import com.dompetjatah.app.ui.sheets.DeleteWalletSheet
 import com.dompetjatah.app.ui.sheets.GreetingSheet
 import com.dompetjatah.app.ui.sheets.SettingsSheet
 import com.dompetjatah.app.ui.sheets.TransactionChoiceSheet
@@ -118,7 +130,6 @@ import com.dompetjatah.app.ui.components.BrandMark
 import com.dompetjatah.app.ui.components.LocalOverlay
 import com.dompetjatah.app.ui.components.PagePager
 import com.dompetjatah.app.ui.components.Sidebar
-import com.dompetjatah.app.ui.components.StackFrame
 import com.dompetjatah.app.ui.sheets.LocalSheetProgress
 import com.dompetjatah.app.ui.theme.UnscaledMotion
 import kotlinx.coroutines.withContext
@@ -137,6 +148,18 @@ fun DompetJatahApp(viewModel: AppViewModel) {
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
+    val activity = LocalContext.current as? android.app.Activity
+    LaunchedEffect(ui.exitRequested) {
+        if (ui.exitRequested) activity?.finish()
+    }
+    // The clock and battery follow the app's theme, which can differ from the phone's.
+    LaunchedEffect(activity, dark) {
+        val window = activity?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -154,13 +177,15 @@ fun DompetJatahApp(viewModel: AppViewModel) {
                     when {
                         ui.timePicker != null -> viewModel.closeTimePicker()
                         ui.sheet != null -> viewModel.closeSheet()
-                        ui.showWalletBalances -> viewModel.collapseWalletStack()
                         ui.view != View.Home -> viewModel.setView(View.Home)
-                        else -> Unit
+                        else -> viewModel.confirmExit()
                     }
                 }
                 when {
-                    ui.migrationFailed != null -> RecoveryScreen(viewModel, ui.migrationFailed!!)
+                    ui.migrationFailed != null -> {
+                        RecoveryScreen(viewModel, ui.migrationFailed!!)
+                        ToastHost(ui, viewModel::undo)
+                    }
                     !ui.ready -> LoadingScreen()
                     ui.needsSetup -> SetupScreen(onCreate = { name, amount, allowance ->
                         if (viewModel.createFirstWallet(name, amount, allowance)) null else "Penyimpanan gagal."
@@ -185,14 +210,13 @@ private fun LoadingScreen() {
  */
 @Composable
 private fun RecoveryScreen(viewModel: AppViewModel, message: String) {
+    val saveFile = rememberFileSaver(viewModel)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(Spacing.s6),
     ) {
-        Eyebrow("PEMULIHAN DATA")
-        Spacer(Modifier.height(Spacing.s3))
         Text(
             "Data tidak dapat dibaca",
             style = AppTheme.typography.title,
@@ -211,8 +235,27 @@ private fun RecoveryScreen(viewModel: AppViewModel, message: String) {
         PrimaryButton("Coba lagi", viewModel::retryStartup)
         Spacer(Modifier.height(Spacing.s2))
         OutlineButton("Ekspor data mentah", {
-            if (!viewModel.exportRawLegacy()) viewModel.toast("Data mentah tidak dapat diekspor.")
+            saveFile { viewModel.exportRawLegacy() }
         })
+    }
+}
+
+/** Runs a save, asking for storage access first on the Android versions that need it. */
+@Composable
+private fun rememberFileSaver(viewModel: AppViewModel): (() -> Unit) -> Unit {
+    val context = LocalContext.current
+    var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) waiting?.invoke() else viewModel.storageRefused()
+        waiting = null
+    }
+    return { save ->
+        if (Downloads.needsPermission(context)) {
+            waiting = save
+            launcher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            save()
+        }
     }
 }
 
@@ -235,12 +278,17 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
     val iconPicker = rememberNavIconPicker(viewModel::setNavIcon)
 
     val haze = rememberHazeState()
+    val backdropLayer = rememberGraphicsLayer()
+    val backdrop = remember(backdropLayer) { GlassBackdrop(backdropLayer) }
+    val glassMode = GlassMode.of(ui.glass)
+    val liquid = glassMode == GlassMode.Liquid && liquidSupported
     val overlay = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    val scope = rememberCoroutineScope()
     // One scroll position per page, kept through rotation and recreation.
     val scrolls = View.entries.map { rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) } }
     // Pages skip recomposition while only sheets, toasts or pickers change.
     val candidate = ui.copy(
-        view = View.Home, sheet = null, sheetVisible = false, toast = null,
+        view = View.Home, sheet = null, sheetVisible = false, overSheet = null, overVisible = false, toast = null,
         timePicker = null, addTimeDraft = "", navIcons = emptyMap(),
     )
     val pageUi = remember(candidate) { candidate }
@@ -254,6 +302,8 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
         val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
         CompositionLocalProvider(
             LocalHazeState provides haze,
+            LocalGlassMode provides glassMode,
+            LocalGlassBackdrop provides if (liquid) backdrop else null,
             LocalAppLayout provides layout,
             LocalOverlay provides overlay,
         ) {
@@ -279,7 +329,9 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                         current = ui.view.ordinal,
                         count = View.entries.size,
                         onSettle = { viewModel.setView(View.entries[it]) },
-                        modifier = Modifier.fillMaxSize().glassSource(haze),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(if (liquid) Modifier.liquidGlassSource(backdrop) else Modifier.glassSource(haze)),
                         edgeGuardStart = if (layout.sidebar) 0.dp else 24.dp,
                     ) { index ->
                         PageHost(
@@ -290,6 +342,11 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                             topBar = bars.calculateTopPadding() + AppLayout.topBarHeight,
                             bottom = bars.calculateBottomPadding() + layout.bottomNavHeight + Spacing.s8,
                             sides = sides,
+                            onOpenWallet = { id ->
+                                // The report starts at its top, not where it was left last time.
+                                scope.launch { scrolls[View.Reports.ordinal].scrollTo(0) }
+                                viewModel.openWalletReport(id)
+                            },
                         )
                     }
                     TopBar(
@@ -356,21 +413,21 @@ private fun PageHost(
     topBar: Dp,
     bottom: Dp,
     sides: WindowInsets,
+    onOpenWallet: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val stack = remember(scroll) { StackFrame(scroll) }
-    stack.barBottom = with(LocalDensity.current) { topBar.toPx() }
+    val saveFile = rememberFileSaver(viewModel)
     Column(
         modifier = Modifier
             .fillMaxSize()
             // Opaque, because a page slides over its neighbour when a tab is tapped.
             .background(AppTheme.colors.body)
+            .ignoresJumpedTaps()
             .verticalScroll(scroll),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
             modifier = Modifier
-                .onGloballyPositioned { stack.content = it }
                 .windowInsetsPadding(sides)
                 .widthIn(max = AppLayout.contentMaxWidth)
                 .fillMaxWidth()
@@ -381,14 +438,11 @@ private fun PageHost(
                 View.Home -> HomeScreen(
                     ui = ui,
                     onEditGreeting = { viewModel.openSheet(Sheet.GreetingEdit) },
-                    onSettings = viewModel::openSettings,
-                    onOpenReports = { viewModel.setView(View.Reports) },
+                    onViewAll = viewModel::openAllEntries,
                     onOpenExpense = { viewModel.openExpense() },
                     onOpenIncome = viewModel::openIncome,
-                    onEditExpense = viewModel::openEditExpense,
-                    onExpandStack = viewModel::expandWalletStack,
-                    onPickWallet = { viewModel.pickHomeWallet(it) },
-                    stack = stack,
+                    onEditExpense = viewModel::openEditEntry,
+                    onOpenWallet = onOpenWallet,
                 )
                 View.Calendar -> CalendarScreen(
                     ui = ui,
@@ -396,7 +450,7 @@ private fun PageHost(
                     onNextMonth = { viewModel.shiftCalendarMonth(1) },
                     onSelectDate = viewModel::selectDate,
                     onAddTransaction = { viewModel.openExpense() },
-                    onEditExpense = viewModel::openEditExpense,
+                    onEditExpense = viewModel::openEditEntry,
                 )
                 View.Reports -> ReportsScreen(
                     ui = ui,
@@ -404,9 +458,9 @@ private fun PageHost(
                     onSelectPeriod = viewModel::setReportPeriod,
                     onSelectType = viewModel::setReportType,
                     onLoadMore = viewModel::loadMore,
-                    onExportPdf = viewModel::exportPdf,
+                    onExportPdf = { saveFile(viewModel::exportPdf) },
                     onAddTransaction = { viewModel.openExpense() },
-                    onEditExpense = viewModel::openEditExpense,
+                    onEditExpense = viewModel::openEditEntry,
                     onSetRange = viewModel::setReportRange,
                     onFrom = { viewModel.setReportDates(it, ui.reportTo) },
                     onTo = { viewModel.setReportDates(ui.reportFrom, it) },
@@ -467,7 +521,7 @@ private fun TopBar(
                     val fixed = (if (brand) 29.dp + Spacing.s2 else 0.dp) + 48.dp + Spacing.s2
                     HeaderFit.of(
                         available = (maxWidth - fixed).toPx(),
-                        brand = if (brand) measurer.measure("dompetjatah", brandStyle).size.width.toFloat() else 0f,
+                        brand = if (brand) measurer.measure("Dompet DEN", brandStyle).size.width.toFloat() else 0f,
                         date = measurer.measure(today, dateStyle, maxLines = 1).size.width.toFloat(),
                         gap = Spacing.s4.toPx(),
                     )
@@ -543,6 +597,7 @@ private fun ToastHost(ui: UiState, onUndo: (UndoAction) -> Unit) {
     var last by remember { mutableStateOf<Toast?>(null) }
     if (current != null && last !== current) last = current
     val shown = current ?: last ?: return
+    val layout = LocalAppLayout.current
     LaunchedEffect(current) {
         if (current == null) {
             kotlinx.coroutines.delay(motionDuration(Motion.fast, reduce).toLong())
@@ -552,7 +607,9 @@ private fun ToastHost(ui: UiState, onUndo: (UndoAction) -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = 96.dp)
+            // Above the add button, which it would otherwise cover.
+            .navigationBarsPadding()
+            .padding(bottom = layout.bottomNavHeight + layout.fabSize + Spacing.s3 * 2)
             .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -569,6 +626,7 @@ private fun ToastHost(ui: UiState, onUndo: (UndoAction) -> Unit) {
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xFF263B2D))
+                    .padding(vertical = if (shown.undo != null) 0.dp else Spacing.s2)
                     .padding(start = Spacing.s4, end = if (shown.undo != null) Spacing.s1 else Spacing.s4),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -612,11 +670,25 @@ private fun SheetHost(
     pickBackup: (Array<String>) -> Unit,
     pickNavIcon: (View) -> Unit,
 ) {
+    SheetLayer(ui.sheet, ui.sheet != null && ui.sheetVisible) { sheet ->
+        SheetContent(viewModel, ui, sheet, requestPermission, pickBackup, pickNavIcon)
+    }
+    // A modal opened from a sheet sits on it. Its glass could only blur the page,
+    // not the sheet it covers, so it is drawn solid.
+    CompositionLocalProvider(LocalGlassMode provides GlassMode.Off) {
+        SheetLayer(ui.overSheet, ui.overSheet != null && ui.overVisible) { sheet ->
+            SheetContent(viewModel, ui, sheet, requestPermission, pickBackup, pickNavIcon)
+        }
+    }
+}
+
+/** One modal level: slides [current] in and out, and keeps it for its exit animation. */
+@Composable
+private fun SheetLayer(current: Sheet?, visible: Boolean, content: @Composable (Sheet) -> Unit) {
     // Keep the last sheet in the tree for the exit animation, then drop it.
     val reduce = LocalReduceMotion.current
-    var lastSheet by remember { mutableStateOf(ui.sheet) }
-    if (ui.sheet != null && lastSheet !== ui.sheet) lastSheet = ui.sheet
-    val visible = ui.sheet != null && ui.sheetVisible
+    var lastSheet by remember { mutableStateOf(current) }
+    if (current != null && lastSheet !== current) lastSheet = current
     // Starts open when the activity comes back with a sheet already up.
     val progress = remember { Animatable(if (visible) 1f else 0f) }
     LaunchedEffect(visible) {
@@ -635,7 +707,7 @@ private fun SheetHost(
         com.dompetjatah.app.ui.sheets.LocalSheetVisible provides visible,
         com.dompetjatah.app.ui.sheets.LocalInsideSheet provides true,
     ) {
-        SheetContent(viewModel, ui, sheet, requestPermission, pickBackup, pickNavIcon)
+        content(sheet)
     }
 }
 
@@ -648,6 +720,7 @@ private fun SheetContent(
     pickBackup: (Array<String>) -> Unit,
     pickNavIcon: (View) -> Unit,
 ) {
+    val saveFile = rememberFileSaver(viewModel)
     when (sheet) {
         is Sheet.TransactionChoice -> TransactionChoiceSheet(
             onDismiss = viewModel::closeSheet,
@@ -702,7 +775,7 @@ private fun SheetContent(
             onDelete = { id ->
                 viewModel.confirm(
                     title = "Hapus transfer?",
-                    message = "Saldo kedua dompet dikembalikan dan biaya admin terkait akan dihapus.",
+                    message = "Saldo dompet kembali seperti sebelum transfer, dan biaya adminnya ikut dihapus.",
                     confirmLabel = "Hapus",
                     danger = true,
                     action = ConfirmAction.DeleteTransfer(id),
@@ -714,24 +787,7 @@ private fun SheetContent(
             ui = ui,
             onDismiss = viewModel::closeSheet,
             onEditWallet = { id -> viewModel.openSheet(Sheet.WalletForm(id)) },
-            onDeleteWallet = { id ->
-                val wallet = ui.wallets.firstOrNull { it.id == id }
-                if (wallet != null && ui.wallets.size == 1 && (wallet.amount > 0 || ui.expenses.any { it.walletId == id })) {
-                    viewModel.toast("Tambahkan dompet lain dan pindahkan saldo/transaksi sebelum menghapus dompet terakhir.")
-                } else if (wallet != null) {
-                    viewModel.confirm(
-                        title = "Hapus dompet?",
-                        message = if (ui.wallets.size > 1) {
-                            "Saldo awal dan transaksi dari ${wallet.name} akan dipindahkan ke dompet lain agar catatan tidak hilang."
-                        } else {
-                            "Dompet kosong ini akan dihapus."
-                        },
-                        confirmLabel = "Hapus dompet",
-                        danger = true,
-                        action = ConfirmAction.DeleteWallet(wallet.id),
-                    )
-                }
-            },
+            onDeleteWallet = { id -> viewModel.openSheet(Sheet.DeleteWallet(id)) },
             onManageCategories = { viewModel.openSheet(Sheet.Categories("expense")) },
             onToggleNotifications = viewModel::toggleNotifications,
             onAddTime = { viewModel.addNotificationTime(ui.addTimeDraft) },
@@ -740,10 +796,16 @@ private fun SheetContent(
             onResetTimes = viewModel::resetNotificationTimes,
             onRequestNotifications = { viewModel.requestNotificationPermission(requestPermission) },
             onOpenBackup = { viewModel.openSheet(Sheet.Backup) },
+            onReportBug = { viewModel.openSheet(Sheet.BugReport) },
             onCalendarReminder = viewModel::createCalendarReminder,
             onOpenAutoCaptureSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
             onTheme = viewModel::setTheme,
             onFont = viewModel::setFont,
+            onGlass = viewModel::setGlass,
+            onWidgetWallet = viewModel::toggleWidgetWallet,
+            onWidgetTotal = viewModel::setWidgetTotal,
+            onWidgetBackground = viewModel::setWidgetBackground,
+            onAddWidget = viewModel::addWidgetToHome,
             timePicker = ui.timePicker,
             onPickHour = viewModel::pickHour,
             onPickMinute = viewModel::pickMinute,
@@ -758,6 +820,17 @@ private fun SheetContent(
             sheet = sheet,
             onDismiss = viewModel::closeSheet,
             onSave = { name, amount, allowance -> viewModel.saveWallet(sheet.editingId, name, amount, allowance) },
+        )
+        is Sheet.BugReport -> BugReportSheet(
+            device = viewModel.bugReportDevice,
+            onDismiss = { viewModel.openSheet(Sheet.Wallets) },
+            onSend = viewModel::sendBugReport,
+        )
+        is Sheet.DeleteWallet -> DeleteWalletSheet(
+            ui = ui,
+            walletId = sheet.id,
+            onDismiss = viewModel::closeSheet,
+            onDelete = { viewModel.deleteWallet(sheet.id) },
         )
         is Sheet.Categories -> CategoriesSheet(
             ui = ui,
@@ -799,7 +872,7 @@ private fun SheetContent(
         is Sheet.Backup -> BackupSheet(
             state = ui.state,
             onDismiss = viewModel::closeSheet,
-            onDownload = viewModel::downloadBackup,
+            onDownload = { saveFile(viewModel::downloadBackup) },
             onPickFile = { pickBackup(arrayOf("application/json")) },
         )
         is Sheet.AutoCaptureSettings -> AutoCaptureSettingsSheet(
@@ -823,6 +896,12 @@ private fun SheetContent(
                 )
             },
             onBack = { viewModel.openSheet(Sheet.Wallets) },
+        )
+        is Sheet.AllEntries -> AllEntriesSheet(
+            ui = ui,
+            type = sheet.type,
+            onDismiss = viewModel::closeSheet,
+            onEdit = viewModel::openEditEntry,
         )
         is Sheet.ParserTest -> Unit
         // A picker is a sub-state of Atur and renders inside that sheet.

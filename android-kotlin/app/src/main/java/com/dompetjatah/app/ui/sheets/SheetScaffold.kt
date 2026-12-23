@@ -55,6 +55,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -67,7 +68,9 @@ import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.AppLayout
 import com.dompetjatah.app.ui.LocalAppLayout
 import com.dompetjatah.app.ui.Icon
-import com.dompetjatah.app.ui.components.Eyebrow
+import androidx.compose.ui.semantics.heading
+import com.dompetjatah.app.ui.components.DragHold
+import com.dompetjatah.app.ui.components.LocalDragHold
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.LocalColors
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
@@ -99,15 +102,15 @@ private val DISMISS_VELOCITY = 800f
 /**
  * The one sheet shell every dialog uses, replacing `modalShell()`.
  *
- * Visual contract unchanged: eyebrow, title, close button, then content, with a
- * scroll area for long settings. Tapping the scrim or pressing Back dismisses,
- * which is what `closeModal()` did.
+ * Title and close button, then content, with a scroll area for long settings.
+ * Tapping the scrim or pressing Back dismisses, which is what `closeModal()` did.
  */
 @Composable
 fun SheetScaffold(
     title: String,
-    eyebrow: String,
     onDismiss: () -> Unit,
+    /** A card in the middle of the screen instead of a sheet from the bottom. */
+    centered: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = AppTheme.colors
@@ -121,8 +124,10 @@ fun SheetScaffold(
 
     BackHandler(enabled = visible) { onDismiss() }
 
+    val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(visible) {
-        if (visible) dragY = 0f
+        // The keyboard leaves with the sheet instead of staying over the page.
+        if (visible) dragY = 0f else keyboard?.hide()
     }
 
     fun settle(velocityY: Float) {
@@ -143,9 +148,21 @@ fun SheetScaffold(
     }
     val progress = LocalSheetProgress.current
     // Landscape phones centre the sheet as a card, like the web's modal there.
-    val centered = LocalAppLayout.current.landscape
+    val landscape = LocalAppLayout.current.landscape
+    @Suppress("NAME_SHADOWING") val centered = centered || landscape
     val sheetShape = if (centered) RoundedCornerShape(Radius.sheet) else RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
-    Box(Modifier.fillMaxSize().semantics { paneTitle = title }) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .semantics { paneTitle = title }
+            .pointerInput(visible) {
+                if (visible) return@pointerInput
+                // On its way out: a second tap on "Simpan" must not save a second time.
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                }
+            },
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -157,7 +174,16 @@ fun SheetScaffold(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (centered) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)) else Modifier),
+                .then(
+                    when {
+                        landscape -> Modifier.windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+                        // The app already pads for the keyboard, so only bars and cutouts are left.
+                        centered -> Modifier
+                            .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+                            .padding(horizontal = Spacing.s4)
+                        else -> Modifier
+                    },
+                ),
             contentAlignment = if (centered) Alignment.Center else Alignment.BottomCenter,
         ) {
             val maxSheetHeight = if (centered) maxHeight - Spacing.s4 else maxHeight * 0.92f
@@ -207,10 +233,10 @@ fun SheetScaffold(
                         )
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
-                                Eyebrow(eyebrow)
-                                Spacer(Modifier.height(Spacing.s1))
                                 Text(
                                     title,
+                                    // Lines a one-line title up with the close button.
+                                    modifier = Modifier.padding(top = Spacing.s2).semantics { heading() },
                                     style = AppTheme.typography.title,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.ink,
@@ -231,13 +257,14 @@ fun SheetScaffold(
                         Spacer(Modifier.height(Spacing.s4))
                     }
                     val scrollState = rememberScrollState()
+                    val hold = remember { DragHold() }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f, fill = false)
                             .pointerInput(scrollState, dismissDistance) {
                                 sheetDrag(
-                                    canStart = { scrollState.value == 0 },
+                                    canStart = { scrollState.value == 0 && !hold.held },
                                     pass = PointerEventPass.Initial,
                                     onDrag = { delta -> dragY = (dragY + delta).coerceAtLeast(0f) },
 
@@ -248,7 +275,7 @@ fun SheetScaffold(
                             .padding(horizontal = Spacing.s5)
                             .padding(bottom = Spacing.s5),
                     ) {
-                        content()
+                        CompositionLocalProvider(LocalDragHold provides hold) { content() }
                     }
                 }
             }
@@ -315,14 +342,15 @@ fun SheetActions(
 
 @Composable
 fun SheetSection(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().padding(vertical = Spacing.s2)) {
+    // More room between groups than inside one, so Atur reads as sections.
+    Column(modifier.fillMaxWidth().padding(bottom = Spacing.s6)) {
         if (title != null) {
             Text(
-                title.uppercase(),
-                style = AppTheme.typography.foot,
-                fontWeight = FontWeight.Bold,
-                color = AppTheme.colors.text2,
-                letterSpacing = 0.6.sp,
+                title,
+                modifier = Modifier.semantics { heading() },
+                style = AppTheme.typography.body,
+                fontWeight = FontWeight.SemiBold,
+                color = AppTheme.colors.ink,
             )
             Spacer(Modifier.height(Spacing.s2))
         }

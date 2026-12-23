@@ -13,7 +13,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,14 +44,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.AutoCaptureUi
@@ -60,9 +57,15 @@ import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.InboxRules
 import com.dompetjatah.app.ui.PendingCaptureRow
 import com.dompetjatah.app.ui.components.Card
-import com.dompetjatah.app.ui.components.Eyebrow
+import com.dompetjatah.app.ui.components.OutlineButton
+import com.dompetjatah.app.ui.components.PageHeading
 import com.dompetjatah.app.ui.components.PrimaryButton
-import com.dompetjatah.app.ui.components.ToggleSwitch
+import com.dompetjatah.app.ui.components.SwitchRow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Motion
@@ -143,24 +146,20 @@ fun InboxScreen(
             return
         }
         InboxHeader(auto, onAcceptAll)
-        Spacer(Modifier.height(Spacing.s3))
-        if (!auto.permissionGranted) {
-            PermissionCallout(onOpenPermission)
-            Spacer(Modifier.height(Spacing.s3))
-        }
+        Spacer(Modifier.height(Spacing.s4))
         val groups = InboxRules.groupByDay(auto.transactions, System.currentTimeMillis())
         if (groups.isEmpty()) {
             EmptyInbox(onOpenSettings)
         } else {
             for (group in groups) {
                 Text(
-                    group.label.uppercase(),
-                    style = AppTheme.typography.foot,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.muted,
-                    letterSpacing = 1.1.sp,
+                    group.label,
+                    modifier = Modifier.semantics { heading() },
+                    style = AppTheme.typography.sub,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.text2,
                 )
-                Spacer(Modifier.height(Spacing.s1))
+                Spacer(Modifier.height(Spacing.s2))
                 for (row in group.items) {
                     key(row.id) {
                         var appeared by remember(row.id) { mutableStateOf(false) }
@@ -179,7 +178,7 @@ fun InboxScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(Spacing.s1))
+                    Spacer(Modifier.height(Spacing.s2))
                 }
                 Spacer(Modifier.height(Spacing.s3))
             }
@@ -207,122 +206,39 @@ private fun InboxHeader(auto: AutoCaptureUi, onAcceptAll: () -> Unit) {
     val (incoming, outgoing, count) = InboxRules.totals(auto.transactions)
     val eligible = InboxRules.eligibleForBulk(auto.transactions)
     val heldBack = InboxRules.heldBack(auto.transactions)
+    PageHeading(
+        "Perlu dikonfirmasi",
+        if (count > 0) "$count transaksi menunggu keputusanmu." else "Tidak ada yang menunggu.",
+    )
+    if (count == 0) return
     Card(contentPadding = Spacing.s4) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Eyebrow("AUTO-CATAT")
-                Spacer(Modifier.height(Spacing.s2))
-                Text(
-                    "Perlu dikonfirmasi",
-                    style = AppTheme.typography.large,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.ink,
-                    letterSpacing = (-0.9).sp,
-                )
-                Spacer(Modifier.height(Spacing.s1))
-                Text(
-                    if (count > 0) "$count transaksi menunggu keputusanmu." else "Tidak ada yang menunggu.",
-                    style = AppTheme.typography.foot,
-                    color = colors.muted,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                TotalBlock("Masuk", incoming, colors.green)
-                TotalBlock("Keluar", outgoing, colors.ink)
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+            TotalBlock("Masuk", incoming, colors.green, Modifier.weight(1f))
+            TotalBlock("Keluar", outgoing, colors.ink, Modifier.weight(1f))
         }
-        if (count > 0) {
+        Spacer(Modifier.height(Spacing.s3))
+        if (heldBack.isNotEmpty()) {
+            Text(
+                "${heldBack.size} perlu kamu cek sendiri karena belum pasti atau mungkin duplikat.",
+                style = AppTheme.typography.foot,
+                color = colors.text3,
+            )
             Spacer(Modifier.height(Spacing.s3))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
-            Spacer(Modifier.height(Spacing.s3))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 44.dp)
-                        .clickable(enabled = eligible.isNotEmpty(), role = Role.Button, onClick = onAcceptAll)
-                        .padding(horizontal = Spacing.s1),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        AppIcon.Check,
-                        size = 15.dp,
-                        color = if (eligible.isEmpty()) colors.muted else colors.green,
-                    )
-                    Spacer(Modifier.size(Spacing.s1))
-                    Text(
-                        "Terima semua (${eligible.size})",
-                        style = AppTheme.typography.foot,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (eligible.isEmpty()) colors.muted else colors.green,
-                    )
-                }
-                if (heldBack.isNotEmpty()) {
-                    Text(
-                        "${heldBack.size} ditahan karena mungkin duplikat atau perlu dicek.",
-                        style = AppTheme.typography.foot,
-                        color = colors.muted,
-                    )
-                }
-            }
         }
+        if (eligible.isNotEmpty()) PrimaryButton("Terima ${eligible.size} transaksi", onAcceptAll)
     }
 }
 
 @Composable
-private fun TotalBlock(label: String, amount: Long, ink: Color) {
-    Column(horizontalAlignment = Alignment.End) {
-        Text(
-            label.uppercase(),
-            style = AppTheme.typography.foot,
-            fontWeight = FontWeight.Bold,
-            color = AppTheme.colors.muted,
-            letterSpacing = 1.1.sp,
-        )
+private fun TotalBlock(label: String, amount: Long, ink: Color, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = AppTheme.typography.foot, color = AppTheme.colors.text3)
         Text(
             com.dompetjatah.app.domain.Money.rupiah(amount),
-            style = AppTheme.typography.sub.copy(fontFeatureSettings = "tnum"),
+            style = AppTheme.typography.body.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.SemiBold,
             color = ink,
         )
-    }
-}
-
-@Composable
-private fun PermissionCallout(onOpenPermission: () -> Unit) {
-    val colors = AppTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(Radius.group))
-            .background(colors.warnPale)
-            .border(1.dp, Color(0xFFF0E3C4), RoundedCornerShape(Radius.group))
-            .clickable(role = Role.Button, onClick = onOpenPermission)
-            .padding(Spacing.s3),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-    ) {
-        Box(
-            modifier = Modifier.size(38.dp).clip(RoundedCornerShape(Radius.control)).background(colors.warnPale),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(AppIcon.Bell, size = 18.dp, color = colors.yellow)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                "Akses notifikasi belum aktif",
-                style = AppTheme.typography.foot,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.ink,
-            )
-            Spacer(Modifier.height(Spacing.s1))
-            Text(
-                "Izinkan Dompet Jatah membaca notifikasi agar transaksi tercatat otomatis.",
-                style = AppTheme.typography.foot,
-                color = colors.muted,
-            )
-        }
-        Icon(AppIcon.Right, size = 16.dp, color = colors.muted)
     }
 }
 
@@ -343,14 +259,34 @@ private fun SwipeableCaptureCard(
     val threshold = with(LocalDensity.current) { 96.dp.toPx() }
     var dragX by remember(row.id) { mutableFloatStateOf(0f) }
     var armed by remember(row.id) { mutableStateOf(false) }
-    val alpha = (1f - abs(dragX) / 320f).coerceIn(0.35f, 1f)
+    Box {
+    // What letting go will do, in words, in the room the card leaves behind.
+    if (dragX != 0f) {
+        val accepting = dragX > 0
+        val colors = AppTheme.colors
+        val ink = if (accepting) colors.green else colors.red
+        Row(
+            Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(Radius.group))
+                .background(if (accepting) colors.greenPale else colors.dangerPale)
+                .padding(horizontal = Spacing.s4)
+                .clearAndSetSemantics { },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (accepting) Arrangement.Start else Arrangement.End,
+        ) {
+            Text(
+                if (accepting) "Konfirmasi" else "Abaikan",
+                style = AppTheme.typography.foot,
+                fontWeight = if (armed) FontWeight.Bold else FontWeight.Medium,
+                color = ink,
+            )
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                translationX = dragX
-                this.alpha = alpha
-            }
+            .graphicsLayer { translationX = dragX }
             .pointerInput(row.id) {
                 var dx = 0f
                 var claimed = false
@@ -403,6 +339,7 @@ private fun SwipeableCaptureCard(
     ) {
         CaptureCard(row, onAccept, onEdit, onIgnore)
     }
+    }
 }
 
 
@@ -437,116 +374,83 @@ private fun CaptureCard(
             }
             Spacer(Modifier.size(Spacing.s3))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                    Text(
-                        row.merchant?.takeIf { it.isNotBlank() } ?: provider.label,
-                        modifier = Modifier.weight(1f, fill = false),
-                        style = AppTheme.typography.foot,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    TypeMark(row.type)
-                }
-                Spacer(Modifier.height(Spacing.s1))
                 Text(
-                    "${provider.label} \u00B7 ${Dates.timeLabel(posted.get(java.util.Calendar.HOUR_OF_DAY), posted.get(java.util.Calendar.MINUTE))}",
-                    style = AppTheme.typography.foot,
-                    color = colors.muted,
+                    row.merchant?.takeIf { it.isNotBlank() } ?: provider.label,
+                    style = AppTheme.typography.body,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(Spacing.s1))
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
-                    Chip(row.suggestedCategory ?: "Lainnya", colors.greenPale, colors.green, AppIcon.Wallet)
-                    Chip(row.confidenceLabel(), colors.surface3, colors.muted, null)
-                    if (row.possibleDuplicate) Chip("Mungkin duplikat", colors.warnPale, colors.warnInk, AppIcon.Bell)
+                val time = Dates.timeLabel(posted.get(java.util.Calendar.HOUR_OF_DAY), posted.get(java.util.Calendar.MINUTE))
+                Text(
+                    "${provider.label} \u00B7 $time \u00B7 ${row.suggestedCategory ?: "Lainnya"}",
+                    style = AppTheme.typography.foot,
+                    color = colors.text3,
+                )
+                // Only what asks for a second look; a sure one needs no label.
+                val warning = when {
+                    row.possibleDuplicate -> "Mungkin duplikat"
+                    row.confidence < 60 -> row.confidenceLabel()
+                    else -> null
+                }
+                if (warning != null) {
+                    Spacer(Modifier.height(Spacing.s1))
+                    Chip(warning, colors.warnPale, colors.warnInk)
                 }
             }
             Spacer(Modifier.size(Spacing.s2))
             Text(
                 InboxRules.signedAmount(row),
-                style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
+                style = AppTheme.typography.body.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
                 color = if (row.type == "income") colors.green else colors.ink,
                 textAlign = TextAlign.End,
             )
         }
-        Spacer(Modifier.height(Spacing.s2))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
-            ActionButton("Konfirmasi", AppIcon.Check, colors.green, colors.greenPale, colors.greenLine, Modifier.weight(1f), onAccept)
-            ActionButton("Edit", AppIcon.Edit, colors.text3, colors.field, colors.line, Modifier.weight(1f), onEdit)
-            ActionButton("Abaikan", AppIcon.Close, colors.red, colors.field, colors.line, Modifier.weight(1f), onIgnore)
+        Spacer(Modifier.height(Spacing.s3))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            ActionButton("Konfirmasi", colors.green, colors.greenPale, colors.greenLine, Modifier.weight(1.3f), onAccept)
+            ActionButton("Edit", colors.text2, colors.field, colors.fieldLine, Modifier.weight(1f), onEdit)
+            ActionButton("Abaikan", colors.red, colors.field, colors.fieldLine, Modifier.weight(1f), onIgnore)
         }
     }
 }
 
 @Composable
-private fun TypeMark(type: String) {
-    val colors = AppTheme.colors
-    val income = type == "income"
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (income) colors.greenPale else colors.surfaceRaised)
-            .padding(horizontal = Spacing.s1, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            if (income) AppIcon.Check else AppIcon.Arrow,
-            size = 12.dp,
-            color = if (income) colors.green else colors.text2,
-        )
-        Spacer(Modifier.size(3.dp))
-        Text(
-            if (income) "Masuk" else "Keluar",
-            style = AppTheme.typography.min,
-            fontWeight = FontWeight.Bold,
-            color = if (income) colors.green else colors.text2,
-        )
-    }
-}
-
-@Composable
-private fun Chip(label: String, background: Color, ink: Color, icon: AppIcon?) {
-    Row(
+private fun Chip(label: String, background: Color, ink: Color) {
+    Text(
+        label,
         modifier = Modifier
             .clip(RoundedCornerShape(Radius.pill))
             .background(background)
             .padding(horizontal = Spacing.s2, vertical = Spacing.s1),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(icon, size = 12.dp, color = ink)
-            Spacer(Modifier.size(3.dp))
-        }
-        Text(label, style = AppTheme.typography.min, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
-    }
+        style = AppTheme.typography.foot,
+        fontWeight = FontWeight.SemiBold,
+        color = ink,
+    )
 }
 
 @Composable
 private fun ActionButton(
     label: String,
-    icon: AppIcon,
     ink: Color,
     background: Color,
     border: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Row(
+    Box(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(Radius.control))
             .background(background)
             .border(1.dp, border, RoundedCornerShape(Radius.control))
             .pressClickable(onClick = onClick)
-            .padding(horizontal = Spacing.s1)
-            .semantics { contentDescription = label },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+            .padding(horizontal = Spacing.s1),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, size = 15.dp, color = ink)
-        Spacer(Modifier.size(Spacing.s1))
         Text(label, style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
     }
 }
@@ -633,18 +537,15 @@ private fun Onboarding(
     val colors = AppTheme.colors
     Column(modifier) {
         Card(contentPadding = Spacing.s5) {
-            Eyebrow("AUTO-CATAT DARI NOTIFIKASI")
-            Spacer(Modifier.height(Spacing.s2))
             Text(
-                "Catat otomatis, tetap kamu yang putuskan",
+                "Catat dari notifikasi, tetap kamu yang putuskan",
+                modifier = Modifier.semantics { heading() },
                 style = AppTheme.typography.title,
-                fontWeight = FontWeight.Bold,
                 color = colors.ink,
-                letterSpacing = (-0.9).sp,
             )
             Spacer(Modifier.height(Spacing.s2))
             Text(
-                "Dompet Jatah bisa membaca notifikasi transaksi dari aplikasi bank dan e-wallet " +
+                "Dompet DEN bisa membaca notifikasi transaksi dari aplikasi bank dan e-wallet " +
                     "yang kamu pilih, lalu menaruhnya di kotak masuk untuk dikonfirmasi.",
                 style = AppTheme.typography.foot,
                 color = colors.muted,
@@ -656,17 +557,15 @@ private fun Onboarding(
                 "Hanya dari aplikasi pilihanmu." to " Aplikasi lain diabaikan.",
                 "Bisa dicabut kapan saja" to " lewat pengaturan akses notifikasi Android.",
             )) {
-                Row(Modifier.padding(bottom = Spacing.s2)) {
-                    Icon(AppIcon.Check, size = 16.dp, color = colors.green)
-                    Spacer(Modifier.size(Spacing.s2))
-                    Text(
-                        title,
-                        style = AppTheme.typography.foot,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.text2,
-                    )
-                    Text(body, style = AppTheme.typography.foot, color = colors.text2)
-                }
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.ink)) { append(title) }
+                        append(body)
+                    },
+                    modifier = Modifier.padding(bottom = Spacing.s2),
+                    style = AppTheme.typography.sub,
+                    color = colors.text2,
+                )
             }
             Spacer(Modifier.height(Spacing.s2))
             Box(
@@ -687,7 +586,7 @@ private fun Onboarding(
                     Spacer(Modifier.height(Spacing.s1))
                     Text(
                         "Akses notifikasi diberikan Android untuk seluruh notifikasi perangkat, bukan hanya " +
-                            "aplikasi yang kamu pilih. Dompet Jatah menyaring sendiri dan hanya memproses " +
+                            "aplikasi yang kamu pilih. Dompet DEN menyaring sendiri dan hanya memproses " +
                             "notifikasi dari aplikasi yang kamu aktifkan.",
                         style = AppTheme.typography.foot,
                         color = colors.muted,
@@ -695,13 +594,15 @@ private fun Onboarding(
                 }
             }
             Spacer(Modifier.height(Spacing.s3))
-            PrimaryButton(
-                if (auto.permissionGranted) "Akses notifikasi sudah aktif" else "Buka pengaturan akses notifikasi",
-                onOpenPermission,
-            )
+            if (auto.permissionGranted) {
+                OutlineButton("Kelola akses notifikasi", onOpenPermission)
+            } else {
+                PrimaryButton("Buka akses notifikasi", onOpenPermission)
+            }
             Spacer(Modifier.height(Spacing.s2))
             Text(
-                "Belum yakin? Kamu bisa memilih aplikasi nanti di Pengaturan.",
+                if (auto.permissionGranted) "Akses sudah aktif. Pilih aplikasi yang dipantau di bawah ini."
+                else "Aplikasi yang dipantau bisa diubah kapan saja di Atur.",
                 modifier = Modifier.fillMaxWidth(),
                 style = AppTheme.typography.foot,
                 color = colors.muted,
@@ -730,11 +631,7 @@ private fun AppList(apps: List<com.dompetjatah.app.ui.MonitoredAppRow>, onToggle
     for (app in apps) {
         val provider = com.dompetjatah.app.ui.CAPTURE_PROVIDERS.firstOrNull { it.packageName == app.packageName }
         val tone = AVATAR_TONE[provider?.tone ?: "lain"] ?: AVATAR_TONE.getValue("lain")
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-        ) {
+        SwitchRow(app.label, app.enabled, { onToggle(app.packageName) }, leading = {
             Box(
                 modifier = Modifier.size(28.dp).clip(RoundedCornerShape(Radius.small)).background(tone),
                 contentAlignment = Alignment.Center,
@@ -746,14 +643,6 @@ private fun AppList(apps: List<com.dompetjatah.app.ui.MonitoredAppRow>, onToggle
                     color = if (DARK_TEXT_TONES.contains(provider?.tone)) Color(0xFF101B14) else Color.White,
                 )
             }
-            Text(
-                app.label,
-                modifier = Modifier.weight(1f),
-                style = AppTheme.typography.foot,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.ink,
-            )
-            ToggleSwitch(app.enabled, { onToggle(app.packageName) })
-        }
+        })
     }
 }

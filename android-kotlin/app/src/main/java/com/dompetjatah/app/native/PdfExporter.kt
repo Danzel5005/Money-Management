@@ -1,13 +1,10 @@
 package com.dompetjatah.app.native
 
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
-import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import java.util.ArrayList
@@ -16,7 +13,7 @@ import java.util.ArrayList
  * PDF report export, ported from `FinanceExportPlugin.java`.
  *
  * Page geometry, column positions, font sizes and row order are unchanged: the
- * file a user shares has to look like the one the previous build produced. Only
+ * file a user saves has to look like the one the previous build produced. Only
  * the transport changed — a Compose screen calls this directly instead of going
  * through a bridge.
  */
@@ -69,7 +66,7 @@ object PdfExporter {
             writer.text("Selisih: ${report.difference}", 10f, true)
 
             val directory = File(context.cacheDir, "shared").apply { mkdirs() }
-            val output = File(directory, "laporan-keuangan-${System.currentTimeMillis()}.pdf")
+            val output = File(directory, "laporan-${report.from}-${report.to}.pdf")
             writer.finish()
             FileOutputStream(output).use { document.writeTo(it) }
             output
@@ -80,7 +77,7 @@ object PdfExporter {
         }
     }
 
-    /** Writes a backup file into the share folder and returns it. */
+    /** Writes a backup file and returns it. */
     fun writeBackup(context: Context, filename: String, data: String): File? = try {
         val directory = File(context.cacheDir, "shared").apply { mkdirs() }
         val output = File(directory, sanitizeFilename(filename))
@@ -90,23 +87,9 @@ object PdfExporter {
         null
     }
 
-    fun share(context: Context, file: File, mime: String, subject: String, chooser: String) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = mime
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, subject)
-            clipData = ClipData.newUri(context.contentResolver, subject, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        val chooserIntent = Intent.createChooser(intent, chooser)
-        if (context !is android.app.Activity) chooserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(chooserIntent)
-    }
-
     private fun sanitizeFilename(value: String): String {
         val cleaned = value.replace(Regex("[^A-Za-z0-9._-]"), "")
-        if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") return "dompet-jatah-backup.json"
+        if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") return "dompet-den-backup.json"
         return if (cleaned.endsWith(".json")) cleaned else "$cleaned.json"
     }
 

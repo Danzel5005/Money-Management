@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A launcher cannot blur the wallpaper for a widget: hyperglass here is a soft, frosted tint. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_hyper" />
+    <stroke android:width="1dp" android:color="@color/widget_edge" />
+    <corners android:radius="24dp" />
+</shape>

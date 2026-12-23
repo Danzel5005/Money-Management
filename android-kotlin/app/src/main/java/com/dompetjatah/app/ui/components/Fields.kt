@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -38,7 +39,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,6 +81,8 @@ fun SelectField(
         animationSpec = tween(motionDuration(Motion.fast, reduce), easing = Motion.easeOut),
         label = "chevron",
     )
+    // Back closes the menu first, not the sheet or the app around it.
+    BackHandler(enabled = open) { open = false }
     Column(modifier) {
         Row(
             modifier = Modifier
@@ -88,7 +93,10 @@ fun SelectField(
                 .border(1.dp, if (open) colors.green else colors.fieldLine, RoundedCornerShape(Radius.control))
                 .clickable(role = Role.DropdownList) { open = !open }
                 .padding(horizontal = Spacing.s3)
-                .semantics { if (ariaLabel.isNotEmpty()) contentDescription = ariaLabel },
+                .semantics {
+                    if (ariaLabel.isNotEmpty()) contentDescription = "$ariaLabel, ${current?.label ?: ""}"
+                    stateDescription = if (open) "Terbuka" else "Tertutup"
+                },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -117,7 +125,8 @@ fun SelectField(
                 slideOutVertically(tween(motionDuration(Motion.press, reduce))) { (-6 * density.density).toInt() },
         ) {
             val insideSheet = com.dompetjatah.app.ui.sheets.LocalInsideSheet.current
-            val haze = if (insideSheet) null else LocalHazeState.current
+            // The menu keeps hyperglass's blur only in that mode; liquid has no lens here.
+            val haze = if (insideSheet || LocalGlassMode.current != GlassMode.Hyper) null else LocalHazeState.current
             val menuShape = RoundedCornerShape(Radius.control)
             Column(
                 modifier = Modifier
@@ -147,7 +156,8 @@ fun SelectField(
                         },
                     )
                     .border(0.5.dp, colors.fieldLine, menuShape)
-                    .verticalScroll(rememberScrollState())
+                    .keepsVerticalScroll()
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
                     .padding(5.dp),
             ) {
                 for (option in options) {
@@ -155,10 +165,11 @@ fun SelectField(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(Radius.small))
                             .background(if (selected) colors.greenPale else colors.field)
-                            .clickable { open = false; onSelect(option.value) }
+                            .clickable(role = Role.RadioButton) { open = false; onSelect(option.value) }
+                            .semantics { this.selected = selected }
                             .padding(horizontal = Spacing.s3),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -185,36 +196,38 @@ fun CategoryChips(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = AppTheme.colors
     androidx.compose.foundation.layout.FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         verticalArrangement = Arrangement.spacedBy(Spacing.s2),
     ) {
-        for (option in options) {
-            val active = option == selected
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(Radius.pill.let { RoundedCornerShape(it) })
-                    .background(if (active) colors.greenPale else colors.field)
-                    .border(
-                        1.dp,
-                        if (active) colors.greenLine else colors.line,
-                        RoundedCornerShape(Radius.pill),
-                    )
-                    .clickable { onSelect(option) }
-                    .padding(horizontal = Spacing.s3),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = option,
-                    style = AppTheme.typography.foot,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (active) colors.green else colors.text2,
-                )
-            }
-        }
+        for (option in options) ChoiceChip(option, option == selected) { onSelect(option) }
+    }
+}
+
+/** One option out of a row of short ones: categories, wallets, transaction types. */
+@Composable
+fun ChoiceChip(label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = AppTheme.colors
+    val shape = RoundedCornerShape(Radius.pill)
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(if (active) colors.greenPale else colors.field)
+            .border(1.dp, if (active) colors.green else colors.fieldLine, shape)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { selected = active }
+            .padding(horizontal = Spacing.s4),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = AppTheme.typography.foot,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (active) colors.green else colors.text2,
+            maxLines = 1,
+        )
     }
 }
 
@@ -272,18 +285,21 @@ fun SegmentedChoice(
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
             for (option in options) {
                 val active = option.value == selected
+                val interaction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 44.dp)
+                        .focusRing(interaction, Radius.small)
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = interaction,
                             indication = null,
                             role = Role.RadioButton,
                         ) {
                             if (!active) haptic.performHapticFeedback(Haptic.tap)
                             onSelect(option.value)
                         }
+                        .semantics { this.selected = active }
                         .padding(horizontal = Spacing.s2),
                     contentAlignment = Alignment.Center,
                 ) {

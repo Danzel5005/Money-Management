@@ -39,12 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +61,9 @@ import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.components.SettingsActionButton
-import com.dompetjatah.app.ui.components.ToggleSwitch
+import com.dompetjatah.app.ui.components.SwitchRow
+import com.dompetjatah.app.ui.components.focusRing
+import com.dompetjatah.app.ui.components.keepsVerticalScroll
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Motion
@@ -83,11 +80,11 @@ import kotlinx.coroutines.flow.filter
 fun ConfirmationSheet(sheet: Sheet.Confirmation, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val colors = AppTheme.colors
     val haptic = rememberHaptic()
-    SheetScaffold(sheet.title, "KONFIRMASI", onDismiss = onDismiss) {
+    SheetScaffold(sheet.title, onDismiss = onDismiss) {
         Text(
             sheet.message,
             modifier = Modifier.fillMaxWidth(),
-            style = AppTheme.typography.foot,
+            style = AppTheme.typography.sub,
             color = colors.text2,
         )
         Spacer(Modifier.height(Spacing.s5))
@@ -135,6 +132,7 @@ private fun ActionSheetButton(
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .pressScale(interaction)
+            .focusRing(interaction)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -164,14 +162,14 @@ fun GreetingSheet(
     var header by rememberSaveable { mutableStateOf(state.greeting.header) }
     var footer by rememberSaveable { mutableStateOf(state.greeting.footer) }
 
-    SheetScaffold("Teks sambutan", "BERANDA", onDismiss = onDismiss) {
-        FieldLabel("Header")
+    SheetScaffold("Teks sambutan", onDismiss = onDismiss) {
+        FieldLabel("Judul")
         Spacer(Modifier.height(Spacing.s1))
-        AppTextField(header, { header = it }, placeholder = DEFAULT_GREETING_HEADER, maxLength = 60)
+        AppTextField(header, { header = it }, placeholder = DEFAULT_GREETING_HEADER, maxLength = 60, label = "Judul sambutan")
         Spacer(Modifier.height(Spacing.s3))
-        FieldLabel("Footer")
+        FieldLabel("Kalimat di bawahnya")
         Spacer(Modifier.height(Spacing.s1))
-        AppTextField(footer, { footer = it }, placeholder = DEFAULT_GREETING_FOOTER, maxLength = 120)
+        AppTextField(footer, { footer = it }, placeholder = DEFAULT_GREETING_FOOTER, maxLength = 120, label = "Kalimat di bawah judul")
         Spacer(Modifier.height(Spacing.s2))
         Text(
             "Kosongkan untuk memakai teks default.",
@@ -180,7 +178,7 @@ fun GreetingSheet(
         )
         Spacer(Modifier.height(Spacing.s5))
         SheetActions {
-            OutlineButton("Kembalikan ke default", onReset, Modifier.weight(1f))
+            OutlineButton("Pakai default", onReset, Modifier.weight(1f))
             PrimaryButton("Simpan", { onSave(header, footer) }, Modifier.weight(1f))
         }
     }
@@ -208,7 +206,7 @@ fun BackupSheet(
         "${summary.firstDate} \u2013 ${summary.lastDate}"
     }
 
-    SheetScaffold("Backup catatan", "BACKUP", onDismiss = onDismiss) {
+    SheetScaffold("Backup catatan", onDismiss = onDismiss) {
         SheetSection("Isi backup") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Jumlah catatan", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text3)
@@ -282,7 +280,7 @@ fun BackupSheet(
         }
 
         SheetSection("Simpan dan pulihkan") {
-            PrimaryButton("Unduh file backup", onDownload)
+            PrimaryButton("Simpan file backup", onDownload)
             Spacer(Modifier.height(Spacing.s2))
             Row(
                 modifier = Modifier
@@ -310,7 +308,8 @@ fun BackupSheet(
                     )
                 }
             }
-            SheetNote("Memulihkan akan mengganti catatan yang ada sekarang. Simpan file backup di tempat yang aman.")
+            SheetNote("Backup tersimpan di folder Download/${com.dompetjatah.app.native.Downloads.FOLDER} dan bisa dibuka dari File Manager.")
+            SheetNote("Memulihkan akan mengganti catatan yang ada sekarang.")
         }
     }
 }
@@ -385,7 +384,7 @@ fun TimePickerPanel(
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(Radius.small))
                         .background(colors.field)
-                        .clickable {
+                        .clickable(role = Role.Button) {
                             Dates.parseTime(preset)?.let { (presetHour, presetMinute) ->
                                 onHour(presetHour)
                                 onMinute(presetMinute)
@@ -414,12 +413,6 @@ fun TimePickerPanel(
 private fun LazyListState.centred(count: Int): Int {
     val row = layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: return firstVisibleItemIndex
     return (firstVisibleItemIndex + if (firstVisibleItemScrollOffset > row / 2) 1 else 0).coerceIn(0, count - 1)
-}
-
-/** Keeps a wheel's leftover scroll at 00 or 59 from dragging the sheet behind it. */
-private val keepScroll = object : NestedScrollConnection {
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = available
-    override suspend fun onPostFling(consumed: Velocity, available: Velocity) = available
 }
 
 @Composable
@@ -472,7 +465,7 @@ private fun TimeColumn(
         ) {
             LazyColumn(
                 state = state,
-                modifier = Modifier.fillMaxWidth().height(rowHeight * 3).nestedScroll(keepScroll),
+                modifier = Modifier.fillMaxWidth().height(rowHeight * 3).keepsVerticalScroll(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 flingBehavior = rememberSnapFlingBehavior(lazyListState = state),
                 contentPadding = PaddingValues(vertical = rowHeight),
@@ -530,7 +523,7 @@ fun AutoCaptureSettingsSheet(
     val colors = AppTheme.colors
     val granted = auto.permissionGranted
 
-    SheetScaffold("Notifikasi dipantau", "PENGATURAN", onDismiss = onDismiss) {
+    SheetScaffold("Notifikasi dipantau", onDismiss = onDismiss) {
         SheetSection("Akses notifikasi") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Status izin", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
@@ -541,54 +534,36 @@ fun AutoCaptureSettingsSheet(
                     color = if (granted) colors.green else colors.warnInk,
                 )
             }
+            Spacer(Modifier.height(Spacing.s2))
             SettingsActionButton(
                 if (granted) "Kelola akses notifikasi" else "Aktifkan akses notifikasi",
                 onOpenPermission,
                 Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(Spacing.s4))
             SheetNote("${auto.pendingCount} transaksi menunggu konfirmasi.")
-            SettingsActionButton("Buka kotak konfirmasi", onOpenInbox, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(Spacing.s2))
+            SettingsActionButton("Buka Konfirmasi", onOpenInbox, Modifier.fillMaxWidth())
         }
 
         SheetSection("Aplikasi dipantau") {
             for (app in auto.apps) {
                 val provider = CAPTURE_PROVIDERS.firstOrNull { it.packageName == app.packageName }
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-                ) {
-                    Text(
-                        provider?.label ?: app.label,
-                        modifier = Modifier.weight(1f),
-                        style = AppTheme.typography.foot,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.ink,
-                    )
-                    ToggleSwitch(app.enabled, { onToggleApp(app.packageName) })
-                }
+                SwitchRow(provider?.label ?: app.label, app.enabled, { onToggleApp(app.packageName) })
             }
         }
 
         SheetSection("Daya tahan baterai") {
             SheetNote(
                 "Beberapa ponsel menghentikan aplikasi di latar belakang. Jika transaksi tidak " +
-                    "muncul, izinkan Dompet Jatah berjalan tanpa batas baterai.",
+                    "muncul, izinkan Dompet DEN berjalan tanpa batas baterai.",
             )
-            Spacer(Modifier.height(Spacing.s1))
+            Spacer(Modifier.height(Spacing.s2))
             SettingsActionButton("Panduan baterai", onOpenBattery, Modifier.fillMaxWidth())
         }
 
         SheetSection("Privasi") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Simpan teks notifikasi mentah",
-                    modifier = Modifier.weight(1f),
-                    style = AppTheme.typography.foot,
-                    color = colors.text2,
-                )
-                ToggleSwitch(auto.rawLogging, { onToggleRaw(!auto.rawLogging) })
-            }
+            SwitchRow("Simpan teks notifikasi mentah", auto.rawLogging, { onToggleRaw(!auto.rawLogging) })
             SheetNote(
                 "Mati secara default. Jika dinyalakan, teks disimpan maksimal 30 hari untuk " +
                     "membantu pemeriksaan.",
@@ -598,7 +573,7 @@ fun AutoCaptureSettingsSheet(
         Spacer(Modifier.height(Spacing.s3))
         if (auto.pendingCount > 0) {
             DangerButton(
-                "Hapus semua transaksi menunggu",
+                "Hapus semua yang menunggu",
                 onDeletePending,
                 Modifier.fillMaxWidth(),
                 leading = { Icon(AppIcon.Trash, size = 17.dp, color = colors.red) },

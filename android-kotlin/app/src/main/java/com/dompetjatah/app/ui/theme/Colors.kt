@@ -77,7 +77,8 @@ private val WalletFaces = listOf(
 
 val LightColors = AppColors(
     ink = Color(0xFF202B25),
-    muted = Color(0xFF818A83),
+    // Darker than the web app's #818A83, which is only 3.6:1 on white.
+    muted = Color(0xFF68716A),
     actionInk = Color(0xFFFFFFFF),
     green = Color(0xFF277451),
     greenDark = Color(0xFF1D5E41),
@@ -96,8 +97,8 @@ val LightColors = AppColors(
     field = Color(0xFFFFFFFF),
     fieldLine = Color(0xFFDFE4DF),
     text2 = Color(0xFF59645D),
-    text3 = Color(0xFF69726B),
-    text4 = Color(0xFF69726B),
+    text3 = Color(0xFF68716A),
+    text4 = Color(0xFF68716A),
     greenLine = Color(0xFFB7D0BF),
     dangerPale = Color(0xFFFFF0EE),
     dangerLine = Color(0xFFF0D7D4),

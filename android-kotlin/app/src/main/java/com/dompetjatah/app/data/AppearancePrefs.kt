@@ -32,6 +32,13 @@ class AppearancePrefs(context: Context) {
             prefs.edit().putString(KEY_FONT, if (FONT_SCALES.containsKey(value)) value else "md").apply()
         }
 
+    /** liquid, hyper or off: the glass every bar, sheet and picker draws. */
+    var glass: String
+        get() = prefs.getString(KEY_GLASS, "liquid")?.takeIf { it in GLASS_MODES } ?: "liquid"
+        set(value) {
+            prefs.edit().putString(KEY_GLASS, if (value in GLASS_MODES) value else "liquid").apply()
+        }
+
     /** Custom navigation icon of one page; null means the built-in one. */
     fun navIconPath(view: String): String? = prefs.getString(KEY_NAV_ICON + view, null)
 
@@ -59,6 +66,8 @@ class AppearancePrefs(context: Context) {
     companion object {
         private const val KEY_THEME = "theme"
         private const val KEY_FONT = "font"
+        private const val KEY_GLASS = "glass"
+        val GLASS_MODES = setOf("liquid", "hyper", "off")
         private const val KEY_NAV_ICON = "nav-icon-"
         private const val KEY_NAV_THEMED = "nav-icon-themed-"
 

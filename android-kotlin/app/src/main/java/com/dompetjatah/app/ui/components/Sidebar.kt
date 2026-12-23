@@ -74,7 +74,7 @@ fun BrandMark(showName: Boolean, modifier: Modifier = Modifier) {
         }
         if (showName) {
             Spacer(Modifier.width(Spacing.s2))
-            for ((part, ink) in listOf("dompet" to colors.ink, "jatah" to colors.green)) {
+            for ((part, ink) in listOf("Dompet " to colors.ink, "DEN" to colors.green)) {
                 Text(
                     part,
                     style = AppTheme.typography.body,
@@ -156,7 +156,7 @@ fun Sidebar(
         ) {
             BrandMark(showName = !collapsed, modifier = Modifier.padding(start = if (collapsed) 0.dp else Spacing.s2))
             Spacer(Modifier.height(Spacing.s4))
-            if (!collapsed) Eyebrow("MENU", Modifier.padding(start = Spacing.s3, bottom = Spacing.s1))
+            if (!collapsed) Eyebrow("Menu", Modifier.padding(start = Spacing.s3, bottom = Spacing.s1))
             for (view in View.entries) {
                 val active = view == current
                 val ink by animateColorAsState(

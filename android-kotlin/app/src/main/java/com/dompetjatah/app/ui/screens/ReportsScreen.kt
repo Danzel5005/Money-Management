@@ -1,7 +1,6 @@
 package com.dompetjatah.app.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,11 +21,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Money
@@ -41,7 +42,8 @@ import com.dompetjatah.app.ui.components.DateField
 import com.dompetjatah.app.ui.components.TwoPane
 import com.dompetjatah.app.ui.components.EmptyInline
 import com.dompetjatah.app.ui.components.ExpenseList
-import com.dompetjatah.app.ui.components.Eyebrow
+import com.dompetjatah.app.ui.components.ChoiceChip
+import com.dompetjatah.app.ui.components.PageHeading
 import com.dompetjatah.app.ui.components.Hairline
 import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.components.PrimaryButton
@@ -50,7 +52,6 @@ import com.dompetjatah.app.ui.components.SelectField
 import com.dompetjatah.app.ui.components.SelectOption
 import com.dompetjatah.app.ui.components.StatusBadge
 import com.dompetjatah.app.ui.theme.AppTheme
-import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import java.util.Calendar
 
@@ -160,27 +161,8 @@ fun ReportsScreen(
     val shown = visible.take(ui.listLimit)
 
     Column(modifier.fillMaxWidth()) {
-        // Heading with the wallet select on the right.
-        Column(Modifier.padding(bottom = Spacing.s4)) {
-            Eyebrow("KENALI POLA BELANJAMU")
-            Spacer(Modifier.height(Spacing.s2))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Laporan",
-                    modifier = Modifier.weight(1f),
-                    style = AppTheme.typography.large,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.ink,
-                    letterSpacing = (-1).sp,
-                )
-            }
-            Spacer(Modifier.height(Spacing.s1))
-            Text(
-                "Ringkasan pengeluaran yang bantu kamu ambil kendali.",
-                style = AppTheme.typography.foot,
-                color = colors.muted,
-            )
-            Spacer(Modifier.height(Spacing.s3))
+        PageHeading("Laporan", "Pengeluaran, pemasukan, dan sisa tiap dompet.")
+        Column(Modifier.padding(bottom = Spacing.s3)) {
             SelectField(
                 value = walletId,
                 options = listOf(SelectOption("all", "Semua Dompet")) +
@@ -210,7 +192,16 @@ fun ReportsScreen(
                 }
                 Spacer(Modifier.height(Spacing.s3))
 
-                ChartCard(periodLabel, chartItems, maxChartValue, periodExpenses.sumOf { it.amount })
+                ChartCard(
+                    title = when (ui.reportPeriod) {
+                        "month" -> "Pengeluaran per minggu"
+                        "year" -> "Pengeluaran per bulan"
+                        else -> "Pengeluaran per hari"
+                    },
+                    period = periodLabel,
+                    items = chartItems,
+                    maxValue = maxChartValue,
+                )
                 Spacer(Modifier.height(Spacing.s3))
 
                 CategoryCard(categories)
@@ -263,34 +254,32 @@ private fun StatCard(label: String, amount: Long, modifier: Modifier = Modifier)
     }
 }
 
-/** Bar chart: seven bars, one per day/week/month of the selected period. */
+/** Bar chart: one bar per day/week/month of the selected period. The totals are in the cards above it. */
 @Composable
-private fun ChartCard(label: String, items: List<Pair<String, Long>>, maxValue: Long, total: Long) {
+private fun ChartCard(title: String, period: String, items: List<Pair<String, Long>>, maxValue: Long) {
     val colors = AppTheme.colors
+    val empty = items.all { it.second == 0L }
     Card(contentPadding = Spacing.s4) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "Pengeluaran",
-                    style = AppTheme.typography.foot,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.ink,
-                )
-                Spacer(Modifier.height(Spacing.s1))
-                Text(label, style = AppTheme.typography.foot, color = colors.muted)
-            }
-            Text(
-                Money.rupiah(total),
-                style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
-                color = colors.text2,
-            )
+        CardTitle(title)
+        Spacer(Modifier.height(Spacing.s1))
+        Text(
+            // The bars have no axis, so the tallest one is given in words.
+            if (empty) period else "$period, tertinggi ${Money.rupiah(maxValue)}",
+            style = AppTheme.typography.foot,
+            color = colors.text3,
+        )
+        if (empty) {
+            EmptyInline(AppIcon.Chart, "Belum ada pengeluaran", "Grafik muncul setelah ada pengeluaran di periode ini.")
+            return@Card
         }
         Spacer(Modifier.height(Spacing.s3))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(127.dp)
+                .clearAndSetSemantics {
+                    contentDescription = title + ": " + items.joinToString { (label, value) -> "$label ${Money.rupiah(value)}" }
+                }
                 .scrollsWhenNeeded(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
             verticalAlignment = Alignment.Bottom,
@@ -302,18 +291,15 @@ private fun ChartCard(label: String, items: List<Pair<String, Long>>, maxValue: 
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom,
                 ) {
+                    // The bar grows in the space above the label, so the label always stays.
                     Box(
-                        modifier = Modifier
-                            .width(22.dp)
-                            .fillMaxHeight(fraction)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(colors.tintTrack),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.BottomCenter,
                     ) {
                         Box(
                             Modifier
-                                .fillMaxWidth()
-                                .fillMaxHeight()
+                                .width(22.dp)
+                                .fillMaxHeight(fraction)
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(colors.green),
                         )
@@ -333,15 +319,21 @@ private fun ChartCard(label: String, items: List<Pair<String, Long>>, maxValue: 
 }
 
 @Composable
+private fun CardTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier.semantics { heading() },
+        style = AppTheme.typography.body,
+        fontWeight = FontWeight.SemiBold,
+        color = AppTheme.colors.ink,
+    )
+}
+
+@Composable
 private fun CategoryCard(categories: List<Pair<String, Long>>) {
     val colors = AppTheme.colors
     Card(contentPadding = Spacing.s4) {
-        Text(
-            "Kategori terbanyak",
-            style = AppTheme.typography.sub,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.ink,
-        )
+        CardTitle("Kategori terbanyak")
         Spacer(Modifier.height(Spacing.s2))
         if (categories.isEmpty()) {
             EmptyInline(AppIcon.Chart, "Belum ada pengeluaran", "Catat transaksi untuk mulai melihat pola.")
@@ -362,13 +354,13 @@ private fun CategoryCard(categories: List<Pair<String, Long>>) {
                     Text(
                         category,
                         modifier = Modifier.weight(1f),
-                        style = AppTheme.typography.foot,
-                        color = colors.text2,
+                        style = AppTheme.typography.sub,
+                        color = colors.ink,
                     )
                     Text(
                         Money.rupiah(total),
-                        style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.Bold,
+                        style = AppTheme.typography.sub.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
                         color = colors.ink,
                     )
                 }
@@ -377,33 +369,18 @@ private fun CategoryCard(categories: List<Pair<String, Long>>) {
     }
 }
 
-/** "Jatah / Pakai / Sisa" as three separate paragraphs — the test pins this. */
+/** Today's allowance per wallet, as label and amount so the figures line up. */
 @Composable
 private fun PerWalletCard(wallets: List<com.dompetjatah.app.domain.WalletBudget>) {
     val colors = AppTheme.colors
     Card(contentPadding = Spacing.s4) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "Per dompet",
-                    style = AppTheme.typography.sub,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.ink,
-                )
-                Spacer(Modifier.height(Spacing.s1))
-                Text("Jatah, pengeluaran, dan sisa tiap dompet.", style = AppTheme.typography.foot, color = colors.muted)
-            }
-            Text(
-                "${wallets.size} dompet",
-                modifier = Modifier
-                    .clip(RoundedCornerShape(Radius.pill))
-                    .background(colors.tintSoft)
-                    .padding(horizontal = Spacing.s2, vertical = Spacing.s1),
-                style = AppTheme.typography.foot,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.text2,
-            )
-        }
+        CardTitle("Jatah hari ini")
+        Spacer(Modifier.height(Spacing.s1))
+        Text(
+            if (wallets.size == 1) "Terpakai dan sisa di dompet ini." else "Terpakai dan sisa di ${wallets.size} dompet.",
+            style = AppTheme.typography.foot,
+            color = colors.text3,
+        )
         for (wallet in wallets) {
             val display = getWalletDisplay(wallet)
             Hairline(Modifier.padding(vertical = Spacing.s2))
@@ -420,25 +397,24 @@ private fun PerWalletCard(wallets: List<com.dompetjatah.app.domain.WalletBudget>
                 StatusBadge(display.status)
             }
             Spacer(Modifier.height(Spacing.s1))
-            Text(
-                "Jatah ${Money.rupiah(wallet.dailyAllowance)}",
-                style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
-                color = colors.ink,
-            )
-            Text(
-                "Pakai ${Money.rupiah(wallet.spentToday)}",
-                style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
-                color = colors.ink,
-            )
-            Text(
-                "${display.label} ${Money.rupiah(display.amount)}",
-                style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
-                color = colors.ink,
-            )
+            FigureRow("Jatah", wallet.dailyAllowance)
+            FigureRow("Terpakai", wallet.spentToday)
+            FigureRow(display.label, kotlin.math.abs(display.amount))
         }
+    }
+}
+
+@Composable
+private fun FigureRow(label: String, amount: Long) {
+    val colors = AppTheme.colors
+    Row(Modifier.fillMaxWidth().padding(top = Spacing.s1), horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        Text(label, modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text3)
+        Text(
+            Money.rupiah(amount),
+            style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            color = colors.ink,
+        )
     }
 }
 
@@ -454,14 +430,9 @@ private fun ExportCard(
 ) {
     val colors = AppTheme.colors
     Card(contentPadding = Spacing.s4) {
-        Text(
-            "Ekspor laporan PDF",
-            style = AppTheme.typography.sub,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.ink,
-        )
+        CardTitle("Ekspor laporan PDF")
         Spacer(Modifier.height(Spacing.s1))
-        Text("Pilih rentang tanggal laporan.", style = AppTheme.typography.foot, color = colors.muted)
+        Text("PDF tersimpan di folder Download/${com.dompetjatah.app.native.Downloads.FOLDER}.", style = AppTheme.typography.foot, color = colors.text3)
         Spacer(Modifier.height(Spacing.s3))
         SelectField(
             value = range,
@@ -514,22 +485,8 @@ private fun AllTransactionsCard(
     val colors = AppTheme.colors
     Card(contentPadding = Spacing.s4) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Semua transaksi",                modifier = Modifier.weight(1f),
-                style = AppTheme.typography.sub,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.ink,
-            )
-            Text(
-                "${visible.size} catatan",
-                modifier = Modifier
-                    .clip(RoundedCornerShape(Radius.pill))
-                    .background(colors.tintSoft)
-                    .padding(horizontal = Spacing.s2, vertical = Spacing.s1),
-                style = AppTheme.typography.foot,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.text2,
-            )
+            CardTitle("Semua transaksi", Modifier.weight(1f))
+            Text("${visible.size} catatan", style = AppTheme.typography.foot, color = colors.text3)
         }
         Spacer(Modifier.height(Spacing.s2))
         Row(
@@ -544,23 +501,7 @@ private fun AllTransactionsCard(
                 "income" to "Pemasukan",
                 "transfer" to "Transfer",
             )) {
-                val active = type == value
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(Radius.pill))
-                        .background(if (active) colors.greenPale else colors.field)
-                        .clickable(role = Role.Button) { onSelectType(value) }
-                        .padding(horizontal = Spacing.s3),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        label,
-                        style = AppTheme.typography.foot,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (active) colors.green else colors.text3,
-                    )
-                }
+                ChoiceChip(label, type == value) { onSelectType(value) }
             }
         }
         Spacer(Modifier.height(Spacing.s2))

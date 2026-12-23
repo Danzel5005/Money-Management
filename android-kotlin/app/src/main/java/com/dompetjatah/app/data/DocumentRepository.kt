@@ -13,8 +13,8 @@ import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.TYPE_TRANSFER
 import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.getWalletBalance
-import com.dompetjatah.app.domain.getWalletDailyAllowance
 import com.dompetjatah.app.domain.newId
+import com.dompetjatah.app.domain.removeWallet
 import com.dompetjatah.app.domain.today
 import com.dompetjatah.app.migration.LegacyLocalStorage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -252,49 +252,8 @@ class DocumentRepository(private val store: DocumentStore) {
         )
     }
 
-    /**
-     * Deleting a wallet moves its balance and transactions to another wallet so
-     * no record disappears. Refuses to delete the last wallet that still holds
-     * money or history.
-     */
-    fun deleteWallet(id: String): DeleteWalletResult {
-        val state = _state.value
-        val index = state.wallets.indexOfFirst { it.id == id }
-        if (index < 0) return DeleteWalletResult.NotFound
-        val wallet = state.wallets[index]
-        val destination = state.wallets.firstOrNull { it.id != id }
-        if (destination == null) {
-            val hasMoney = wallet.amount != 0L || state.expenses.any { it.walletId == id }
-            if (hasMoney) return DeleteWalletResult.LastWalletHasData
-            mutate { it.copy(wallets = emptyList()) }
-            return DeleteWalletResult.Deleted
-        }
-        val moved = mutate { current ->
-            val leftover = current.wallets.filterNot { it.id == id }
-            val target = leftover.firstOrNull { it.id == destination.id } ?: return@mutate null
-            val updatedTarget = target.copy(
-                amount = target.amount + wallet.amount,
-                dailyAllowance = (target.dailyAllowance ?: getWalletDailyAllowance(target, today())) +
-                    (wallet.dailyAllowance ?: getWalletDailyAllowance(wallet, today())),
-            )
-            current.copy(
-                wallets = leftover.map { if (it.id == updatedTarget.id) updatedTarget else it },
-                expenses = current.expenses.map {
-                    if (it.walletId == id) it.copy(walletId = updatedTarget.id) else it
-                },
-                homeWalletId = if (current.homeWalletId == id) updatedTarget.id else current.homeWalletId,
-                reportWalletId = if (current.reportWalletId == id) updatedTarget.id else current.reportWalletId,
-            )
-        }
-        return if (moved) DeleteWalletResult.Deleted else DeleteWalletResult.SaveFailed
-    }
-
-    sealed class DeleteWalletResult {
-        data object Deleted : DeleteWalletResult()
-        data object NotFound : DeleteWalletResult()
-        data object LastWalletHasData : DeleteWalletResult()
-        data object SaveFailed : DeleteWalletResult()
-    }
+    /** Deletes the wallet with its balance and its own records; see [removeWallet]. */
+    fun deleteWallet(id: String): Boolean = mutate { removeWallet(it, id) }
 
     // -----------------------------------------------------------------------
     // Transactions
@@ -421,8 +380,6 @@ class DocumentRepository(private val store: DocumentStore) {
     fun setNotifications(settings: NotificationSettings): Boolean = mutate { state ->
         state.copy(notifications = settings.copy(extra = state.notifications.extra))
     }
-
-    fun setHomeWallet(id: String): Boolean = mutate { state -> state.copy(homeWalletId = id) }
 
     fun setReportWallet(id: String): Boolean = mutate { state -> state.copy(reportWalletId = id) }
 

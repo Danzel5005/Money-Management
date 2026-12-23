@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_solid">#FF18201C</color>
+    <color name="widget_hyper">#D918201C</color>
+    <color name="widget_liquid">#9E18201C</color>
+    <color name="widget_edge">#33FFFFFF</color>
+    <color name="widget_rim">#80FFFFFF</color>
+    <color name="widget_shine">#33FFFFFF</color>
+    <color name="widget_ink">#FFF1F5F2</color>
+    <color name="widget_muted">#FFB9C4BD</color>
+    <color name="widget_green">#FF8FDCAE</color>
+    <color name="widget_amber">#FFF3C26B</color>
+    <color name="widget_red">#FFFFB4AB</color>
+    <color name="widget_button">#FF5DBB8A</color>
+</resources>

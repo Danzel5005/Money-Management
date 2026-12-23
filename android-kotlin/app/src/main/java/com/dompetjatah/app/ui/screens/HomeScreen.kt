@@ -19,19 +19,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
 import com.dompetjatah.app.domain.TYPE_INCOME
+import com.dompetjatah.app.domain.WalletBudget
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.UiState
@@ -39,10 +40,10 @@ import com.dompetjatah.app.ui.components.Card
 import com.dompetjatah.app.ui.components.rememberCounted
 import com.dompetjatah.app.ui.components.EmptyInline
 import com.dompetjatah.app.ui.components.ExpenseList
-import com.dompetjatah.app.ui.components.Eyebrow
-import com.dompetjatah.app.ui.components.StackFrame
+import com.dompetjatah.app.ui.components.PageHeading
 import com.dompetjatah.app.ui.components.TwoPane
-import com.dompetjatah.app.ui.components.WalletStack
+import com.dompetjatah.app.ui.components.WalletSlider
+import com.dompetjatah.app.ui.components.pressClickable
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
@@ -51,22 +52,19 @@ import com.dompetjatah.app.ui.theme.Spacing
  * Beranda, ported from `renderHome`.
  *
  * Layout order is the contract: heading, over-budget alert, total-balance card,
- * the wallet stack, then the two recent lists. Beranda always summarises every
+ * the wallet slider, then the two recent lists. Beranda always summarises every
  * wallet â€” the wallet filter lives in Laporan only.
  */
 @Composable
 fun HomeScreen(
     ui: UiState,
     onEditGreeting: () -> Unit,
-    onSettings: () -> Unit,
-    onOpenReports: () -> Unit,
+    onViewAll: (String) -> Unit,
     onOpenExpense: () -> Unit,
     onOpenIncome: () -> Unit,
     onEditExpense: (String) -> Unit,
-    onExpandStack: () -> Unit,
-    onPickWallet: (String) -> Unit,
+    onOpenWallet: (String) -> Unit,
     modifier: Modifier = Modifier,
-    stack: StackFrame? = null,
 ) {
     val state = ui.state
     val budget = ui.budget ?: return
@@ -79,21 +77,27 @@ fun HomeScreen(
         .filter { it.type == TYPE_INCOME }
         .sortedByDescending { it.timestamp ?: it.date }
         .take(4)
-    val spentPercent = budget.totalSpent.toDouble() /
-        maxOf(budget.totalBalance + budget.totalSpent - budget.totalIncome, 1L).toDouble()
+    // Of everything that ever came in, the part that has not been spent.
+    val remaining = (budget.totalBalance.toFloat() / maxOf(budget.totalBalance + budget.totalSpent, 1L)).coerceIn(0f, 1f)
     val overBudget = allWallets.filter { it.status == "over" }
 
     Column(modifier.fillMaxWidth()) {
-        PageHeading(
-            eyebrow = "RINGKASAN DOMPET",
-            title = state.greeting.headerOr(),
-            subtitle = state.greeting.footerOr(),
-            onEditGreeting = onEditGreeting,
-            onSettings = onSettings,
-        )
+        PageHeading(state.greeting.headerOr(), state.greeting.footerOr()) {
+            Box(
+                modifier = Modifier
+                    .padding(start = Spacing.s2)
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(Radius.control))
+                    .pressClickable(onClick = onEditGreeting)
+                    .semantics { contentDescription = "Ubah teks sambutan" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(AppIcon.Edit, size = 18.dp, color = AppTheme.colors.text3)
+            }
+        }
 
         if (overBudget.isNotEmpty()) {
-            OverBudgetAlert(overBudget.map { it.name to it.remainingDays })
+            OverBudgetAlert(overBudget)
             Spacer(Modifier.height(Spacing.s4))
         }
 
@@ -102,40 +106,29 @@ fun HomeScreen(
             gap = Spacing.s4,
             first = {
                 BalanceCard(
-                    // Above the wallet stack in z-order, and the line it may not cross.
-                    modifier = Modifier
-                        .zIndex(1f)
-                        .onGloballyPositioned { card ->
-                            stack?.topOf(card)?.let { stack.balanceBottom = it + card.size.height }
-                        },
                     totalBalance = budget.totalBalance,
                     remainingDays = budget.remainingDays,
-                    walletCount = allWallets.size,
                     expectedExhaustionDate = Dates.short(budget.expectedExhaustionDate),
-                    spentPercent = spentPercent,
+                    remaining = remaining,
                 )
 
-                Spacer(Modifier.height(Spacing.s4))
+                Spacer(Modifier.height(Spacing.s6))
 
-                WalletStack(
-                    wallets = allWallets,
-                    homeWalletId = state.homeWalletId,
-                    expanded = ui.showWalletBalances,
-                    onOpen = onExpandStack,
-                    onPick = onPickWallet,
-                    frame = stack,
-                )
+                WalletSlider(allWallets, onOpenWallet)
+
+                Spacer(Modifier.height(Spacing.s2))
             },
             second = {
                 RecentCard(
                     title = "Pengeluaran terbaru",
                     entries = recentExpenses,
                     ui = ui,
+                    emptyIcon = AppIcon.Out,
                     emptyTitle = "Belum ada pengeluaran",
                     emptySubtitle = "Catat yang pertama, biar jatahmu terpantau.",
                     emptyAction = "Catat pengeluaran pertama",
                     onEmptyAction = onOpenExpense,
-                    onViewAll = onOpenReports,
+                    onViewAll = { onViewAll(TYPE_EXPENSE) },
                     onEdit = onEditExpense,
                 )
 
@@ -145,11 +138,12 @@ fun HomeScreen(
                     title = "Pemasukan terbaru",
                     entries = recentIncome,
                     ui = ui,
+                    emptyIcon = AppIcon.In,
                     emptyTitle = "Belum ada pemasukan",
                     emptySubtitle = "Pemasukan yang kamu catat akan tampil di sini.",
                     emptyAction = "Catat pemasukan pertama",
                     onEmptyAction = onOpenIncome,
-                    onViewAll = onOpenReports,
+                    onViewAll = { onViewAll(TYPE_INCOME) },
                     onEdit = onEditExpense,
                 )
             },
@@ -157,71 +151,9 @@ fun HomeScreen(
     }
 }
 
-@Composable
-private fun PageHeading(
-    eyebrow: String,
-    title: String,
-    subtitle: String,
-    onEditGreeting: () -> Unit,
-    onSettings: () -> Unit,
-) {
-    val colors = AppTheme.colors
-    Column(Modifier.fillMaxWidth().padding(bottom = Spacing.s4)) {
-        Eyebrow(eyebrow)
-        Spacer(Modifier.height(Spacing.s2))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f),
-                style = AppTheme.typography.large,
-                fontWeight = FontWeight.Bold,
-                color = colors.ink,
-                letterSpacing = (-1.2).sp,
-                lineHeight = AppTheme.typography.large.lineHeight,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Box(
-                modifier = Modifier
-                    .padding(start = Spacing.s2)
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(Radius.control))
-                    .clickable(role = Role.Button, onClick = onEditGreeting)
-                    .semantics { contentDescription = "Ubah teks sambutan" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(AppIcon.Edit, size = 17.dp, color = colors.green)
-            }
-        }
-        Spacer(Modifier.height(Spacing.s1))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = subtitle,
-                modifier = Modifier.weight(1f),
-                style = AppTheme.typography.foot,
-                color = colors.muted,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(Radius.control))
-                    .clickable(role = Role.Button, onClick = onSettings)
-                    .padding(horizontal = Spacing.s2),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(AppIcon.Edit, size = 16.dp, color = colors.green)
-                Spacer(Modifier.size(Spacing.s1))
-                Text("Atur dompet", style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.green)
-            }
-        }
-    }
-}
-
 /** "Kamu keluar jatah" warning; one line per wallet, with its own remaining days. */
 @Composable
-private fun OverBudgetAlert(entries: List<Pair<String, Int>>) {
+private fun OverBudgetAlert(entries: List<WalletBudget>) {
     val colors = AppTheme.colors
     Row(
         modifier = Modifier
@@ -243,7 +175,7 @@ private fun OverBudgetAlert(entries: List<Pair<String, Int>>) {
         }
         Column(Modifier.weight(1f)) {
             entries.forEachIndexed { index, entry ->
-                OverBudgetLine(entry.first, entry.second, colors.inkOver)
+                OverBudgetLine(entry, colors.inkOver)
                 if (index < entries.lastIndex) Spacer(Modifier.height(Spacing.s1))
             }
         }
@@ -251,109 +183,84 @@ private fun OverBudgetAlert(entries: List<Pair<String, Int>>) {
 }
 
 @Composable
-private fun OverBudgetLine(name: String, days: Int, color: Color) {
-    val style = AppTheme.typography.foot
-    Row {
-        Text("[", style = style, color = color)
-        Text(name, style = style, fontWeight = FontWeight.Bold, color = color)
-        Text("] Kamu keluar jatah. Uangmu sekarang cukup untuk sekitar ", style = style, color = color)
-        Text(days.toString(), style = style, fontWeight = FontWeight.Bold, color = color)
-        Text(" hari lagi.", style = style, color = color)
-    }
+private fun OverBudgetLine(wallet: WalletBudget, color: Color) {
+    // One paragraph, so it wraps like a sentence instead of squeezing the last words.
+    Text(
+        text = buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(wallet.name) }
+            append(" sudah keluar jatah hari ini. ")
+            if (wallet.remainingDays > 0) {
+                append("Sisa saldo cukup sekitar ")
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("${wallet.remainingDays} hari") }
+                append(" lagi.")
+            } else {
+                append(if (wallet.balance > 0) "Sisa saldo hanya cukup untuk hari ini." else "Saldonya sudah habis.")
+            }
+        },
+        style = AppTheme.typography.foot,
+        color = color,
+    )
 }
 
-/** The green hero card: total balance, coverage, wallets, expected date, progress. */
+/** The green hero card: total balance, how long it lasts, and how much of it is left. */
 @Composable
 private fun BalanceCard(
-    modifier: Modifier,
     totalBalance: Long,
     remainingDays: Int,
-    walletCount: Int,
     expectedExhaustionDate: String,
-    spentPercent: Double,
+    remaining: Float,
 ) {
-    val colors = AppTheme.colors
+    val dim = AppTheme.colors.inkOnGreenDim
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 178.dp)
             .clip(RoundedCornerShape(Radius.group))
             .background(Color(0xFF26714E))
-            .padding(Spacing.s4),
+            .padding(Spacing.s5),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "TOTAL SALDO",
-                modifier = Modifier.weight(1f),
-                style = AppTheme.typography.foot,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.6.sp,
-                color = Color(0xFFDEEAE4),
-            )
-            Icon(AppIcon.Wallet, size = 18.dp, color = Color(0xD0FFFFFF))
-        }
-        Spacer(Modifier.height(Spacing.s5))
+        Text("Total saldo", style = AppTheme.typography.sub, fontWeight = FontWeight.Medium, color = dim)
+        Spacer(Modifier.height(Spacing.s1))
         Text(
             text = Money.rupiah(rememberCounted(totalBalance)),
             style = AppTheme.typography.large.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.Bold,
             color = Color.White,
-            letterSpacing = (-1).sp,
         )
-        Spacer(Modifier.height(Spacing.s2))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Box(
-                Modifier
-                    .size(7.dp)
-                    .clip(RoundedCornerShape(Radius.pill))
-                    .background(Color(0xFFB9EDC3)),
-            )
-            if (remainingDays > 0) {
-                Text("Cukup sekitar ", style = AppTheme.typography.foot, color = Color(0xFFDEEAE4))
-                Text(
-                    "$remainingDays hari lagi",
-                    style = AppTheme.typography.foot,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-            } else {
-                Text("Jatah harian sudah terpakai", style = AppTheme.typography.foot, color = Color(0xFFDEEAE4))
-            }
-        }
-        Spacer(Modifier.height(Spacing.s4))
+        Spacer(Modifier.height(Spacing.s1))
+        Text(
+            text = buildAnnotatedString {
+                if (remainingDays > 0) {
+                    append("Cukup sekitar ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Color.White)) { append("$remainingDays hari") }
+                    append(" lagi, sampai $expectedExhaustionDate")
+                } else {
+                    append(if (totalBalance > 0) "Hanya cukup untuk hari ini" else "Saldo sudah habis")
+                }
+            },
+            style = AppTheme.typography.sub,
+            color = dim,
+        )
+        Spacer(Modifier.height(Spacing.s5))
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(1.dp)
-                .background(Color(0x2AFFFFFF)),
-        )
-        Spacer(Modifier.height(Spacing.s3))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("$walletCount dompet", style = AppTheme.typography.foot, color = Color(0xFFDEEAE4))
-            Text(
-                "Perkiraan habis $expectedExhaustionDate",
-                style = AppTheme.typography.foot,
-                color = Color(0xFFDEEAE4),
-                textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            )
-        }
-        Spacer(Modifier.height(Spacing.s3))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0x30FFFFFF)),
+                .height(6.dp)
+                .clip(RoundedCornerShape(Radius.pill))
+                .background(Color(0x40FFFFFF)),
         ) {
-            val remaining = (100 - spentPercent * 100).coerceIn(0.0, 100.0)
             Box(
                 Modifier
-                    .fillMaxWidth((remaining / 100).toFloat())
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFC4EBC9)),
+                    .fillMaxWidth(remaining)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(Radius.pill))
+                    .background(Color.White),
             )
         }
+        Spacer(Modifier.height(Spacing.s2))
+        Text(
+            "${(remaining * 100).toInt()}% uangmu masih tersisa",
+            style = AppTheme.typography.foot,
+            color = dim,
+        )
     }
 }
 
@@ -362,6 +269,7 @@ private fun RecentCard(
     title: String,
     entries: List<com.dompetjatah.app.domain.Entry>,
     ui: UiState,
+    emptyIcon: AppIcon,
     emptyTitle: String,
     emptySubtitle: String,
     emptyAction: String,
@@ -374,16 +282,15 @@ private fun RecentCard(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
-                modifier = Modifier.weight(1f),
-                style = AppTheme.typography.sub,
+                modifier = Modifier.weight(1f).semantics { heading() },
+                style = AppTheme.typography.body,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.ink,
-                letterSpacing = (-0.3).sp,
             )
             Row(
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .clickable(role = Role.Button, onClick = onViewAll)
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClickLabel = "Lihat semua ${title.lowercase()}", onClick = onViewAll)
                     .padding(horizontal = Spacing.s1),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -393,7 +300,7 @@ private fun RecentCard(
         }
         Spacer(Modifier.height(Spacing.s2))
         if (entries.isEmpty()) {
-            EmptyInline(AppIcon.Wallet, emptyTitle, emptySubtitle)
+            EmptyInline(emptyIcon, emptyTitle, emptySubtitle)
             Row(
                 modifier = Modifier
                     .heightIn(min = 48.dp)

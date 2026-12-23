@@ -1,8 +1,8 @@
-![Dompet Jatah Logo](logo.png)
+![Dompet DEN Logo](logo.png)
 
-# Dompet Jatah
+# Dompet DEN
 
-Dompet Jatah adalah aplikasi pencatat uang lokal untuk membantu mengatur saldo,
+Dompet DEN (sebelumnya Dompet Jatah) adalah aplikasi pencatat uang lokal untuk membantu mengatur saldo,
 memantau pengeluaran, dan memperkirakan berapa lama saldo akan bertahan.
 
 ![Beranda-landscape-darkmode
@@ -34,8 +34,12 @@ memantau pengeluaran, dan memperkirakan berapa lama saldo akan bertahan.
   mengurangi saldo dan estimasi hari saldo bertahan, tetapi tidak mengurangi
   pemakaian jatah harian.
 - Mengubah teks sambutan Beranda dan menyimpannya di perangkat.
-- Mengedit atau menghapus dompet dan transaksi tanpa menghilangkan catatan
-  transaksi saat dompet dipindahkan.
+- Mengedit atau menghapus dompet dan transaksi. Di aplikasi Android (Kotlin),
+  menghapus dompet juga menghapus saldo dan riwayatnya, setelah nama dompet
+  diketik sebagai konfirmasi.
+- Di aplikasi Android, backup dan laporan PDF tersimpan di folder
+  Download/Dompet DEN. Bug bisa dilaporkan lewat Atur > Laporkan bug, yang membuka
+  issue GitHub di repositori ini.
 - Menyimpan data di perangkat menggunakan penyimpanan lokal; tidak memerlukan
   akun atau koneksi internet untuk penggunaan sehari-hari.
 

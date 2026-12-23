@@ -46,8 +46,7 @@ fun TwoPane(
             val a = measurables[0].measure(loose)
             val b = measurables[1].measure(loose)
             layout(constraints.maxWidth, a.height + space + b.height) {
-                // The wallet stack slides past its own pane; it stays above what follows.
-                a.place(0, 0, zIndex = 1f)
+                a.place(0, 0)
                 b.place(0, a.height + space)
             }
         }

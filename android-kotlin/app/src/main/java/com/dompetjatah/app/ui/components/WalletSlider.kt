@@ -1,0 +1,366 @@
+package com.dompetjatah.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
+import com.dompetjatah.app.domain.Money
+import com.dompetjatah.app.domain.STATUS_EMPTY
+import com.dompetjatah.app.domain.STATUS_NEAR
+import com.dompetjatah.app.domain.STATUS_OVER
+import com.dompetjatah.app.domain.WalletBudget
+import com.dompetjatah.app.domain.WalletDisplay
+import com.dompetjatah.app.domain.getWalletDisplay
+import com.dompetjatah.app.ui.AppIcon
+import com.dompetjatah.app.ui.Icon
+import com.dompetjatah.app.ui.LocalAppLayout
+import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.LocalReduceMotion
+import com.dompetjatah.app.ui.theme.Radius
+import com.dompetjatah.app.ui.theme.Spacing
+import kotlin.math.abs
+import kotlinx.coroutines.launch
+
+/** Room beside the middle card: the gap plus what shows of its neighbour. */
+private val SideRoom = 36.dp
+
+/** On a tablet a card stays card sized and more neighbours come into view. */
+private val CardMaxWidth = 400.dp
+
+/** Dimmed white for labels on a wallet colour. */
+private val CardLabel = Color(0xFFE8EFEB)
+
+/**
+ * "Dompet saya": the wallets as a row of cards, the current one in the middle and
+ * its neighbours smaller at both sides. Tapping the middle card opens its report,
+ * tapping a neighbour brings it to the middle.
+ */
+@Composable
+fun WalletSlider(wallets: List<WalletBudget>, onOpenWallet: (String) -> Unit, modifier: Modifier = Modifier) {
+    if (wallets.isEmpty()) return
+    val colors = AppTheme.colors
+    val reduce = LocalReduceMotion.current
+    val scope = rememberCoroutineScope()
+    // Count, keys and cards all read this one state. The pager looks keys up outside
+    // composition, where a captured list would still be the one before an add or delete.
+    val shown by rememberUpdatedState(wallets)
+    val pager = rememberPagerState { shown.size }
+    val many = wallets.size > 1
+    // In landscape the slider has a pane of its own and may not leave it.
+    val bleed = if (LocalAppLayout.current.twoColumns) 0.dp else Spacing.s4
+
+    // A wallet that was just added is the one to look at.
+    var known by remember { mutableIntStateOf(wallets.size) }
+    LaunchedEffect(wallets.size) {
+        val added = wallets.size == known + 1
+        known = wallets.size
+        if (added) {
+            if (reduce) pager.scrollToPage(wallets.lastIndex) else pager.animateScrollToPage(wallets.lastIndex)
+        }
+    }
+
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.s3),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "Dompet saya",
+                modifier = Modifier.alignByBaseline().semantics { heading() },
+                style = AppTheme.typography.title,
+                color = colors.ink,
+            )
+            Text(
+                text = "${wallets.size} dompet",
+                modifier = Modifier.alignByBaseline(),
+                style = AppTheme.typography.foot,
+                color = colors.text3,
+            )
+        }
+        BoxWithConstraints(Modifier.bleed(bleed).fillMaxWidth()) {
+            val room = if (many) SideRoom else bleed
+            val cardWidth = (maxWidth - room * 2).coerceAtMost(CardMaxWidth)
+            HorizontalPager(
+                state = pager,
+                modifier = if (many) Modifier.keepsSidewaysSwipe() else Modifier,
+                contentPadding = PaddingValues(horizontal = (maxWidth - cardWidth) / 2),
+                pageSpacing = Spacing.s3,
+                beyondViewportPageCount = 1,
+                userScrollEnabled = many,
+                key = { shown.getOrNull(it)?.id ?: it },
+            ) { page ->
+                val wallet = shown.getOrNull(page) ?: return@HorizontalPager
+                WalletCard(
+                    wallet = wallet,
+                    minHeight = cardWidth / 1.7f,
+                    openLabel = if (page == pager.currentPage) "Buka laporan" else "Pilih dompet ini",
+                    onClick = {
+                        when {
+                            page == pager.currentPage -> onOpenWallet(wallet.id)
+                            reduce -> scope.launch { pager.scrollToPage(page) }
+                            else -> scope.launch { pager.animateScrollToPage(page) }
+                        }
+                    },
+                    // Read in the layer only, so sliding never recomposes a card.
+                    modifier = Modifier.graphicsLayer {
+                        val distance = page - (pager.currentPage + pager.currentPageOffsetFraction)
+                        alpha = SliderMath.alpha(distance)
+                        if (!reduce) {
+                            scaleX = SliderMath.scale(distance)
+                            scaleY = scaleX
+                            transformOrigin = TransformOrigin(SliderMath.originX(distance), 0.5f)
+                        }
+                    },
+                )
+            }
+        }
+        if (many) SliderPosition(pager, wallets.size)
+    }
+}
+
+/** Dots, or "3 dari 12" once there are too many wallets for dots. */
+@Composable
+private fun SliderPosition(pager: PagerState, count: Int) {
+    val colors = AppTheme.colors
+    val current = pager.currentPage.coerceIn(0, count - 1)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Spacing.s3)
+            .clearAndSetSemantics { contentDescription = "Dompet ${current + 1} dari $count" },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (count > SliderMath.MAX_DOTS) {
+            Text(
+                "${current + 1} dari $count",
+                style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
+                color = colors.text3,
+            )
+            return@Row
+        }
+        repeat(count) { index ->
+            val active = index == current
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (active) Modifier.background(colors.green)
+                        else Modifier.border(1.5.dp, colors.muted, CircleShape),
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WalletCard(
+    wallet: WalletBudget,
+    minHeight: Dp,
+    openLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val display = getWalletDisplay(wallet)
+    val face = walletFace(wallet.id)
+    val shape = RoundedCornerShape(Radius.group)
+    val interaction = rememberPress()
+    val focused by interaction.collectIsFocusedAsState()
+    Box(
+        modifier
+            .fillMaxWidth()
+            .pressScale(interaction, 0.98f)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(face.first, face.second)))
+            .then(if (focused) Modifier.border(3.dp, Color.White, shape) else Modifier)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClickLabel = openLabel,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = minHeight)
+                .clearAndSetSemantics { contentDescription = walletCardLabel(wallet, display) }
+                .padding(Spacing.s4),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                ) {
+                    Text(
+                        text = wallet.name,
+                        modifier = Modifier.weight(1f),
+                        style = AppTheme.typography.sub,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    StatusBadgeOnCard(display.status)
+                }
+                Spacer(Modifier.height(Spacing.s1))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = Money.rupiah(wallet.balance),
+                        modifier = Modifier.weight(1f),
+                        style = AppTheme.typography.title.copy(fontFeatureSettings = "tnum"),
+                        color = if (wallet.balance < 0) Color(0xFFFFD9D4) else Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(AppIcon.Right, size = 20.dp, color = CardLabel)
+                }
+                Text(
+                    text = coverage(wallet),
+                    style = AppTheme.typography.foot,
+                    color = CardLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(top = Spacing.s3),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s1),
+            ) {
+                CardFigure(allowanceLabel(display), abs(display.amount))
+                CardFigure("Pengeluaran", wallet.totalSpent)
+                CardFigure("Pemasukan", wallet.totalIncome)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardFigure(label: String, amount: Long) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            style = AppTheme.typography.foot,
+            color = CardLabel,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = Money.rupiah(amount),
+            style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * The badge on a coloured card: "Keluar jatah" gets its own dark plate so it
+ * still clears contrast on the gradient, as the web app did.
+ */
+@Composable
+private fun StatusBadgeOnCard(status: String) {
+    if (status != STATUS_OVER) {
+        StatusBadge(status)
+        return
+    }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(Radius.pill))
+            .background(Color(0xFF59221F))
+            .padding(horizontal = Spacing.s2, vertical = Spacing.s1),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("\u2197", style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text("Keluar jatah", style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = Color.White)
+    }
+}
+
+/** Six gradients, assigned by hashing the id so a wallet keeps its colour. */
+@Composable
+private fun walletFace(id: String): Pair<Color, Color> {
+    var hash = 0
+    for (character in id) hash = (hash * 31 + character.code) and 0x7FFFFFFF
+    val faces = AppTheme.colors.walletFaces
+    return faces[hash % faces.size]
+}
+
+private fun coverage(wallet: WalletBudget): String = when {
+    wallet.remainingDays > 0 -> "Cukup ${wallet.remainingDays} hari"
+    wallet.balance > 0 -> "Hanya cukup untuk hari ini"
+    else -> "Saldo sudah habis"
+}
+
+private fun allowanceLabel(display: WalletDisplay): String =
+    if (display.amount < 0) "Lewat jatah hari ini" else "Sisa jatah hari ini"
+
+private fun walletCardLabel(wallet: WalletBudget, display: WalletDisplay): String {
+    val status = when (display.status) {
+        STATUS_OVER -> "Keluar jatah"
+        STATUS_EMPTY -> "Habis"
+        STATUS_NEAR -> "Hampir habis"
+        else -> "Aman"
+    }
+    return "${wallet.name}, $status, saldo ${Money.rupiah(wallet.balance)}, " +
+        "${coverage(wallet)}, " +
+        "${allowanceLabel(display)} ${Money.rupiah(abs(display.amount))}, " +
+        "pengeluaran ${Money.rupiah(wallet.totalSpent)}, " +
+        "pemasukan ${Money.rupiah(wallet.totalIncome)}"
+}
+
+/** Lets the slider use the page margins, so a neighbour runs off the screen edge. */
+private fun Modifier.bleed(side: Dp): Modifier = if (side == 0.dp) this else layout { measurable, constraints ->
+    val extra = side.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = extra * 2))
+    layout(placeable.width - extra * 2, placeable.height) { placeable.place(-extra, 0) }
+}

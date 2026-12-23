@@ -1,12 +1,18 @@
 package com.dompetjatah.app.ui
 
+import com.dompetjatah.app.ui.components.DELETED_WALLET
+import com.dompetjatah.app.widget.WalletWidget
+import com.dompetjatah.app.widget.WidgetPrefs
 import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.dompetjatah.app.BuildConfig
 import com.dompetjatah.app.backup.Backup
+import com.dompetjatah.app.native.BugReport
+import com.dompetjatah.app.native.Downloads
 import com.dompetjatah.app.data.AppearancePrefs
 import com.dompetjatah.app.data.DocumentRepository
 import com.dompetjatah.app.data.DocumentStore
@@ -57,11 +63,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DocumentRepository(store)
     private val appearance = AppearancePrefs(application)
     private val navIcons = NavIconStore(application, appearance)
+    private val widgetPrefs = WidgetPrefs(application)
 
     private val _ui = MutableStateFlow(
         UiState(
             theme = appearance.theme,
             font = appearance.font,
+            glass = appearance.glass,
+            widgetWallets = widgetPrefs.walletIds,
+            widgetTotal = widgetPrefs.showTotal,
+            widgetBackground = widgetPrefs.background,
             todayKey = Dates.key(Dates.now()),
         ),
     )
@@ -154,14 +165,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Exports the untouched legacy bytes when they exist, otherwise the current document. */
-    fun exportRawLegacy(): Boolean {
+    fun exportRawLegacy() {
         val context = getApplication<Application>()
         val raw = store.legacyStateFile.takeIf { it.exists() }?.readText(Charsets.UTF_8)
             ?: store.readRaw()
-            ?: return false
-        val file = PdfExporter.writeBackup(context, "dompet-jatah-data-mentah.json", raw) ?: return false
-        PdfExporter.share(context, file, "application/json", "Data mentah Dompet Jatah", "Simpan atau bagikan data")
-        return true
+        val file = raw?.let { PdfExporter.writeBackup(context, "dompet-den-data-mentah.json", it) }
+        if (file == null) {
+            toast("Data mentah tidak dapat disimpan.")
+            return
+        }
+        saveToDownloads(file, "application/json", "Data mentah tidak dapat disimpan.")
     }
 
     // -----------------------------------------------------------------------
@@ -198,23 +211,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun selectDate(dateKey: String) {
         _ui.update { it.copy(selectedDate = dateKey) }
         repository.setSelectedDate(dateKey)
-    }
-
-    fun expandWalletStack() {
-        _ui.update { it.copy(showWalletBalances = true) }
-    }
-
-    fun collapseWalletStack(walletId: String? = null) {
-        val target = walletId ?: _ui.value.state.homeWalletId
-        if (target != "all" && _ui.value.wallets.any { it.id == target }) {
-            repository.setHomeWallet(target)
-        }
-        _ui.update { it.copy(showWalletBalances = false, state = repository.current()) }
-    }
-
-    fun pickHomeWallet(walletId: String) {
-        repository.setHomeWallet(walletId)
-        _ui.update { it.copy(showWalletBalances = false, state = repository.current(), saveFailed = repository.saveFailed) }
     }
 
     fun setReportWallet(walletId: String) {
@@ -272,8 +268,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openSheet(sheet: Sheet) {
         hiddenSheets.clear()
-        _ui.update { it.copy(sheet = sheet, sheetVisible = true) }
+        // Inside a stacked modal (an edit card, its delete confirmation) the next one replaces it.
+        _ui.update {
+            if (it.overSheet != null) it.copy(overSheet = sheet, overVisible = true)
+            else it.copy(sheet = sheet, sheetVisible = true)
+        }
     }
+
+    /** Opens [sheet] on top of the visible one, or on its own when none is open. */
+    private fun openOnTop(sheet: Sheet) {
+        val current = _ui.value
+        if (current.sheet != null && current.sheetVisible && current.overSheet == null) {
+            _ui.update { it.copy(overSheet = sheet, overVisible = true) }
+        } else {
+            openSheet(sheet)
+        }
+    }
+
+    fun openAllEntries(type: String) = openSheet(Sheet.AllEntries(type))
+
+    /** Back on Beranda with nothing open asks before leaving. */
+    fun confirmExit() = confirm(
+        title = "Keluar dari aplikasi?",
+        message = "Semua catatanmu sudah tersimpan otomatis.",
+        confirmLabel = "Keluar",
+        danger = false,
+        action = ConfirmAction.ExitApp,
+    )
 
     /** Opens Atur with the time picker already visible, as the web app did. */
     fun openTimePicker(target: String, key: String) {
@@ -308,11 +329,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(timePicker = null) }
     }
 
+    /** Closes the top modal; a stacked one goes back to the sheet under it. */
     fun closeSheet() {
-        val sheet = _ui.value.sheet
-        if (sheet == null) return
+        if (_ui.value.sheet == null && _ui.value.overSheet == null) return
         hiddenSheets.clear()
-        _ui.update { it.copy(sheet = null, sheetVisible = false) }
+        _ui.update { it.withTopClosed() }
     }
 
     fun hideSheetTemporarily() {
@@ -346,14 +367,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openIncome() = openSheet(Sheet.TransactionEntry(entryType = TYPE_INCOME))
 
-    fun openEditExpense(id: String) {
+    /** Every row on every page edits through here; a transfer has its own form. */
+    fun openEditEntry(id: String) {
         val entry = _ui.value.expenses.firstOrNull { it.id == id } ?: return
-        openSheet(Sheet.TransactionEntry(editingId = entry.id, entryType = entry.type))
+        openOnTop(editSheet(entry))
     }
 
     fun openTransfer(editingId: String? = null) = openSheet(Sheet.Transfer(editingId))
-
-    fun openEditTransfer(id: String) = openSheet(Sheet.Transfer(editingId = id))
 
     fun openSettings() {
         openSheet(Sheet.Wallets)
@@ -374,12 +394,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Toasts
     // -----------------------------------------------------------------------
 
-    fun toast(message: String, undo: UndoAction? = null) {
+    fun toast(message: String, undo: UndoAction? = null, long: Boolean = undo != null) {
         toastCounter += 1
         val id = toastCounter
         _ui.update { it.copy(toast = Toast(message, undo, id)) }
         viewModelScope.launch {
-            delay(if (undo != null) 5_000 else 2_800)
+            delay(if (long) 5_000 else 2_800)
             _ui.update { current -> if (current.toast?.id == id) current.copy(toast = null) else current }
         }
     }
@@ -422,25 +442,38 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             toast("Penyimpanan gagal. Periksa ruang perangkat.")
             return false
         }
-        _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
+        _ui.update {
+            it.copy(state = repository.current(), budget = budgetOf(repository.current())).withTopClosed()
+        }
         syncNotifications()
         toast(if (editingId == null) "Dompet ditambahkan." else "Dompet diperbarui.")
         return true
     }
 
-    fun deleteWallet(id: String) {
-        when (repository.deleteWallet(id)) {
-            DocumentRepository.DeleteWalletResult.Deleted -> {
-                _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
-                syncNotifications()
-                toast("Dompet dihapus. Saldo dan transaksi tetap tersimpan.")
-            }
-            DocumentRepository.DeleteWalletResult.LastWalletHasData ->
-                toast("Dompet terakhir memiliki saldo atau transaksi. Tambahkan dompet lain sebelum menghapusnya.")
-            DocumentRepository.DeleteWalletResult.SaveFailed ->
-                toast("Penyimpanan gagal. Periksa ruang perangkat.")
-            DocumentRepository.DeleteWalletResult.NotFound -> Unit
+    /** False when the document could not be written; the wallet is then still there. */
+    fun deleteWallet(id: String): Boolean {
+        val name = _ui.value.wallets.firstOrNull { it.id == id }?.name
+        if (!repository.deleteWallet(id)) return false
+        widgetPrefs.walletIds = widgetPrefs.walletIds?.minus(id)?.ifEmpty { null }
+        _ui.update {
+            val state = repository.current()
+            it.copy(
+                state = state,
+                budget = budgetOf(state),
+                // After the last one the first-wallet screen takes over; it leads back to Beranda.
+                view = if (state.wallets.isEmpty()) View.Home else it.view,
+            ).withTopClosed()
         }
+        publishWidget()
+        syncNotifications()
+        toast("Dompet ${name ?: ""} dihapus.")
+        return true
+    }
+
+    /** A wallet card on Beranda opens Laporan, already narrowed to that wallet. */
+    fun openWalletReport(id: String) {
+        setReportWallet(id)
+        setView(View.Reports)
     }
 
     // -----------------------------------------------------------------------
@@ -507,9 +540,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 state = repository.current(),
                 budget = budgetOf(repository.current()),
-                sheet = null,
-                sheetVisible = false,
-            )
+            ).withTopClosed()
         }
         syncNotifications()
         if (input.captureId != null) {
@@ -577,9 +608,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 state = repository.current(),
                 budget = budgetOf(repository.current()),
-                sheet = null,
-                sheetVisible = false,
-            )
+            ).withTopClosed()
         }
         syncNotifications()
         toast("Transfer tersimpan", UndoAction.Transfer(transfer.id))
@@ -605,7 +634,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
                 toast("Transfer dan biaya admin dihapus.")
             }
-            is ConfirmAction.DeleteWallet -> deleteWallet(action.id)
             is ConfirmAction.DeleteCategory -> {
                 val deleted = repository.deleteCategory(action.type, action.name)
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
@@ -613,8 +641,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             is ConfirmAction.DeletePendingCaptures -> deleteAllPendingCaptures()
             is ConfirmAction.RestoreBackup -> restoreBackup(action.raw)
+            is ConfirmAction.ExitApp -> _ui.update { it.copy(exitRequested = true) }
         }
-        _ui.update { it.copy(sheet = null, sheetVisible = false) }
+        _ui.update { it.withTopClosed() }
         syncNotifications()
     }
 
@@ -775,6 +804,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun syncNotifications() {
         val context = getApplication<Application>()
+        // Every save that changes money ends here, so the widget redraws with it.
+        WalletWidget.refresh(context)
         val state = repository.current()
         if (state.wallets.isEmpty()) return
         val budget = budgetOf(state)
@@ -803,10 +834,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             toast("Backup tidak dapat disimpan.")
             return
         }
-        runCatching {
-            PdfExporter.share(context, file, "application/json", "Backup catatan Dompet Jatah", "Simpan atau bagikan backup")
-        }.onFailure { toast("Backup tidak dapat disimpan.") }
+        saveToDownloads(file, "application/json", "Backup tidak dapat disimpan. Periksa ruang perangkat.")
     }
+
+    private fun saveToDownloads(file: java.io.File, mime: String, failed: String) {
+        val name = Downloads.save(getApplication(), file, mime)
+        toast(if (name != null) "Tersimpan di Download/${Downloads.FOLDER}: $name" else failed, long = true)
+    }
+
+    fun storageRefused() = toast("Izinkan akses penyimpanan supaya file bisa disimpan.")
 
     /** Validates the file, then asks for confirmation. Restore only writes on confirm. */
     fun chooseBackup(raw: String) {
@@ -833,10 +869,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 state = state,
                 budget = budgetOf(state),
-                showWalletBalances = false,
                 selectedDate = state.selectedDate ?: Dates.key(Dates.now()),
                 sheet = null,
                 sheetVisible = false,
+                overSheet = null,
+                overVisible = false,
             )
         }
         syncNotifications()
@@ -870,8 +907,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 date = "$dateLabel ${entry.time ?: ""}".trim(),
                 category = if (entry.type == TYPE_TRANSFER) "Transfer" else entry.category.orEmpty(),
                 wallet = if (entry.type == TYPE_TRANSFER) {
-                    "${ui.wallets.firstOrNull { it.id == entry.fromWalletId }?.name ?: "Dompet"} \u2192 " +
-                        (ui.wallets.firstOrNull { it.id == entry.toWalletId }?.name ?: "Dompet")
+                    "${ui.wallets.firstOrNull { it.id == entry.fromWalletId }?.name ?: DELETED_WALLET} \u2192 " +
+                        (ui.wallets.firstOrNull { it.id == entry.toWalletId }?.name ?: DELETED_WALLET)
                 } else {
                     ui.wallets.firstOrNull { it.id == entry.walletId }?.name ?: "Dompet"
                 },
@@ -895,9 +932,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             toast("Laporan PDF tidak dapat dibuat.")
             return
         }
-        runCatching {
-            PdfExporter.share(context, file, "application/pdf", "Laporan keuangan Dompet Jatah", "Simpan atau bagikan laporan")
-        }.onFailure { toast("Laporan PDF tidak dapat dibagikan.") }
+        saveToDownloads(file, "application/pdf", "Laporan PDF tidak dapat disimpan. Periksa ruang perangkat.")
     }
 
     fun reportRangeKeys(ui: UiState = _ui.value): Pair<String, String> = when (ui.reportRange) {
@@ -914,6 +949,72 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setTheme(theme: String) {
         appearance.theme = theme
         _ui.update { it.copy(theme = appearance.theme) }
+    }
+
+    /** Shows or hides one wallet on the widget; an empty choice falls back to every wallet. */
+    fun toggleWidgetWallet(id: String) {
+        val all = _ui.value.wallets.map { it.id }
+        val current = widgetPrefs.walletIds?.filter { it in all }?.toSet() ?: all.toSet()
+        val next = if (id in current) current - id else current + id
+        widgetPrefs.walletIds = if (next.isEmpty() || next.containsAll(all)) null else next
+        publishWidget()
+    }
+
+    fun setWidgetTotal(show: Boolean) {
+        widgetPrefs.showTotal = show
+        publishWidget()
+    }
+
+    fun setWidgetBackground(mode: String) {
+        widgetPrefs.background = mode
+        publishWidget()
+    }
+
+    val bugReportDevice = BugReport.Device(
+        appVersion = BuildConfig.VERSION_NAME,
+        android = android.os.Build.VERSION.RELEASE,
+        phone = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+    )
+
+    /** Opens the filled-in issue in the browser; without one the report goes to the clipboard. */
+    fun sendBugReport(description: String) {
+        val app = getApplication<Application>()
+        val open = android.content.Intent(
+            android.content.Intent.ACTION_VIEW,
+            Uri.parse(BugReport.url(description, bugReportDevice)),
+        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            app.startActivity(open)
+        } catch (_: android.content.ActivityNotFoundException) {
+            val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(
+                android.content.ClipData.newPlainText("Laporan bug", BugReport.body(description, bugReportDevice)),
+            )
+            toast("Tidak ada browser di HP ini. Laporannya sudah disalin.")
+        }
+        closeSheet()
+    }
+
+    fun addWidgetToHome() {
+        if (!WalletWidget.requestPin(getApplication())) {
+            toast("Tahan layar utama, pilih Widget, lalu cari Dompet DEN.")
+        }
+    }
+
+    private fun publishWidget() {
+        _ui.update {
+            it.copy(
+                widgetWallets = widgetPrefs.walletIds,
+                widgetTotal = widgetPrefs.showTotal,
+                widgetBackground = widgetPrefs.background,
+            )
+        }
+        WalletWidget.refresh(getApplication())
+    }
+
+    fun setGlass(mode: String) {
+        appearance.glass = mode
+        _ui.update { it.copy(glass = appearance.glass) }
     }
 
     fun setFont(font: String) {

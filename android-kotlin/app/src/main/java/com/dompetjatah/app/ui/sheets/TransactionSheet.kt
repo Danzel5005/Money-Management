@@ -1,6 +1,7 @@
 package com.dompetjatah.app.ui.sheets
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,11 +60,10 @@ fun TransactionChoiceSheet(
     val colors = AppTheme.colors
     SheetScaffold(
         title = "Tambah transaksi",
-        eyebrow = "TRANSAKSI",
         onDismiss = onDismiss,
     ) {
         ChoiceRow(
-            icon = AppIcon.Wallet,
+            icon = AppIcon.Out,
             title = "Pengeluaran",
             subtitle = "Kurangi saldo dompet",
             ink = colors.red,
@@ -73,7 +72,7 @@ fun TransactionChoiceSheet(
         )
         Spacer(Modifier.height(Spacing.s2))
         ChoiceRow(
-            icon = AppIcon.Wallet,
+            icon = AppIcon.In,
             title = "Pemasukan",
             subtitle = "Tambah saldo dompet",
             ink = colors.green,
@@ -105,9 +104,10 @@ private fun ChoiceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 82.dp)
+            .heightIn(min = 72.dp)
             .clip(RoundedCornerShape(Radius.control))
             .background(colors.field)
+            .border(1.dp, colors.line, RoundedCornerShape(Radius.control))
             .pressClickable(onClick = onClick)
             .padding(Spacing.s3),
         verticalAlignment = Alignment.CenterVertically,
@@ -176,7 +176,7 @@ fun TransactionEntrySheet(
         else -> "Catat transaksi"
     }
 
-    SheetScaffold(title = title, eyebrow = "TRANSAKSI", onDismiss = onDismiss) {
+    SheetScaffold(title = title, onDismiss = onDismiss, centered = editing != null) {
         FieldLabel("Nominal")
         Spacer(Modifier.height(Spacing.s1))
         MoneyField(
@@ -215,6 +215,7 @@ fun TransactionEntrySheet(
             onValueChange = { note = it },
             placeholder = "Contoh: makan siang",
             maxLength = 80,
+            label = "Catatan, opsional",
         )
         Spacer(Modifier.height(Spacing.s2))
         FormError(error.ifEmpty { if (exceeds) exceedsMessage(available, wallet?.name ?: "Dompet") else "" })
@@ -231,7 +232,7 @@ fun TransactionEntrySheet(
                 Spacer(Modifier.size(Spacing.s2))
             }
             PrimaryButton(
-                if (editing != null) "Simpan perubahan" else "Simpan transaksi",
+                "Simpan",
                 modifier = Modifier.weight(1f),
                 enabled = !exceeds,
                 onClick = {

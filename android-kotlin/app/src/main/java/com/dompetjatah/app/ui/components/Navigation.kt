@@ -1,6 +1,5 @@
 package com.dompetjatah.app.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
@@ -9,8 +8,7 @@ import com.dompetjatah.app.ui.theme.motionDuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,8 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -106,12 +103,14 @@ fun BottomNav(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                val interaction = rememberPress()
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(height)
+                        .focusRing(interaction)
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = interaction,
                             indication = null,
                             role = Role.Tab,
                         ) { onSelect(view) }
@@ -160,25 +159,17 @@ fun BottomNav(
 @Composable
 fun AddFab(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 52.dp) {
     val colors = AppTheme.colors
-    var pressed by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(com.dompetjatah.app.ui.theme.Motion.press), label = "fab")
+    val interaction = rememberPress()
+    val focused by interaction.collectIsFocusedAsState()
     Box(
         modifier = modifier
-            .scale(scale)
+            .pressScale(interaction, 0.94f)
             .minimumInteractiveComponentSize()
             .size(size)
             .clip(RoundedCornerShape(size / 3))
             .background(colors.green)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        pressed = true
-                        tryAwaitRelease()
-                        pressed = false
-                    },
-                    onTap = { onClick() },
-                )
-            }
+            .then(if (focused) Modifier.border(3.dp, colors.actionInk, RoundedCornerShape(size / 3)) else Modifier)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Catat transaksi" },
         contentAlignment = Alignment.Center,
     ) {
@@ -196,8 +187,12 @@ fun AppTextField(
     keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
     singleLine: Boolean = true,
     maxLength: Int = Int.MAX_VALUE,
+    /** What a screen reader calls the field; the visible label is a separate text above it. */
+    label: String = "",
 ) {
     val colors = AppTheme.colors
+    val interaction = rememberPress()
+    val focused by interaction.collectIsFocusedAsState()
     androidx.compose.foundation.text.BasicTextField(
         value = value,
         onValueChange = { if (it.length <= maxLength) onValueChange(it) },
@@ -205,15 +200,17 @@ fun AppTextField(
         textStyle = AppTheme.typography.body.copy(color = colors.ink),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.green),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType),
+        interactionSource = interaction,
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(Radius.small))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(Radius.control))
             .background(colors.field)
-            .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.small))
-            .padding(horizontal = Spacing.s3),
+            .border(if (focused) 2.dp else 1.dp, if (focused) colors.green else colors.fieldLine, RoundedCornerShape(Radius.control))
+            .semantics { if (label.isNotEmpty()) contentDescription = label }
+            .padding(horizontal = Spacing.s3, vertical = Spacing.s2),
         decorationBox = { inner ->
-            Box(contentAlignment = Alignment.CenterStart) {
+            Box(contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
                 if (value.isEmpty() && placeholder.isNotEmpty()) {
                     Text(placeholder, style = AppTheme.typography.body, color = colors.text4)
                 }
@@ -231,9 +228,13 @@ fun MoneyField(
     modifier: Modifier = Modifier,
     placeholder: String = "",
     large: Boolean = false,
+    /** See [AppTextField]. */
+    label: String = "Nominal rupiah",
 ) {
     val colors = AppTheme.colors
     val typography = AppTheme.typography
+    val interaction = rememberPress()
+    val focused by interaction.collectIsFocusedAsState()
     // Grouping moves the digits, so the caret is kept here and moved with them;
     // a plain String field would leave it before the last digit.
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
@@ -241,11 +242,11 @@ fun MoneyField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(if (large) 64.dp else 48.dp)
-            .clip(RoundedCornerShape(Radius.small))
+            .heightIn(min = if (large) 64.dp else 48.dp)
+            .clip(RoundedCornerShape(Radius.control))
             .background(colors.field)
-            .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.small))
-            .padding(horizontal = Spacing.s3),
+            .border(if (focused) 2.dp else 1.dp, if (focused) colors.green else colors.fieldLine, RoundedCornerShape(Radius.control))
+            .padding(horizontal = Spacing.s3, vertical = Spacing.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -276,8 +277,10 @@ fun MoneyField(
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
             ),
+            interactionSource = interaction,
             modifier = Modifier
                 .weight(1f)
+                .semantics { contentDescription = label }
                 .padding(start = Spacing.s2),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {

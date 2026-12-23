@@ -56,6 +56,9 @@ enum class AppIcon(val paths: List<String>) {
     Clock(listOf("M3 12 A9 9 0 1 1 21 12 A9 9 0 1 1 3 12 Z", "M12 7v5l3 2")),
     Bell(listOf("M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7", "M13.7 20a2 2 0 0 1-3.4 0")),
     Swap(listOf("m7 7-4 4 4 4M3 11h14M17 17l4-4-4-4m4 4H7")),
+    /** Money leaving a wallet, and money coming in. */
+    Out(listOf("M7 17 17 7M9 7h8v8")),
+    In(listOf("M17 7 7 17M15 17H7V9")),
 }
 
 /**

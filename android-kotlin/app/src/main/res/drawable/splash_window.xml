@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 to 11 have no splash screen of their own; this is the window they show meanwhile. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash" />
+    <item
+        android:drawable="@drawable/splash_mark"
+        android:gravity="center" />
+    <item
+        android:bottom="60dp"
+        android:drawable="@drawable/splash_wordmark"
+        android:gravity="bottom|center_horizontal" />
+</layer-list>

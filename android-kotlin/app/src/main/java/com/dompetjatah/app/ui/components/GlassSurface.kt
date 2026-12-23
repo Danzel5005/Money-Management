@@ -27,7 +27,7 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 
 /**
- * The one hyperglass surface. Screens never import the glass library: swapping
+ * The one glass surface: liquid glass, hyperglass or solid, as Atur says. Screens never import the glass library: swapping
  * it later means editing this file only.
  *
  * Recipe: blur 24-30dp, a backdrop clamp that guarantees contrast, theme tint at
@@ -48,7 +48,7 @@ fun GlassSurface(
     Box(
         modifier = modifier
             .clip(shape)
-            .then(glassFill(hazeState, tint, tint.alpha, blurRadius))
+            .then(glassFill(hazeState, tint, tint.alpha, blurRadius, shape))
             .border(
                 width = 0.5.dp,
                 brush = Brush.verticalGradient(
@@ -65,9 +65,26 @@ fun GlassSurface(
     }
 }
 
-/** Blur + clamp + tint, or the near-opaque tint where the platform cannot blur. */
+/**
+ * The fill [LocalGlassMode] asks for: solid tint, liquid glass, or hyperglass
+ * (blur + clamp + tint, or the near-opaque tint where the platform cannot blur).
+ */
 @Composable
-private fun glassFill(haze: HazeState?, tint: Color, baseAlpha: Float, blurRadius: Int): Modifier {
+private fun glassFill(haze: HazeState?, tint: Color, baseAlpha: Float, blurRadius: Int, shape: Shape): Modifier {
+    val mode = LocalGlassMode.current
+    if (mode == GlassMode.Off) return Modifier.background(tint.copy(alpha = 1f))
+    val backdrop = LocalGlassBackdrop.current
+    if (mode == GlassMode.Liquid && backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val light = tint.copy(alpha = 1f).luminance() > 0.5f
+        return Modifier.liquidGlass(
+            backdrop = backdrop,
+            shape = shape,
+            tint = tint.copy(alpha = GlassTokens.liquidAlpha(baseAlpha)),
+            clamp = if (light) GlassTokens.floorLight else GlassTokens.ceilingDark,
+            light = light,
+            blurRadius = (blurRadius * 0.6f).dp,
+        )
+    }
     val blurred = haze != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val fill = tint.copy(alpha = GlassTokens.tintAlpha(baseAlpha, blurred))
     if (haze == null || !blurred) return Modifier.background(fill)
@@ -107,7 +124,7 @@ fun glassPanelModifier(
     val colors = AppTheme.colors
     return Modifier
         .clip(shape)
-        .then(glassFill(haze, tint, GlassTokens.sheetAlpha, blurRadius))
+        .then(glassFill(haze, tint, GlassTokens.sheetAlpha, blurRadius, shape))
         .border(
             width = 0.5.dp,
             brush = Brush.verticalGradient(

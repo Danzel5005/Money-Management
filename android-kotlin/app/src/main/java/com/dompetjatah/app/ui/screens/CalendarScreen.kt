@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
@@ -39,7 +38,11 @@ import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.components.Card
 import com.dompetjatah.app.ui.components.EmptyInline
 import com.dompetjatah.app.ui.components.ExpenseList
-import com.dompetjatah.app.ui.components.Eyebrow
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.semantics.heading
+import com.dompetjatah.app.domain.Entry
+import com.dompetjatah.app.ui.components.PageHeading
+import com.dompetjatah.app.ui.components.StatusBadge
 import com.dompetjatah.app.ui.components.Hairline
 import com.dompetjatah.app.ui.components.LegendItem
 import com.dompetjatah.app.ui.components.MonthGrid
@@ -111,6 +114,17 @@ fun CalendarScreen(
         return balance
     }
 
+    /** The worst wallet decides the colour of a day. */
+    fun statusOn(key: String, day: Calendar, entries: List<Entry>): String = getWorstStatus(
+        state.wallets.map { wallet ->
+            val allowance = getWalletDailyAllowance(wallet, day)
+            val quotaSpent = entries
+                .filter { it.walletId == wallet.id && !special.contains(it.category) }
+                .sumOf { it.amount }
+            getWalletStatus(balanceAt(wallet.id, wallet.amount, key), allowance - quotaSpent, quotaSpent, allowance)
+        },
+    )
+
     val byDate = remember(state.expenses) {
         state.expenses.filter { it.type == TYPE_EXPENSE }.groupBy { it.date }
     }
@@ -119,23 +133,7 @@ fun CalendarScreen(
     val selectedCalendar = Dates.parseKey(selectedKey)
 
     Column(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(bottom = Spacing.s5)) {
-            Eyebrow("JEJAK PENGELUARAN")
-            Spacer(Modifier.height(Spacing.s2))
-            Text(
-                "Kalender",
-                style = AppTheme.typography.large,
-                fontWeight = FontWeight.Bold,
-                color = colors.ink,
-                letterSpacing = (-1).sp,
-            )
-            Spacer(Modifier.height(Spacing.s1))
-            Text(
-                "Lihat status belanja dan perkiraan periode saldo bertahan.",
-                style = AppTheme.typography.foot,
-                color = colors.muted,
-            )
-        }
+        PageHeading("Kalender", "Status belanja tiap hari dan sampai kapan saldomu bertahan.")
 
         TwoPane(
             gap = Spacing.s3,
@@ -165,20 +163,7 @@ fun CalendarScreen(
                                 clear()
                                 set(shownYear, shownMonth, day)
                             }
-                            val status = getWorstStatus(
-                                state.wallets.map { wallet ->
-                                    val allowance = getWalletDailyAllowance(wallet, dayCalendar)
-                                    val quotaSpent = entries
-                                        .filter { it.walletId == wallet.id && !special.contains(it.category) }
-                                        .sumOf { it.amount }
-                                    getWalletStatus(
-                                        balanceAt(wallet.id, wallet.amount, key),
-                                        allowance - quotaSpent,
-                                        quotaSpent,
-                                        allowance,
-                                    )
-                                },
-                            )
+                            val status = statusOn(key, dayCalendar, entries)
                             val inBalancePeriod = budget.remainingToday > 0 && key >= todayKey && key <= expectedEndKey
                             val description = when {
                                 entries.isNotEmpty() -> statusNames[status] ?: "Aman"
@@ -206,18 +191,13 @@ fun CalendarScreen(
                             )
                         }
                         Spacer(Modifier.height(Spacing.s2))
-                        Row(
+                        FlowRow(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.s1),
                         ) {
                             LegendItem("Aman", colors.inkSafe)
                             LegendItem("Hampir habis", colors.inkNear)
-                        }
-                        Spacer(Modifier.height(Spacing.s1))
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                        ) {
                             LegendItem("Keluar jatah", colors.inkOver)
                             LegendItem("Habis", colors.inkEmpty)
                             LegendItem("Periode saldo bertahan", Color(0xFF8AB698), outlined = true)
@@ -228,14 +208,22 @@ fun CalendarScreen(
             },
             second = {
                 Card(contentPadding = Spacing.s4) {
-                    Eyebrow("RINCIAN HARI")
-                    Spacer(Modifier.height(Spacing.s2))
-                    Text(
-                        text = selectedCalendar?.let { Dates.full(it) } ?: selectedKey,
-                        style = AppTheme.typography.body,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.ink,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                    ) {
+                        Text(
+                            text = selectedCalendar?.let { Dates.full(it) } ?: selectedKey,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                            style = AppTheme.typography.body,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.ink,
+                        )
+                        // The cell's colour in words.
+                        if (selectedCalendar != null && selectedExpenses.isNotEmpty()) {
+                            StatusBadge(statusOn(selectedKey, selectedCalendar, selectedExpenses))
+                        }
+                    }
                     Spacer(Modifier.height(Spacing.s3))
                     Hairline(Modifier.fillMaxWidth(), colors.line)
                     Row(
@@ -254,7 +242,7 @@ fun CalendarScreen(
                         EmptyInline(
                             AppIcon.Calendar,
                             "Belum ada catatan",
-                            "Mulai pantau hari ini dengan mencatat transaksi.",
+                            "Tidak ada pengeluaran di tanggal ini.",
                         )
                     } else {
                         ExpenseList(selectedExpenses, ui.wallets, onEditExpense)

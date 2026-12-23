@@ -25,6 +25,7 @@ import java.util.Calendar
  */
 object Backup {
     const val BACKUP_VERSION = 1
+    // Not the shown name: backups made before the rename carry it and must stay readable.
     const val BACKUP_APP = "dompet-jatah"
 
     data class Document(
@@ -84,7 +85,7 @@ object Backup {
             return ParseResult.Error("File backup tidak dapat dibaca. Pilih file .json hasil backup.")
         }
         if (data.optString("app") != BACKUP_APP) {
-            return ParseResult.Error("File ini bukan backup Dompet Jatah.")
+            return ParseResult.Error("File ini bukan backup Dompet DEN.")
         }
         val version = data.opt("version")
         if (version is Number && version.toInt() > BACKUP_VERSION) {
@@ -151,7 +152,7 @@ object Backup {
     }
 
     /** Same name the web app used, so a device holds one recognisable set of files. */
-    fun filename(date: Calendar = Dates.now()): String = "dompet-jatah-backup-${Dates.key(date)}.json"
+    fun filename(date: Calendar = Dates.now()): String = "dompet-den-backup-${Dates.key(date)}.json"
 
     /** `Date.prototype.toISOString()`: UTC, millisecond precision, trailing Z. */
     fun isoInstant(calendar: Calendar): String {

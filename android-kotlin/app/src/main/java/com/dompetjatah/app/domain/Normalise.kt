@@ -152,7 +152,7 @@ object StateLoader {
         val json = try {
             JSONObject(raw)
         } catch (error: Exception) {
-            return LoadResult.Failed(raw, "Data Dompet Jatah tidak dapat dibaca.")
+            return LoadResult.Failed(raw, "Data Dompet DEN tidak dapat dibaca.")
         }
         if (!Normalise.isDocument(json)) {
             // A document without wallets/expenses is still a document: it means onboarding.
@@ -161,7 +161,7 @@ object StateLoader {
         return try {
             LoadResult.Loaded(Normalise.normaliseState(json))
         } catch (error: Exception) {
-            LoadResult.Failed(raw, "Data Dompet Jatah tidak dapat dibaca.")
+            LoadResult.Failed(raw, "Data Dompet DEN tidak dapat dibaca.")
         }
     }
 }

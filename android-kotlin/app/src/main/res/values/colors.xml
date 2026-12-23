@@ -3,4 +3,6 @@
     <!-- Matches the app background so the window behind the first Compose frame
          is already the right colour instead of white. -->
     <color name="body">#F6F7F4</color>
+    <!-- Splash screen, the same deep green in both themes. -->
+    <color name="splash">#1D5E41</color>
 </resources>

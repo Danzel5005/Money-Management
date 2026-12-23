@@ -19,17 +19,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.domain.Dates
+import com.dompetjatah.app.domain.Entry
+import com.dompetjatah.app.ui.components.DELETED_WALLET
+import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.entriesExcludingTransfer
 import com.dompetjatah.app.domain.getTransferBalances
@@ -72,27 +77,23 @@ fun TransferSheet(
     val state = ui.state
     val editing = sheet.editingId?.let { id -> state.expenses.firstOrNull { it.id == id && it.type == "transfer" } }
 
+    if (editing != null) {
+        val ids = state.wallets.map { it.id }
+        if (editing.fromWalletId !in ids || editing.toWalletId !in ids) {
+            OrphanTransferSheet(ui, editing, onDismiss, onDelete)
+            return
+        }
+    }
+
     if (state.wallets.size < 2) {
-        SheetScaffold("Tambah dompet kedua", "TRANSFER", onDismiss = onDismiss) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier.size(56.dp).clip(CircleShape).background(colors.greenPale),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(AppIcon.Wallet, size = 24.dp, color = colors.green)
-                }
-                Spacer(Modifier.height(Spacing.s2))
-                Text("Butuh dua dompet", style = AppTheme.typography.body, fontWeight = FontWeight.SemiBold, color = colors.ink)
-                Spacer(Modifier.height(Spacing.s1))
-                Text(
-                    "Tambah dompet kedua untuk mulai melakukan transfer.",
-                    style = AppTheme.typography.foot,
-                    color = colors.muted,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(Spacing.s3))
-                PrimaryButton("Tambah dompet kedua", onAddWallet)
-            }
+        SheetScaffold("Butuh dua dompet", onDismiss = onDismiss) {
+            Text(
+                "Transfer memindahkan saldo dari satu dompetmu ke dompet lain. Tambah satu dompet lagi untuk memulai.",
+                style = AppTheme.typography.sub,
+                color = colors.text2,
+            )
+            Spacer(Modifier.height(Spacing.s5))
+            PrimaryButton("Tambah dompet", onAddWallet)
         }
         return
     }
@@ -123,11 +124,11 @@ fun TransferSheet(
 
     SheetScaffold(
         title = if (editing != null) "Edit transfer" else "Transfer antar dompet",
-        eyebrow = "TRANSFER",
         onDismiss = onDismiss,
+        centered = editing != null,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            WalletCard("DARI", fromId, state.wallets.filter { it.id != toId }, balances.fromBalance, Modifier.weight(1f)) {
+            WalletCard("Dari", "Dompet asal", fromId, state.wallets.filter { it.id != toId }, balances.fromBalance, Modifier.weight(1f)) {
                 fromId = it
                 if (it == toId) toId = state.wallets.first { wallet -> wallet.id != it }.id
             }
@@ -137,18 +138,19 @@ fun TransferSheet(
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(colors.field)
-                    .border(1.dp, colors.line, CircleShape)
-                    .clickable {
+                    .border(1.dp, colors.fieldLine, CircleShape)
+                    .clickable(role = Role.Button) {
                         val swap = fromId
                         fromId = toId
                         toId = swap
-                    },
+                    }
+                    .semantics { contentDescription = "Tukar dompet asal dan tujuan" },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(AppIcon.Swap, size = 19.dp, color = colors.blue)
             }
             Spacer(Modifier.size(Spacing.s2))
-            WalletCard("KE", toId, state.wallets.filter { it.id != fromId }, balances.toBalance, Modifier.weight(1f)) {
+            WalletCard("Ke", "Dompet tujuan", toId, state.wallets.filter { it.id != fromId }, balances.toBalance, Modifier.weight(1f)) {
                 toId = it
                 if (it == fromId) fromId = state.wallets.first { wallet -> wallet.id != it }.id
             }
@@ -174,7 +176,7 @@ fun TransferSheet(
             QuickButton("+100rb", Modifier.weight(1f)) {
                 amount = Money.formatInput(parsedAmount + 100_000)
             }
-            QuickButton("Semua saldo", Modifier.weight(1f)) {
+            QuickButton("Semua", Modifier.weight(1f)) {
                 val wallet = state.wallets.firstOrNull { it.id == fromId }
                 if (wallet != null) amount = Money.formatInput(getWalletBalance(wallet, effectEntries))
             }
@@ -185,19 +187,27 @@ fun TransferSheet(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clickable { feeOpen = !feeOpen },
+                .clickable(role = Role.Button) { feeOpen = !feeOpen }
+                .semantics { stateDescription = if (feeOpen) "Terbuka" else "Tertutup" },
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         ) {
             Text("Biaya admin", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.text2)
             Text(
                 Money.rupiah(parsedFee),
                 style = AppTheme.typography.sub.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.ink,
+            )
+            Icon(
+                AppIcon.Chevron,
+                size = 16.dp,
+                color = colors.text3,
+                modifier = Modifier.graphicsLayer { rotationZ = if (feeOpen) 180f else 0f },
             )
         }
         if (feeOpen) {
-            MoneyField(value = fee, onValueChange = { fee = Money.formatInput(it) }, placeholder = "0")
+            MoneyField(value = fee, onValueChange = { fee = Money.formatInput(it) }, placeholder = "0", label = "Biaya admin")
             Spacer(Modifier.height(Spacing.s1))
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
                 for (preset in listOf(0L, 1_000L, 2_500L)) {
@@ -216,7 +226,13 @@ fun TransferSheet(
 
         FieldLabel("Catatan", optional = "(opsional)")
         Spacer(Modifier.height(Spacing.s1))
-        com.dompetjatah.app.ui.components.AppTextField(note, { note = it }, placeholder = "Contoh: isi e-wallet", maxLength = 80)
+        com.dompetjatah.app.ui.components.AppTextField(
+            note,
+            { note = it },
+            placeholder = "Contoh: isi e-wallet",
+            maxLength = 80,
+            label = "Catatan, opsional",
+        )
         Spacer(Modifier.height(Spacing.s3))
 
         Box(
@@ -262,7 +278,7 @@ fun TransferSheet(
                 Spacer(Modifier.size(Spacing.s2))
             }
             PrimaryButton(
-                if (editing != null) "Simpan perubahan" else "Simpan transfer",
+                "Simpan",
                 modifier = Modifier.weight(1f),
                 enabled = parsedAmount > 0 && validation.isEmpty() && balances.sufficient,
                 onClick = {
@@ -274,9 +290,53 @@ fun TransferSheet(
     }
 }
 
+/**
+ * A transfer whose other wallet was deleted. It only keeps the balance of the
+ * wallet that is left, so there is nothing to edit; it can still be removed.
+ */
+@Composable
+private fun OrphanTransferSheet(ui: UiState, transfer: Entry, onDismiss: () -> Unit, onDelete: (String) -> Unit) {
+    val colors = AppTheme.colors
+    val from = ui.wallets.firstOrNull { it.id == transfer.fromWalletId }
+    val to = ui.wallets.firstOrNull { it.id == transfer.toWalletId }
+    val rest = from ?: to
+    SheetScaffold("Transfer ${Money.rupiah(transfer.amount)}", onDismiss = onDismiss, centered = true) {
+        Text(
+            "${from?.name ?: DELETED_WALLET} \u2192 ${to?.name ?: DELETED_WALLET}",
+            style = AppTheme.typography.body,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.ink,
+        )
+        Spacer(Modifier.height(Spacing.s1))
+        Text(
+            Dates.parseKey(transfer.date)?.let { Dates.full(it) } ?: transfer.date,
+            style = AppTheme.typography.foot,
+            color = colors.text3,
+        )
+        Spacer(Modifier.height(Spacing.s4))
+        Text(
+            "Transfer ini tidak bisa diubah karena salah satu dompetnya sudah dihapus." +
+                if (rest != null) " Jika transfer ini dihapus, saldo ${rest.name} ikut berubah." else "",
+            style = AppTheme.typography.sub,
+            color = colors.text2,
+        )
+        Spacer(Modifier.height(Spacing.s4))
+        SheetActions {
+            DangerButton(
+                "Hapus",
+                onClick = { onDelete(transfer.id) },
+                modifier = Modifier.weight(1f),
+                leading = { Icon(AppIcon.Trash, size = 17.dp, color = colors.red) },
+            )
+            OutlineButton("Tutup", onDismiss, Modifier.weight(1f))
+        }
+    }
+}
+
 @Composable
 private fun WalletCard(
     label: String,
+    description: String,
     walletId: String,
     options: List<com.dompetjatah.app.domain.Wallet>,
     balanceLabel: Long,
@@ -294,16 +354,15 @@ private fun WalletCard(
         Text(
             label,
             style = AppTheme.typography.foot,
-            fontWeight = FontWeight.ExtraBold,
-            color = colors.muted,
-            letterSpacing = 0.8.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.text2,
         )
         Spacer(Modifier.height(Spacing.s1))
         SelectField(
             value = walletId,
             options = options.map { SelectOption(it.id, it.name) },
             onSelect = onSelect,
-            ariaLabel = if (label == "DARI") "Dompet asal" else "Dompet tujuan",
+            ariaLabel = description,
         )
         Spacer(Modifier.height(Spacing.s1))
         Text("Saldo saat ini", style = AppTheme.typography.foot, color = colors.text3)
@@ -323,7 +382,7 @@ private fun QuickButton(label: String, modifier: Modifier = Modifier, onClick: (
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(Radius.small))
             .background(colors.field)
-            .border(1.dp, colors.line, RoundedCornerShape(Radius.small))
+            .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.small))
             .pressClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
