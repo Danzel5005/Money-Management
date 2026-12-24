@@ -348,10 +348,10 @@ fun SettingsSheet(
             SheetNote("${ui.autoCapture.pendingCount} transaksi menunggu konfirmasi.")
         }
 
+        UpdateSection()
+
         SheetSection("Bantuan") {
             SettingsActionButton("Laporkan bug", onReportBug, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote("Dompet DEN versi ${com.dompetjatah.app.BuildConfig.VERSION_NAME}")
         }
     }
 }

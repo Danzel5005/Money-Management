@@ -5,8 +5,8 @@ import java.net.URLEncoder
 /**
  * A bug report as a prefilled "new issue" page on GitHub.
  *
- * The app has no internet permission and holds no GitHub token (anyone could take
- * it out of the APK), so the browser sends the report, from the user's own account.
+ * The app holds no GitHub token (anyone could take it out of the APK), so the
+ * browser sends the report, from the user's own account.
  * It carries the user's words, the app version and the phone model. No wallets,
  * amounts or notes.
  */

@@ -88,6 +88,8 @@ import com.dompetjatah.app.ui.screens.ReportsScreen
 import com.dompetjatah.app.ui.screens.SetupScreen
 import com.dompetjatah.app.ui.sheets.AutoCaptureSettingsSheet
 import com.dompetjatah.app.ui.sheets.BackupSheet
+import com.dompetjatah.app.ui.sheets.BillDetailSheet
+import com.dompetjatah.app.ui.sheets.BillFormSheet
 import com.dompetjatah.app.ui.sheets.CategoriesSheet
 import com.dompetjatah.app.ui.sheets.CategoryFormSheet
 import com.dompetjatah.app.ui.sheets.ConfirmationSheet
@@ -98,6 +100,7 @@ import com.dompetjatah.app.ui.sheets.SettingsSheet
 import com.dompetjatah.app.ui.sheets.TransactionChoiceSheet
 import com.dompetjatah.app.ui.sheets.TransactionEntrySheet
 import com.dompetjatah.app.ui.sheets.TransferSheet
+import com.dompetjatah.app.ui.sheets.UpdateBanner
 import com.dompetjatah.app.ui.sheets.WalletFormSheet
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.DompetJatahTheme
@@ -107,6 +110,7 @@ import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.theme.rememberReduceMotion
+import com.dompetjatah.app.update.Updater
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -148,7 +152,8 @@ fun DompetJatahApp(viewModel: AppViewModel) {
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
-    val activity = LocalContext.current as? android.app.Activity
+    val context = LocalContext.current
+    val activity = context as? android.app.Activity
     LaunchedEffect(ui.exitRequested) {
         if (ui.exitRequested) activity?.finish()
     }
@@ -163,7 +168,10 @@ fun DompetJatahApp(viewModel: AppViewModel) {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshToday()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshToday()
+                Updater.onAppVisible(context)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -434,6 +442,7 @@ private fun PageHost(
                 .padding(horizontal = Spacing.s4)
                 .padding(top = topBar + Spacing.s5, bottom = bottom),
         ) {
+            if (view == View.Home) UpdateBanner(onInstall = { Updater.install(context) })
             when (view) {
                 View.Home -> HomeScreen(
                     ui = ui,
@@ -451,6 +460,8 @@ private fun PageHost(
                     onSelectDate = viewModel::selectDate,
                     onAddTransaction = { viewModel.openExpense() },
                     onEditExpense = viewModel::openEditEntry,
+                    onOpenBill = { id, due -> viewModel.openSheet(Sheet.BillDetail(id, due)) },
+                    onAddBill = { viewModel.openBillForm() },
                 )
                 View.Reports -> ReportsScreen(
                     ui = ui,
@@ -742,6 +753,7 @@ private fun SheetContent(
                         entryType = ui.expenses.firstOrNull { it.id == sheet.editingId }?.type ?: sheet.entryType,
                         editingId = sheet.editingId,
                         captureId = sheet.captureId,
+                        bill = sheet.bill,
                     ),
                 )
             },
@@ -754,6 +766,30 @@ private fun SheetContent(
                     action = ConfirmAction.DeleteExpense(id),
                 )
             },
+        )
+        is Sheet.BillForm -> BillFormSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = viewModel::closeSheet,
+            onRequestNotifications = { viewModel.requestNotificationPermission(requestPermission) },
+            onSave = viewModel::saveBill,
+            onDelete = { bill ->
+                viewModel.confirm(
+                    title = "Hapus tagihan?",
+                    message = "${bill.name} hilang dari kalender dan tidak diingatkan lagi. Pengeluaran yang sudah tercatat tetap ada.",
+                    confirmLabel = "Hapus",
+                    danger = true,
+                    action = ConfirmAction.DeleteBill(bill.id),
+                )
+            },
+        )
+        is Sheet.BillDetail -> BillDetailSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = viewModel::closeSheet,
+            onPay = { viewModel.payBill(it, sheet.due) },
+            onMark = { viewModel.markBill(sheet.id, sheet.due, it) },
+            onEdit = { viewModel.openBillForm(sheet.id) },
         )
         is Sheet.Transfer -> TransferSheet(
             ui = ui,

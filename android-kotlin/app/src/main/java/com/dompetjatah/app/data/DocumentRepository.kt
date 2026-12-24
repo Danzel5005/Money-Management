@@ -3,6 +3,7 @@ package com.dompetjatah.app.data
 import android.util.Log
 import com.dompetjatah.app.backup.Backup
 import com.dompetjatah.app.domain.AppState
+import com.dompetjatah.app.domain.Bill
 import com.dompetjatah.app.domain.Categories
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Greeting
@@ -304,6 +305,27 @@ class DocumentRepository(private val store: DocumentStore) {
             state.categories
         }
         state.copy(expenses = next, categories = categories)
+    }
+
+    // -----------------------------------------------------------------------
+    // Bills
+    // -----------------------------------------------------------------------
+
+    fun saveBill(bill: Bill): Boolean = mutate { state ->
+        state.copy(
+            bills = if (state.bills.any { it.id == bill.id }) state.bills.map { if (it.id == bill.id) bill else it }
+            else state.bills + bill,
+        )
+    }
+
+    fun deleteBill(id: String): Boolean = mutate { state -> state.copy(bills = state.bills.filterNot { it.id == id }) }
+
+    /** Marks one due date; a payment recorded with it lands in the same write. */
+    fun setBillPaid(id: String, due: String, paid: Boolean, payment: Entry? = null): Boolean = mutate { state ->
+        state.copy(
+            bills = state.bills.map { if (it.id == id) it.withPaid(due, paid) else it },
+            expenses = state.expenses + listOfNotNull(payment),
+        )
     }
 
     // -----------------------------------------------------------------------
