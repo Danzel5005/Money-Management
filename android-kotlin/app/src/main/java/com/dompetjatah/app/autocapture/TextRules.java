@@ -13,16 +13,6 @@ import java.util.regex.Pattern;
  */
 public final class TextRules {
 
-    /** Reasons a notification is not a transaction. Surfaced in debug output. */
-    public enum Exclusion {
-        NONE,
-        OTP,
-        AUTH,
-        PROMO,
-        LOGIN,
-        NO_AMOUNT
-    }
-
     private static final String[] OTP_MARKERS = {
             "kode otp", "otp kamu", "otp anda", "otp adalah", "kode verifikasi",
             "verification code", "one time password", "one-time password",
@@ -151,22 +141,22 @@ public final class TextRules {
                 .trim();
     }
 
-    /** Classifies exclusion before parsing. Never returns null. */
-    public static Exclusion exclusion(String title, String text) {
+    /** Why the text must not be parsed at all, or null when it may be. */
+    public static CaptureReason exclusion(String title, String text) {
         String combined = normalize(title) + " " + normalize(text);
 
-        if (containsAny(combined, OTP_MARKERS)) return Exclusion.OTP;
-        if (containsAny(combined, LOGIN_MARKERS)) return Exclusion.LOGIN;
+        if (containsAny(combined, OTP_MARKERS)) return CaptureReason.OTP;
+        if (containsAny(combined, LOGIN_MARKERS)) return CaptureReason.LOGIN;
 
         // A code-shaped number next to "kode" is an OTP even without an exact marker.
         if (combined.matches(".*\\b\\d{4,8}\\b.*") && (SECRET_CODE.matcher(combined).find()
                 || (combined.contains("kode") && KEEP_SECRET.matcher(combined).find()))) {
-            return Exclusion.OTP;
+            return CaptureReason.OTP;
         }
         if (containsAny(combined, PROMO_MARKERS) && !isFinished(join(title, text))) {
-            return Exclusion.PROMO;
+            return CaptureReason.PROMO;
         }
-        return Exclusion.NONE;
+        return null;
     }
 
     /** Title and body as one text; the title leads into the first sentence. */

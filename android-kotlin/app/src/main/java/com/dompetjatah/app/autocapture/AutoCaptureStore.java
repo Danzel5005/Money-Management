@@ -19,6 +19,10 @@ public class AutoCaptureStore {
     /** Candidate window for cross-source duplicate detection. */
     private static final long DUPLICATE_WINDOW_MS = 2 * 60 * 1000L;
 
+    /** Diagnostics are for recent problems, not an archive. */
+    private static final int MAX_LOG_ROWS = 200;
+    private static final long MAX_LOG_AGE_MS = 14L * 24 * 60 * 60 * 1000;
+
     /** Row cap so a runaway list can never make the inbox unrenderable. */
     private static final int MAX_PENDING = 500;
 
@@ -153,6 +157,69 @@ public class AutoCaptureStore {
             if (cursor.moveToFirst()) return read(cursor);
         }
         return null;
+    }
+
+    /**
+     * Notes what happened to a watched notification: when, which app and why. The
+     * content, amount and merchant are deliberately not parameters.
+     */
+    public void log(String sourcePackage, long postedAt, CaptureReason reason) {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            ContentValues values = new ContentValues();
+            values.put("posted_at", postedAt);
+            values.put("source_package", sourcePackage);
+            values.put("result", reason.result());
+            values.put("reason", reason.name());
+            db.insertOrThrow(AutoCaptureDb.TABLE_LOG, null, values);
+            db.delete(AutoCaptureDb.TABLE_LOG, "posted_at < ? OR id NOT IN (SELECT id FROM "
+                            + AutoCaptureDb.TABLE_LOG + " ORDER BY posted_at DESC, id DESC LIMIT "
+                            + MAX_LOG_ROWS + ")",
+                    new String[]{String.valueOf(System.currentTimeMillis() - MAX_LOG_AGE_MS)});
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /** Whether this notification already has a note, so catch-up does not repeat it. */
+    public boolean isLogged(String sourcePackage, long postedAt) {
+        try (Cursor cursor = helper.getReadableDatabase().query(
+                AutoCaptureDb.TABLE_LOG, new String[]{"id"},
+                "source_package = ? AND posted_at = ?",
+                new String[]{sourcePackage, String.valueOf(postedAt)}, null, null, null, "1")) {
+            return cursor.moveToFirst();
+        }
+    }
+
+    /** One line of the diagnostics list. */
+    public static final class LogEntry {
+        public final long id;
+        public final String sourcePackage;
+        public final long postedAt;
+        public final String reason;
+
+        LogEntry(long id, String sourcePackage, long postedAt, String reason) {
+            this.id = id;
+            this.sourcePackage = sourcePackage;
+            this.postedAt = postedAt;
+            this.reason = reason;
+        }
+    }
+
+    public List<LogEntry> recentLog(int limit) {
+        List<LogEntry> entries = new ArrayList<>();
+        try (Cursor cursor = helper.getReadableDatabase().query(
+                AutoCaptureDb.TABLE_LOG,
+                new String[]{"id", "source_package", "posted_at", "reason"},
+                null, null, null, null, "posted_at DESC, id DESC", String.valueOf(limit))) {
+            while (cursor.moveToNext()) {
+                entries.add(new LogEntry(cursor.getLong(0), cursor.getString(1),
+                        cursor.getLong(2), cursor.getString(3)));
+            }
+        }
+        return entries;
     }
 
     public PendingTransaction byId(String id) {

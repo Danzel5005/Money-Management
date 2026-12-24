@@ -1,8 +1,12 @@
 package com.dompetjatah.app.autocapture.parsers;
 
+import com.dompetjatah.app.autocapture.CaptureReason;
 import com.dompetjatah.app.autocapture.Money;
+import com.dompetjatah.app.autocapture.ParseResult;
 import com.dompetjatah.app.autocapture.ParsedTransaction;
 import com.dompetjatah.app.autocapture.TextRules;
+
+import java.util.List;
 
 /**
  * Shared parsing pipeline. Provider parsers only supply their package, label and
@@ -22,30 +26,34 @@ public abstract class BaseParser implements NotificationParser {
     }
 
     @Override
-    public ParsedTransaction parse(String title, String text) {
+    public ParseResult parse(String title, String text) {
         String body = text == null ? "" : text;
         String heading = title == null ? "" : title;
         String combined = TextRules.join(heading, body);
 
-        if (TextRules.exclusion(heading, body) != TextRules.Exclusion.NONE) return null;
+        if (combined.trim().isEmpty()) return ParseResult.refused(CaptureReason.EMPTY_TEXT);
+        CaptureReason exclusion = TextRules.exclusion(heading, body);
+        if (exclusion != null) return ParseResult.refused(exclusion);
 
-        Money.Amount amount = Money.pickPrimary(combined);
-        if (amount == null) return null;
+        List<Money.Amount> amounts = Money.mainAmounts(combined);
+        if (amounts.isEmpty()) return ParseResult.refused(CaptureReason.NO_AMOUNT);
+        if (amounts.size() > 1) return ParseResult.refused(CaptureReason.AMBIGUOUS_AMOUNT);
+        Money.Amount amount = amounts.get(0);
 
         String type = classifyWithExtras(combined, amount);
-        if (type == null) return null;
+        if (type == null) return ParseResult.refused(CaptureReason.NO_DIRECTION);
 
         String merchant = TextRules.merchant(body, displayName());
         int confidence = score(amount, combined, merchant);
 
-        return new ParsedTransaction(
+        return ParseResult.of(new ParsedTransaction(
                 amount.rupiah,
                 type,
                 merchant,
                 confidence,
                 getClass().getSimpleName(),
                 version(),
-                TextRules.reference(combined));
+                TextRules.reference(combined)));
     }
 
     private String classifyWithExtras(String combined, Money.Amount amount) {

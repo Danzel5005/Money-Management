@@ -1,6 +1,6 @@
 package com.dompetjatah.app.autocapture.parsers;
 
-import com.dompetjatah.app.autocapture.ParsedTransaction;
+import com.dompetjatah.app.autocapture.ParseResult;
 
 /** A parser for one provider. Implementations must be stateless and thread-safe. */
 public interface NotificationParser {
@@ -15,8 +15,8 @@ public interface NotificationParser {
     int version();
 
     /**
-     * Returns a transaction, or null when the notification is not a recognisable
+     * Returns a transaction, or the reason the notification is not a recognisable
      * financial transaction. Never invent a result from insufficient data.
      */
-    ParsedTransaction parse(String title, String text);
+    ParseResult parse(String title, String text);
 }

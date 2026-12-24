@@ -10,8 +10,8 @@ import java.security.NoSuchAlgorithmException;
  * The notification pipeline, free of Android dependencies so it can be unit
  * tested directly.
  *
- * received -> package filter -> monitoring preference -> parse -> validate
- *          -> exact dedupe key -> persist
+ * received -> package filter -> monitoring preference -> parse -> dedupe -> persist
+ *          -> capture_log
  */
 public final class NotificationProcessor {
 
@@ -32,12 +32,10 @@ public final class NotificationProcessor {
         return monitored && ParserRegistry.isSupported(packageName);
     }
 
-    /** Parses the notification, or returns null when it is not a transaction. */
+    /** The transaction in the notification, or null when it is not one. */
     public static ParsedTransaction parse(String packageName, String title, String text) {
-        if (!ParserRegistry.isSupported(packageName)) return null;
-        ParsedTransaction parsed = ParserRegistry.parse(packageName, title, text);
-        if (parsed == null || !parsed.isValid()) return null;
-        return parsed;
+        ParseResult result = ParserRegistry.parse(packageName, title, text);
+        return result == null ? null : result.transaction;
     }
 
     static String sha256(String value) {

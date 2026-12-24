@@ -1,6 +1,6 @@
 package com.dompetjatah.app.autocapture.parsers;
 
-import com.dompetjatah.app.autocapture.ParsedTransaction;
+import com.dompetjatah.app.autocapture.ParseResult;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -73,12 +73,11 @@ public final class ParserRegistry {
 
     /**
      * Parses with the provider parser. Its refusal is final: a second, laxer attempt
-     * would undo rules such as the BCA digest check. Unknown packages are never parsed.
+     * would undo rules such as the BCA digest check. Returns null for an unknown
+     * package, which is never parsed.
      */
-    public static ParsedTransaction parse(String packageName, String title, String text) {
+    public static ParseResult parse(String packageName, String title, String text) {
         NotificationParser parser = packageName == null ? null : BY_PACKAGE.get(packageName);
-        if (parser == null) return null;
-        ParsedTransaction result = parser.parse(title, text);
-        return result != null && result.isValid() ? result : null;
+        return parser == null ? null : parser.parse(title, text);
     }
 }

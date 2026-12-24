@@ -105,7 +105,7 @@ public class TransactionNotificationListener extends NotificationListenerService
 
         List<PendingTransaction> captured = new ArrayList<>();
         for (StatusBarNotification sbn : recent) {
-            PendingTransaction row = capture(context, sbn);
+            PendingTransaction row = capture(context, sbn, true);
             if (row != null) captured.add(row);
         }
         if (captured.size() == 1) {
@@ -127,20 +127,23 @@ public class TransactionNotificationListener extends NotificationListenerService
         if (sbn == null || !ParserRegistry.isSupported(sbn.getPackageName())) return;
         final Context context = getApplicationContext();
         worker.execute(() -> {
-            PendingTransaction captured = capture(context, sbn);
+            PendingTransaction captured = capture(context, sbn, false);
             if (captured != null) showCaptureNotification(context, captured);
         });
     }
 
     /** Shared by live notifications and catch-up. Returns the new row, or null. */
-    private static PendingTransaction capture(Context context, StatusBarNotification sbn) {
+    private static PendingTransaction capture(Context context, StatusBarNotification sbn,
+                                              boolean catchUp) {
         String packageName = sbn.getPackageName();
+        boolean watched = false;
         try {
             // Before anything of the content is read: unwatched apps stay unread.
             AutoCaptureDb db = new AutoCaptureDb(context);
             if (!NotificationProcessor.isEligible(packageName, db.isMonitoring(packageName))) {
                 return null;
             }
+            watched = true;
 
             Notification notification = sbn.getNotification();
             if (notification == null) return null;
@@ -156,17 +159,27 @@ public class TransactionNotificationListener extends NotificationListenerService
             String title = NotificationText.title(
                     plainTitle, string(extras, Notification.EXTRA_TITLE_BIG));
             String text = NotificationText.body(bigText, plainText, lines(extras));
-            if (title.isEmpty() && text.isEmpty()) return null;
 
             // Database v2 read only these two fields; its rows are recognised by them.
             String legacyHash = Dedupe.contentHash(packageName, sbn.getId(), sbn.getTag(),
                     plainTitle, bigText.isEmpty() ? plainText : bigText);
             return process(context, packageName, sbn.getId(), sbn.getTag(),
-                    title, text, sbn.getPostTime(), legacyHash);
+                    title, text, sbn.getPostTime(), legacyHash, catchUp);
         } catch (RuntimeException error) {
             // Never log notification content here: it may contain balances.
             Log.w(TAG, "Notification processing failed for " + packageName);
+            if (watched) note(context, packageName, sbn.getPostTime(), CaptureReason.ERROR);
             return null;
+        }
+    }
+
+    /** Best effort: a failing log must not cost the user a capture or its alert. */
+    private static void note(Context context, String packageName, long postedAt,
+                             CaptureReason reason) {
+        try {
+            new AutoCaptureStore(new AutoCaptureDb(context)).log(packageName, postedAt, reason);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Capture log unavailable");
         }
     }
 
@@ -176,14 +189,21 @@ public class TransactionNotificationListener extends NotificationListenerService
      */
     static PendingTransaction process(Context context, String packageName, int notificationId,
                                       String tag, String title, String text, long postedAt,
-                                      String legacyHash) {
+                                      String legacyHash, boolean catchUp) {
         AutoCaptureDb db = new AutoCaptureDb(context);
         if (!NotificationProcessor.isEligible(packageName, db.isMonitoring(packageName))) {
             return null;
         }
 
-        ParsedTransaction parsed = NotificationProcessor.parse(packageName, title, text);
-        if (parsed == null) return null;
+        AutoCaptureStore store = new AutoCaptureStore(db);
+        // Read before; its reason is already in the log and would only repeat.
+        boolean noted = catchUp && store.isLogged(packageName, postedAt);
+
+        ParseResult result = ParserRegistry.parse(packageName, title, text);
+        if (result.transaction == null) {
+            if (!noted) note(context, packageName, postedAt, result.reason);
+            return null;
+        }
 
         String contentHash = Dedupe.contentHash(
                 packageName, notificationId, tag, title, text);
@@ -191,8 +211,13 @@ public class TransactionNotificationListener extends NotificationListenerService
                 ? TextRules.normalize(title) + " | " + TextRules.normalize(text)
                 : null;
 
-        return new AutoCaptureStore(db).insert(
-                parsed, packageName, postedAt, contentHash, legacyHash, rawText);
+        PendingTransaction stored = store.insert(result.transaction, packageName, postedAt,
+                contentHash, legacyHash, rawText);
+        if (!noted) {
+            note(context, packageName, postedAt,
+                    stored == null ? CaptureReason.DUPLICATE : CaptureReason.CAPTURED);
+        }
+        return stored;
     }
 
     /**
@@ -300,7 +325,7 @@ public class TransactionNotificationListener extends NotificationListenerService
                                                    String text, long postedAt) {
         if (!AutoCapturePrefs.debugTestEnabled(context)) return null;
         return process(context, packageName, notificationId, "adb-test", title, text, postedAt,
-                Dedupe.contentHash(packageName, notificationId, "adb-test", title, text));
+                Dedupe.contentHash(packageName, notificationId, "adb-test", title, text), false);
     }
 
     /**

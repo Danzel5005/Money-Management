@@ -1,6 +1,7 @@
 package com.dompetjatah.app.autocapture.parsers;
 
-import com.dompetjatah.app.autocapture.ParsedTransaction;
+import com.dompetjatah.app.autocapture.CaptureReason;
+import com.dompetjatah.app.autocapture.ParseResult;
 import com.dompetjatah.app.autocapture.TextRules;
 
 /**
@@ -50,10 +51,10 @@ public class BcaParser extends BaseParser {
     };
 
     @Override
-    public ParsedTransaction parse(String title, String text) {
+    public ParseResult parse(String title, String text) {
         String combined = TextRules.normalize(title) + " " + TextRules.normalize(text);
         for (String word : DIGEST_WORDS) {
-            if (combined.contains(word)) return null;
+            if (combined.contains(word)) return ParseResult.refused(CaptureReason.DIGEST);
         }
         return super.parse(title, text);
     }
