@@ -1096,7 +1096,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     internal fun refreshAutoCapture() {
-        AutoCaptureActions.load(this, silent = true)
+        AutoCaptureActions.refresh(this)
     }
 
     @Suppress("unused")

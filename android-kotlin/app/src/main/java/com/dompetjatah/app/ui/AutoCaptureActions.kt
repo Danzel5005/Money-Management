@@ -1,20 +1,20 @@
 package com.dompetjatah.app.ui
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import android.text.TextUtils
 import com.dompetjatah.app.autocapture.AutoCaptureDb
 import com.dompetjatah.app.autocapture.AutoCapturePrefs
 import com.dompetjatah.app.autocapture.AutoCaptureStore
+import com.dompetjatah.app.autocapture.ListenerHealth
 import com.dompetjatah.app.autocapture.PendingTransaction
 import com.dompetjatah.app.autocapture.TransactionNotificationListener
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.newId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -33,13 +33,29 @@ object AutoCaptureActions {
 
     private fun store(context: Context) = AutoCaptureStore(AutoCaptureDb(context))
 
-    fun granted(context: Context): Boolean {
-        if (TransactionNotificationListener.isConnected()) return true
-        val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
-        if (TextUtils.isEmpty(flat)) return false
-        val expected = ComponentName(context, TransactionNotificationListener::class.java)
-        return flat.split(":").any { it.equals(expected.flattenToString(), ignoreCase = true) } ||
-            flat.contains("${context.packageName}/")
+    /** Long enough for Android to answer a rebind request before the status is read again. */
+    private const val REBIND_WAIT_MS = 2000L
+
+    /**
+     * Reads the inbox when the app comes to the front. A lost listener is asked back
+     * and read again shortly after, because the connection arrives asynchronously.
+     */
+    fun refresh(viewModel: AppViewModel) {
+        load(viewModel, silent = true)
+        if (TransactionNotificationListener.status(viewModel.context()) == ListenerHealth.Status.DISCONNECTED) {
+            reconnect(viewModel)
+        }
+    }
+
+    fun reconnect(viewModel: AppViewModel) {
+        if (viewModel.ui.value.autoCapture.reconnecting) return
+        viewModel.updateAutoCapture { it.copy(reconnecting = true) }
+        viewModel.scope().launch {
+            TransactionNotificationListener.requestRebindIfNeeded(viewModel.context())
+            delay(REBIND_WAIT_MS)
+            viewModel.updateAutoCapture { it.copy(reconnecting = false) }
+            load(viewModel, silent = true)
+        }
     }
 
     fun load(viewModel: AppViewModel, silent: Boolean = false) {
@@ -62,7 +78,7 @@ object AutoCaptureActions {
                         transactions = rows,
                         apps = apps,
                         pendingCount = count,
-                        permissionGranted = granted(context),
+                        listener = TransactionNotificationListener.status(context),
                         rawLogging = AutoCapturePrefs.rawLoggingEnabled(context),
                         error = "",
                     )
@@ -279,7 +295,10 @@ object AutoCaptureActions {
     fun deleteAll(viewModel: AppViewModel) {
         viewModel.scope().launch {
             val context = viewModel.context()
-            val deleted = withContext(Dispatchers.IO) { store(context).deleteAllPending() }
+            val deleted = withContext(Dispatchers.IO) {
+                AutoCapturePrefs.markPendingCleared(context)
+                store(context).deleteAllPending()
+            }
             load(viewModel, silent = true)
             viewModel.toast("$deleted transaksi menunggu dihapus.")
         }

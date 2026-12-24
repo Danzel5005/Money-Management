@@ -14,6 +14,7 @@ public final class AutoCapturePrefs {
     private static final String FILE = "auto_capture_prefs";
     private static final String KEY_RAW_LOGGING = "raw_logging";
     private static final String KEY_DEBUG_TEST = "debug_test_enabled";
+    private static final String KEY_PENDING_CLEARED_AT = "pending_cleared_at";
 
     private AutoCapturePrefs() {
     }
@@ -33,6 +34,16 @@ public final class AutoCapturePrefs {
 
     public static void setRawLoggingEnabled(Context context, boolean enabled) {
         prefs(context).edit().putBoolean(KEY_RAW_LOGGING, enabled).apply();
+    }
+
+    /** When the user last deleted the whole queue; 0 when that never happened. */
+    static long pendingClearedAt(Context context) {
+        return prefs(context).getLong(KEY_PENDING_CLEARED_AT, 0);
+    }
+
+    public static void markPendingCleared(Context context) {
+        prefs(context).edit()
+                .putLong(KEY_PENDING_CLEARED_AT, System.currentTimeMillis()).apply();
     }
 
     /**

@@ -11,15 +11,21 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
+
+import androidx.core.app.NotificationManagerCompat;
 
 import com.dompetjatah.app.MainActivity;
 import com.dompetjatah.app.R;
 import com.dompetjatah.app.autocapture.parsers.ParserRegistry;
 
 import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -39,10 +45,22 @@ public class TransactionNotificationListener extends NotificationListenerService
     /** Serialized so inserts cannot race each other and defeat dedupe. */
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
-    private static volatile boolean connected = false;
+    /** Fixed id, so a later summary replaces the previous one. */
+    private static final int CATCH_UP_NOTIFICATION_ID = "auto-capture-catch-up".hashCode();
+    private static final long CATCH_UP_WINDOW_MS = 24 * 60 * 60 * 1000L;
 
-    public static boolean isConnected() {
-        return connected;
+    /** True only between onListenerConnected() and the loss of that connection. */
+    private static volatile boolean connected = false;
+    private static volatile long lastRebindAt = ListenerHealth.NEVER;
+
+    /** The access the user granted and the live connection are separate facts. */
+    public static ListenerHealth.Status status(Context context) {
+        return ListenerHealth.status(hasAccess(context), connected);
+    }
+
+    private static boolean hasAccess(Context context) {
+        return NotificationManagerCompat.getEnabledListenerPackages(context)
+                .contains(context.getPackageName());
     }
 
     @Override
@@ -58,49 +76,92 @@ public class TransactionNotificationListener extends NotificationListenerService
             } catch (RuntimeException error) {
                 Log.w(TAG, "Raw text purge skipped", error);
             }
+            catchUp(context);
         });
+    }
+
+    /**
+     * Reads what arrived while the listener was not connected. Only notifications
+     * still in the shade can be recovered; dedupe drops the ones already recorded.
+     */
+    private void catchUp(Context context) {
+        StatusBarNotification[] active;
+        try {
+            active = getActiveNotifications();
+        } catch (RuntimeException error) {
+            // The connection can drop again before this runs.
+            Log.w(TAG, "Active notifications unavailable");
+            return;
+        }
+        if (active == null) return;
+
+        long cutoff = ListenerHealth.catchUpCutoff(System.currentTimeMillis(),
+                CATCH_UP_WINDOW_MS, AutoCapturePrefs.pendingClearedAt(context));
+        List<StatusBarNotification> recent = new ArrayList<>();
+        for (StatusBarNotification sbn : active) {
+            if (sbn != null && sbn.getPostTime() > cutoff) recent.add(sbn);
+        }
+        recent.sort(Comparator.comparingLong(StatusBarNotification::getPostTime));
+
+        List<PendingTransaction> captured = new ArrayList<>();
+        for (StatusBarNotification sbn : recent) {
+            PendingTransaction row = capture(context, sbn);
+            if (row != null) captured.add(row);
+        }
+        if (captured.size() == 1) {
+            showCaptureNotification(context, captured.get(0));
+        } else if (captured.size() > 1) {
+            showCatchUpSummary(context, captured.size());
+        }
     }
 
     @Override
     public void onListenerDisconnected() {
         super.onListenerDisconnected();
         connected = false;
+        requestRebindIfNeeded(getApplicationContext());
     }
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-        if (sbn == null) return;
-        final String packageName = sbn.getPackageName();
-        final int notificationId = sbn.getId();
-        final String tag = sbn.getTag();
-        final long postedAt = sbn.getPostTime();
-
-        final Notification notification = sbn.getNotification();
-        if (notification == null) return;
-        // Ongoing notifications are progress/status, not completed transactions.
-        if ((notification.flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
-        if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
-
-        final Bundle extras = notification.extras;
-        if (extras == null) return;
-        final String title = string(extras, Notification.EXTRA_TITLE);
-        String text = string(extras, Notification.EXTRA_BIG_TEXT);
-        if (text.isEmpty()) text = string(extras, Notification.EXTRA_TEXT);
-        if (title.isEmpty() && text.isEmpty()) return;
-
-        final String body = text;
+        if (sbn == null || !ParserRegistry.isSupported(sbn.getPackageName())) return;
         final Context context = getApplicationContext();
-
         worker.execute(() -> {
-            try {
-                PendingTransaction captured = process(
-                        context, packageName, notificationId, tag, title, body, postedAt);
-                if (captured != null) showCaptureNotification(context, captured);
-            } catch (RuntimeException error) {
-                // Never log notification content here: it may contain balances.
-                Log.w(TAG, "Notification processing failed for " + packageName);
-            }
+            PendingTransaction captured = capture(context, sbn);
+            if (captured != null) showCaptureNotification(context, captured);
         });
+    }
+
+    /** Shared by live notifications and catch-up. Returns the new row, or null. */
+    private static PendingTransaction capture(Context context, StatusBarNotification sbn) {
+        String packageName = sbn.getPackageName();
+        try {
+            // Before anything of the content is read: unwatched apps stay unread.
+            AutoCaptureDb db = new AutoCaptureDb(context);
+            if (!NotificationProcessor.isEligible(packageName, db.isMonitoring(packageName))) {
+                return null;
+            }
+
+            Notification notification = sbn.getNotification();
+            if (notification == null) return null;
+            // Ongoing notifications are progress/status, not completed transactions.
+            if ((notification.flags & Notification.FLAG_ONGOING_EVENT) != 0) return null;
+            if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return null;
+
+            Bundle extras = notification.extras;
+            if (extras == null) return null;
+            String title = string(extras, Notification.EXTRA_TITLE);
+            String text = string(extras, Notification.EXTRA_BIG_TEXT);
+            if (text.isEmpty()) text = string(extras, Notification.EXTRA_TEXT);
+            if (title.isEmpty() && text.isEmpty()) return null;
+
+            return process(context, packageName, sbn.getId(), sbn.getTag(),
+                    title, text, sbn.getPostTime());
+        } catch (RuntimeException error) {
+            // Never log notification content here: it may contain balances.
+            Log.w(TAG, "Notification processing failed for " + packageName);
+            return null;
+        }
     }
 
     /**
@@ -132,6 +193,30 @@ public class TransactionNotificationListener extends NotificationListenerService
      * notifications return null from insert(), leaving the capture queue unchanged.
      */
     private static void showCaptureNotification(Context context, PendingTransaction capture) {
+        String transactionType = ParsedTransaction.TYPE_INCOME.equals(capture.type)
+                ? "Pemasukan" : "Pengeluaran";
+        String amount = "Rp" + NumberFormat.getNumberInstance(new Locale("id", "ID"))
+                .format(capture.amount);
+        String merchant = capture.merchant == null || capture.merchant.trim().isEmpty()
+                ? ParserRegistry.labelFor(capture.sourcePackage) : capture.merchant.trim();
+        notifyInbox(context, capture.id.hashCode(),
+                transactionType + " · "
+                        + (ParsedTransaction.TYPE_INCOME.equals(capture.type) ? "+" : "") + amount,
+                merchant + " · " + ParserRegistry.labelFor(capture.sourcePackage)
+                        + ". Menunggu konfirmasi.",
+                capture.possibleDuplicate);
+    }
+
+    /** One alert for everything catch-up found, instead of one per transaction. */
+    private static void showCatchUpSummary(Context context, int count) {
+        notifyInbox(context, CATCH_UP_NOTIFICATION_ID,
+                count + " transaksi baru",
+                "Tercatat dari notifikasi yang belum sempat dibaca. Menunggu konfirmasi.",
+                false);
+    }
+
+    private static void notifyInbox(Context context, int notificationId, String title,
+                                    String body, boolean silent) {
         if (Build.VERSION.SDK_INT >= 33
                 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -163,27 +248,16 @@ public class TransactionNotificationListener extends NotificationListenerService
         Intent openInbox = new Intent(Intent.ACTION_VIEW, Uri.parse("dompetjatah://inbox"));
         openInbox.setClass(context, MainActivity.class);
         openInbox.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        int notificationId = capture.id.hashCode();
         PendingIntent contentIntent = PendingIntent.getActivity(
                 context, notificationId, openInbox,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        String transactionType = ParsedTransaction.TYPE_INCOME.equals(capture.type)
-                ? "Pemasukan" : "Pengeluaran";
-        String amount = "Rp" + NumberFormat.getNumberInstance(new Locale("id", "ID"))
-                .format(capture.amount);
-        String merchant = capture.merchant == null || capture.merchant.trim().isEmpty()
-                ? ParserRegistry.labelFor(capture.sourcePackage) : capture.merchant.trim();
-        String body = merchant + " · " + ParserRegistry.labelFor(capture.sourcePackage)
-                + ". Menunggu konfirmasi.";
-
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(context, capture.possibleDuplicate
+                ? new Notification.Builder(context, silent
                         ? SILENT_CAPTURE_CHANNEL_ID : CAPTURE_CHANNEL_ID)
                 : new Notification.Builder(context);
         builder.setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(transactionType + " · "
-                        + (ParsedTransaction.TYPE_INCOME.equals(capture.type) ? "+" : "") + amount)
+                .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setContentIntent(contentIntent)
@@ -193,7 +267,7 @@ public class TransactionNotificationListener extends NotificationListenerService
 
         // A likely cross-source duplicate remains in the inbox but should not
         // produce a second audible alert for the same transaction.
-        if (capture.possibleDuplicate) {
+        if (silent) {
             builder.setDefaults(0);
             if (Build.VERSION.SDK_INT < 26) {
                 builder.setPriority(Notification.PRIORITY_LOW);
@@ -221,8 +295,15 @@ public class TransactionNotificationListener extends NotificationListenerService
         return process(context, packageName, notificationId, "adb-test", title, text, postedAt);
     }
 
-    /** Re-arms the listener after a connection loss, if the user still granted access. */
-    public static void requestRebindIfEnabled(Context context) {
+    /**
+     * Asks Android to bind the listener again when access is granted but the
+     * connection is gone. This is only a recovery attempt: the connection counts as
+     * restored when onListenerConnected() runs, never because this was called.
+     */
+    public static void requestRebindIfNeeded(Context context) {
+        long now = SystemClock.elapsedRealtime();
+        if (!ListenerHealth.shouldRebind(status(context), now, lastRebindAt)) return;
+        lastRebindAt = now;
         try {
             NotificationListenerService.requestRebind(
                     new ComponentName(context, TransactionNotificationListener.class));
@@ -238,6 +319,7 @@ public class TransactionNotificationListener extends NotificationListenerService
 
     @Override
     public void onDestroy() {
+        connected = false;
         worker.shutdown();
         super.onDestroy();
     }

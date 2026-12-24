@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui
 
+import com.dompetjatah.app.autocapture.ListenerHealth
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.TYPE_TRANSFER
@@ -135,12 +136,15 @@ data class AutoCaptureUi(
     val loading: Boolean = false,
     val loaded: Boolean = false,
     val transactions: List<PendingCaptureRow> = emptyList(),
-    val permissionGranted: Boolean = false,
+    val listener: ListenerHealth.Status = ListenerHealth.Status.NO_PERMISSION,
+    /** A rebind was requested and its result is not known yet. */
+    val reconnecting: Boolean = false,
     val rawLogging: Boolean = false,
     val apps: List<MonitoredAppRow> = emptyList(),
     val pendingCount: Int = 0,
     val error: String = "",
 ) {
+    val permissionGranted: Boolean get() = listener != ListenerHealth.Status.NO_PERMISSION
     val enabledApps: List<MonitoredAppRow> get() = apps.filter { it.enabled }
 }
 
