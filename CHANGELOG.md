@@ -20,6 +20,12 @@ memperbarui diri. Pasang langsung di atas versi lama, jangan hapus aplikasinya d
   tagihannya cukup ditandai lunas.
 - Pengingat tagihan datang sehari sebelum, pada harinya, dan sehari sesudah jatuh tempo,
   sekitar jam 09.00. Tagihan ikut tersimpan di file backup.
+- Atur > Notifikasi dipantau menampilkan status Terhubung, Terputus, atau Izin belum
+  diberikan, dan tombol **Hubungkan ulang**.
+- **Aktivitas terakhir** di halaman yang sama menjelaskan kenapa sebuah notifikasi
+  dicatat atau dilewati. Isi notifikasinya tidak disimpan.
+- Notifikasi yang masuk saat pembaca terputus ikut dibaca begitu tersambung lagi, selama
+  belum lewat 24 jam dan masih ada di panel notifikasi.
 
 ### Diubah
 
@@ -27,6 +33,13 @@ memperbarui diri. Pasang langsung di atas versi lama, jangan hapus aplikasinya d
   mengunduh pembaruan dari GitHub. Catatan keuanganmu tidak dikirim.
 - Saat memasang pembaruan pertama kali, Android meminta izin "Instal aplikasi tidak
   dikenal" untuk Dompet DEN.
+
+### Diperbaiki
+
+- Transaksi dengan nominal dan teks yang sama di hari berbeda tidak lagi hilang.
+- Pembayaran yang juga menyebut cashback, voucher, atau kode transaksi tidak lagi ditolak.
+- Biaya admin, saldo akhir, dan cashback tidak lagi mengganggu pembacaan nominal.
+- "Pembayaran ke Toko Maju telah diterima" dicatat sebagai pengeluaran, bukan pemasukan.
 
 ## 2.1.0 (24 Desember 2026)
 

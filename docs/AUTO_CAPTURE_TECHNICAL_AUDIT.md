@@ -9,6 +9,10 @@ No source file was modified during this audit. The only file created is this rep
 
 ---
 
+> **Update 2026-12-24:** sections 1 to 15 describe the Capacitor build as audited. The
+> Kotlin app in `android-kotlin/` reuses the capture classes; section 16 describes how
+> they behave now and wins where the two disagree.
+
 ## 1. Actual technology stack
 
 Every value below was read from the repository, not assumed.
@@ -400,3 +404,83 @@ Recommended implementation order once approved: native foundation → pending DB
 - OEM battery settings deep links are not hardcoded — only `ACTION_NOTIFICATION_LISTENER_SETTINGS` and the standard battery-optimisation intent are used, with manual instructions otherwise.
 - No release build was produced; only `assembleDebug` was verified.
 - `npm run android:sync` was not run separately in Phase 0, so `android/app/src/main/assets/public/` still holds the previous bundle. It will be refreshed on the first Phase 1 build.
+
+---
+
+## 16. Hardening in the Kotlin app (2026-12-24)
+
+Scope: `android-kotlin/app/src/main/java/com/dompetjatah/app/autocapture/`. The package, the
+service class and `auto_capture.db` keep their names, because the user's notification access
+is stored against the component name.
+
+### 16.1 Pipeline
+
+```
+onNotificationPosted / catch-up on connect
+   ├─ supported package, app enabled       (before any content is read)
+   ├─ ongoing / group summary filter
+   ├─ NotificationText                     joins title, big title, text, big text, lines
+   ├─ ParserRegistry -> ParseResult        a transaction, or the reason there is none
+   ├─ AutoCaptureStore.insert              duplicate check + insert in one transaction
+   └─ capture_log                          one line per watched notification
+```
+
+### 16.2 Database v3
+
+| Change | Detail |
+|---|---|
+| `pending_transactions.content_hash` | Hash of package, id, tag, title and text. Copied from `dedupe_key` for existing rows. |
+| `pending_transactions.dedupe_key` | Now a hash of `content_hash` and `posted_at`. Existing rows keep their old value. |
+| `idx_pending_content` | `(content_hash, posted_at)` |
+| `capture_log` | `posted_at`, `source_package`, `result`, `reason`. At most 200 rows and 14 days. |
+
+The migration only adds. Every statement can run twice, because the service and the UI each
+open their own `SQLiteOpenHelper` and that class reads the version before it takes the lock.
+
+A row is a duplicate when the same `content_hash` was posted at most 2 minutes apart, whatever
+the status of the stored row. Rows from v2 were hashed over one text field only, so a second
+hash over those same fields recognises them, and only at the identical post time.
+Cross-source duplicates are still flagged, never dropped.
+
+**Known limit:** two real payments with the same id, tag and text within 2 minutes become one
+row. The second one shows as `DUPLICATE` in the log.
+
+### 16.3 Connection
+
+- Access and connection are separate: `CONNECTED`, `NO_PERMISSION`, `DISCONNECTED`. Connected
+  means `onListenerConnected()` ran and neither a disconnect nor `onDestroy()` followed.
+- `requestRebind` runs on disconnect and when the app comes to the front, only when access is
+  granted and the listener is not connected, at most once per 10 seconds. Android may ignore it.
+- On connect, notifications still in the shade and younger than 24 hours are processed. A
+  dismissed notification cannot be recovered. "Hapus semua yang menunggu" stores its time, so
+  catch-up does not refill the queue.
+- More than one catch-up result gives one summary notification.
+
+### 16.4 Parser rules (version 2)
+
+- Each figure is the main amount, a balance, a fee or a bonus. Two different main amounts are
+  refused. A fee counts as the transaction only when nothing else was paid.
+- Promo words refuse a text unless one sentence proves a finished transaction: action, main
+  amount and outcome, with no promo word, condition or question before that proof ends.
+- "Kode" with 4 to 8 digits is an OTP unless it is a transaction, reference or payment code. A
+  request to keep it secret makes it an OTP again.
+- Direction comes from the sentence that holds the amount. Contradicting signals are refused.
+- `GenericParser` was removed. Its rules were a subset of every provider parser, and as a
+  fallback it could accept a BCA digest that `BcaParser` had refused.
+
+### 16.5 Privacy
+
+`capture_log` never receives the title, text, amount or merchant. Apps that are not watched are
+not logged and their text is not read. Android 15+ may replace sensitive text before the
+listener sees it; that arrives without an amount and is logged as `NO_AMOUNT`, with no check
+for a specific wording.
+
+### 16.6 Open points
+
+- Fixtures are synthetic, apart from the myBCA and GoPay texts marked as real in
+  `ParserFixtureTest`.
+- The Gojek and Shopee main apps may send wallet notifications under their own package. The
+  real sender must be read on a device before either package is added.
+- A failed payment ("Pembayaran Rp25.000 ke Toko gagal") still reaches the inbox as an expense.
+- "berhasil masuk" counts as a login text, so "Dana Rp50.000 berhasil masuk" is refused.
+- A top-up reported by a bank app is read as income, although the money leaves that bank.
