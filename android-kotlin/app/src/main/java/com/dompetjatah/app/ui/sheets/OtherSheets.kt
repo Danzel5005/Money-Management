@@ -564,7 +564,7 @@ fun AutoCaptureSettingsSheet(
             // Android 12 added the choice of notification types to that screen.
             if (Build.VERSION.SDK_INT >= 31) {
                 Spacer(Modifier.height(Spacing.s2))
-                SheetNote("Aktifkan jenis \"Senyap\" di layar itu agar notifikasi tanpa suara ikut terbaca.")
+                SheetNote("Di layar akses notifikasi Android, aktifkan jenis \"Senyap\" agar notifikasi tanpa suara ikut terbaca.")
             }
             Spacer(Modifier.height(Spacing.s4))
             SheetNote("${auto.pendingCount} transaksi menunggu konfirmasi.")
