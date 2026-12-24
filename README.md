@@ -1,29 +1,37 @@
-<img src="logo.png" alt="Logo Dompet DEN" width="96">
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/sampul-gelap.png">
+  <img src="docs/readme/sampul-terang.png" alt="Dompet DEN. Hari ini sisa jatah jajan berapa? Di sampingnya, dua HP menampilkan layar Beranda dalam mode terang dan mode gelap." width="100%">
+</picture>
+</p>
 
 # Dompet DEN
 
-Dompet DEN menjawab dua pertanyaan: hari ini masih boleh belanja berapa, dan uangmu
-cukup sampai tanggal berapa. Kamu isi saldo dan jatah harian tiap dompet, lalu catat
-yang masuk dan keluar. Aplikasi yang menghitung sisanya.
+Kamu isi saldo dan jatah harian tiap dompet, lalu catat uang yang masuk dan keluar.
+Dompet DEN menghitung sisa jatah hari ini dan sampai tanggal berapa uangmu cukup.
 
 Aplikasi Android ini berbahasa Indonesia, tidak butuh akun, dan tidak meminta izin
 internet.
 
 **[Unduh APK versi terbaru](https://github.com/Danzel5005/Money-Management/releases/latest)**
-(Android 7.0 ke atas) · [Lihat perubahan tiap versi](CHANGELOG.md)
-
-| Beranda | Kalender | Laporan |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/beranda.png" alt="Beranda: total saldo, perkiraan uang cukup 124 hari, dan kartu Dompet Utama" width="250"> | <img src="docs/screenshots/kalender.png" alt="Kalender Desember 2026 dengan warna status jatah di tiap tanggal" width="250"> | <img src="docs/screenshots/laporan.png" alt="Laporan 7 hari: total pengeluaran dan pemasukan, grafik per hari, dan kategori terbanyak" width="250"> |
+untuk Android 7.0 ke atas, atau [baca perubahan tiap versi](CHANGELOG.md).
 
 Semua angka di gambar adalah data contoh.
 
-## Cara menghitungnya
+## Satu angka untuk hari ini
 
-Misalnya saldo sebuah dompet Rp3.873.000 dan jatahnya Rp75.000 per hari.
+Saldo besar di awal bulan tidak memberi tahu berapa yang aman dipakai hari ini. Karena itu
+setiap dompet punya jatah harian, dan yang ditampilkan adalah sisanya.
 
-- Kalau hari ini sudah terpakai Rp23.000, sisa jatah hari ini Rp52.000.
-- Setelah jatah hari ini disisihkan, saldonya cukup untuk 50 hari lagi.
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/jatah-gelap.png">
+  <img src="docs/readme/jatah-terang.png" alt="Contoh: jatah Rp75.000 per hari, sisa jatah hari ini Rp52.000, terpakai Rp23.000. Saldo Rp3.873.000 cukup untuk 50 hari lagi." width="100%">
+</picture>
+</p>
+
+Pada contoh ini saldonya Rp3.873.000 dan jatahnya Rp75.000 per hari. Setelah sisa jatah hari
+ini disisihkan, uangnya cukup untuk 50 hari lagi.
 
 Setiap dompet mendapat status dari angka itu:
 
@@ -37,34 +45,28 @@ Setiap dompet mendapat status dari angka itu:
 Pengeluaran yang jarang, seperti servis motor, bisa dimasukkan ke kategori khusus.
 Saldonya tetap berkurang, tetapi jatah harianmu tidak ikut terpakai.
 
-## Yang bisa dilakukan
+## Lihat hari yang melewati jatah
 
-**Mencatat**
-- Catat pengeluaran, pemasukan, dan transfer antar dompet, termasuk biaya adminnya.
-- Pisahkan uang ke beberapa dompet, masing-masing dengan saldo dan jatah sendiri.
-- Buat kategori sendiri untuk pengeluaran dan pemasukan.
+<p><img src="docs/readme/pantau.png" alt="Kalender Desember 2026 dengan warna status jatah di tiap tanggal, dan Laporan 7 hari dengan grafik pengeluaran per hari" width="100%"></p>
 
-**Memantau**
-- Geser kartu dompet di Beranda, lalu ketuk untuk membuka laporan dompet itu.
-- Lihat di Kalender hari mana yang melewati jatah dan sampai kapan saldo bertahan.
-- Baca laporan 7 hari, bulan ini, atau tahun ini, lengkap dengan kategori terbanyak.
-- Pasang widget di layar utama untuk melihat saldo tanpa membuka aplikasi.
-- Terima pengingat sisa jatah pada jam yang kamu tentukan.
+Kalender mewarnai tiap tanggal menurut status jatahnya dan menandai sampai kapan saldomu
+bertahan. Laporan merangkum 7 hari, bulan ini, atau tahun ini, lengkap dengan kategori
+terbanyak.
 
-**Menyimpan**
-- Ekspor laporan ke PDF atau simpan backup. Keduanya masuk ke folder
-  `Download/Dompet DEN`.
-- Pulihkan semua catatan dari file backup, misalnya saat ganti HP.
+Uang bisa dipisah ke beberapa dompet, masing-masing dengan saldo dan jatah sendiri. Transfer
+antar dompet dicatat bersama biaya adminnya, dan kategori bisa kamu buat sendiri. Widget di
+layar utama menampilkan saldo tanpa membuka aplikasi, dan pengingat sisa jatah datang pada
+jam yang kamu tentukan. Tampilannya bisa terang atau gelap.
 
 ## Catat dari notifikasi
 
-<img src="docs/screenshots/konfirmasi.png" alt="Halaman Konfirmasi berisi transaksi dari GoPay, BCA mobile, dan DANA yang menunggu keputusan" width="250" align="right">
+<p><img src="docs/readme/konfirmasi.png" alt="Halaman Konfirmasi berisi transaksi dari GoPay dan BCA mobile dengan tombol Konfirmasi, Edit, dan Abaikan" width="100%"></p>
 
-Dompet DEN bisa membaca notifikasi transaksi lalu mengisikan catatannya untukmu.
-Fitur ini mati sampai kamu mengizinkannya dan memilih aplikasi yang dipantau.
+Dompet DEN bisa membaca notifikasi transaksi lalu mengisikan catatannya untukmu. Fitur ini
+mati sampai kamu mengizinkannya dan memilih aplikasi yang dipantau.
 
-Transaksi yang terbaca masuk ke halaman Konfirmasi. Kamu yang memutuskan: terima,
-ubah, atau abaikan. Transaksi yang mungkin tercatat dua kali diberi tanda.
+Transaksi yang terbaca masuk ke halaman Konfirmasi. Kamu yang memutuskan: terima, ubah,
+atau abaikan. Transaksi yang mungkin tercatat dua kali diberi tanda.
 
 Aplikasi yang didukung: BCA mobile, myBCA, BRImo, Livin' by Mandiri, Jago, GoPay, OVO,
 DANA, dan ShopeePay.
@@ -72,28 +74,57 @@ DANA, dan ShopeePay.
 Android memberi izin ini untuk semua notifikasi di HP, bukan per aplikasi. Dompet DEN
 hanya memproses notifikasi dari aplikasi yang kamu pilih.
 
-<br clear="right">
+## Datamu tetap di HP
 
-## Datamu
+Dompet DEN tidak punya server dan tidak meminta izin internet. Laporan PDF dan backup
+tersimpan di folder `Download/Dompet DEN`, dan semua catatan bisa dipulihkan dari file
+backup, misalnya saat ganti HP.
 
-- Catatan disimpan di HP. Dompet DEN tidak punya server dan tidak meminta izin internet.
 - Kalau pencadangan Google di HP-mu aktif, Android bisa ikut mencadangkan catatanmu.
   Data dari notifikasi dikecualikan.
 - Menghapus aplikasi juga menghapus catatannya. Simpan backup dulu.
 - Menghapus dompet menghapus saldo dan catatannya. Kamu harus mengetik nama dompetnya
   dulu, karena langkah ini tidak bisa dibatalkan.
 
-| Hapus dompet | Mode gelap |
-| :---: | :---: |
-| <img src="docs/screenshots/hapus-dompet.png" alt="Peringatan hapus dompet yang meminta nama dompet diketik" width="250"> | <img src="docs/screenshots/beranda-gelap.png" alt="Beranda dalam mode gelap" width="250"> |
-
 ## Memasang dan memperbarui
 
-1. Unduh file `.apk` dari [halaman rilis](https://github.com/Danzel5005/Money-Management/releases/latest).
-2. Buka filenya di HP dan izinkan pemasangan dari sumber itu saat Android bertanya.
-3. Untuk memperbarui, pasang APK baru di atas yang lama. Catatanmu tetap ada.
+Dompet DEN tidak ada di Play Store, jadi file APK-nya dipasang langsung di HP. Kamu perlu
+Android 7.0 atau lebih baru. Nama menu di bawah bisa sedikit berbeda di tiap merek HP.
 
-Kalau Android menolak pembaruannya, jangan hapus aplikasi lama sebelum menyimpan backup.
+### Memasang pertama kali
+
+1. Buka [halaman rilis](https://github.com/Danzel5005/Money-Management/releases/latest)
+   dari browser di HP.
+2. Di bagian **Assets**, ketuk file yang namanya diawali `Dompet-DEN` dan berakhiran
+   `.apk`. Dua file "Source code" di bawahnya tidak perlu diunduh.
+3. Buka file itu dari notifikasi unduhan, atau dari folder **Download** di File Manager.
+4. Kalau Android menolak karena sumbernya tidak dikenal, ketuk **Setelan**, nyalakan izin
+   untuk browser atau File Manager yang kamu pakai, lalu kembali.
+5. Ketuk **Instal**, lalu buka Dompet DEN.
+
+Setelah selesai, izin di langkah 4 boleh dimatikan lagi.
+
+### Memperbarui ke versi baru
+
+1. Simpan backup dulu: buka **Atur > Kelola backup > Simpan file backup**. Filenya masuk ke
+   `Download/Dompet DEN`.
+2. Unduh APK versi baru dari halaman rilis yang sama.
+3. Buka filenya dan ketuk **Update**. Jangan hapus aplikasi yang lama. Catatanmu tetap ada.
+
+### Pindah ke HP baru
+
+1. Di HP lama, simpan file backup seperti langkah di atas.
+2. Kirim file `.json` itu ke HP baru, lalu pasang Dompet DEN di sana.
+3. Buka **Atur > Kelola backup > Pulihkan dari file** dan pilih file tadi. Semua catatan
+   yang sudah ada di HP baru diganti dengan isi backup.
+
+### Kalau ada kendala
+
+| Yang terjadi | Yang bisa dilakukan |
+| --- | --- |
+| Muncul peringatan Play Protect | Pastikan APK berasal dari halaman rilis di atas. Kamu yang memutuskan lanjut atau tidak. |
+| "Aplikasi tidak terinstal" saat memperbarui | Jangan hapus aplikasi lama. Simpan backup, lalu [laporkan](#melaporkan-bug). |
+| Akses notifikasi tidak bisa dinyalakan di Android 13 ke atas | Buka info aplikasi Dompet DEN di Setelan Android, ketuk menu titik tiga, lalu pilih **Izinkan setelan terbatas**. |
 
 ## Melaporkan bug
 
@@ -105,8 +136,25 @@ Bisa juga langsung [buat issue di sini](https://github.com/Danzel5005/Money-Mana
 
 ## Untuk pengembang
 
-Aplikasi Android ada di `android-kotlin/`, ditulis dengan Kotlin dan Jetpack Compose.
-Kamu perlu JDK 21 dan Android SDK 36.
+Repo ini berisi dua aplikasi Android. Yang dirilis sekarang adalah versi Kotlin.
+
+| | Kotlin dan Jetpack Compose | Web dengan pembungkus Capacitor |
+| --- | --- | --- |
+| Status | Dirilis sejak 2.1.0 | Pendahulu versi Kotlin |
+| Kode tampilan dan logika | `android-kotlin/` | `src/` |
+| Proyek Android | `android-kotlin/` | `android/` |
+| Perlu Node.js | Tidak | Ya, versi 22 ke atas |
+| Hasil APK debug | `android-kotlin/app/build/outputs/apk/debug/app-debug.apk` | `android/app/build/outputs/apk/debug/app-debug.apk` |
+
+<details>
+<summary><b>Build APK Kotlin</b> (folder <code>android-kotlin/</code>)</summary>
+
+<br>
+
+Kamu perlu JDK 21 dan Android SDK 36. Arahkan `ANDROID_HOME` ke folder SDK, atau buka
+`android-kotlin/` di Android Studio supaya lokasinya diatur otomatis.
+
+Dari folder utama repo, di PowerShell:
 
 ```powershell
 cd android-kotlin
@@ -114,24 +162,50 @@ cd android-kotlin
 .\gradlew.bat assembleDebug
 ```
 
-APK-nya muncul di `android-kotlin/app/build/outputs/apk/debug/`. Build memakai kunci di
-`~/.android/debug.keystore`. APK dengan kunci berbeda tidak bisa dipasang di atas APK
-dari halaman rilis.
+Perintah kedua menjalankan tes, perintah ketiga membuat APK. Di macOS atau Linux, ganti
+`.\gradlew.bat` dengan `./gradlew`.
 
-| Folder | Isi |
-| --- | --- |
-| `android-kotlin/` | Aplikasi Android yang dirilis sekarang |
-| `src/` | Versi web, pendahulu versi Kotlin |
-| `android/` | Pembungkus Capacitor untuk versi web |
-| `docs/` | Format data dan catatan teknis |
+Build membutuhkan kunci di `~/.android/debug.keystore` dan gagal kalau file itu tidak ada. Buat
+sekali saja dengan `keytool` dari JDK:
 
-Format penyimpanan dan backup dijelaskan di [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md).
-
-Untuk menjalankan versi web, lalu buka `http://127.0.0.1:5173`:
-
-```sh
-npm install
-npm run dev
+```powershell
+mkdir -Force "$HOME\.android"
+keytool -genkeypair -keystore "$HOME\.android\debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 ```
 
-Tesnya dijalankan dengan `npm test`.
+APK dengan kunci berbeda tidak bisa dipasang di atas APK dari halaman rilis. Kalau kamu
+memegang kunci rilisnya, salin file itu ke sana dan jangan membuat yang baru.
+
+</details>
+
+<details>
+<summary><b>Build APK Capacitor</b> (folder <code>src/</code> dan <code>android/</code>)</summary>
+
+<br>
+
+Kamu perlu Node.js 22 ke atas, JDK 21, dan Android SDK 36, dengan `ANDROID_HOME` mengarah ke
+folder SDK. Kode aplikasinya ada di `src/`. Folder `android/` hanya membungkus hasil build
+web itu menjadi APK, ditambah plugin native.
+
+Dari folder utama repo, di PowerShell:
+
+```powershell
+npm install
+npm test
+npm run android:apk
+```
+
+`npm run android:apk` menjalankan tiga langkah: Vite membangun `src/` ke `dist/`, Capacitor
+menyalin `dist/` ke `android/`, lalu Gradle membuat APK. Skrip ini untuk Windows. Di macOS atau
+Linux, jalankan `npm run android:sync`, lalu `cd android && ./gradlew assembleDebug`.
+
+Untuk mencoba versi web di browser tanpa membuat APK, jalankan `npm run dev` dan buka
+`http://127.0.0.1:5173`.
+
+</details>
+
+Kedua APK memakai ID `com.dompetjatah.app`, jadi tidak bisa terpasang berdampingan di satu HP.
+Nomor versi APK Capacitor juga lebih rendah, sehingga Android menolak memasangnya di atas versi
+Kotlin. Pakai emulator atau HP lain untuk mencobanya, supaya catatanmu tidak perlu dihapus.
+
+Format penyimpanan dan backup dijelaskan di [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md).

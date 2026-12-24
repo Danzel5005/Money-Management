@@ -1,0 +1,31 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:Inter;src:url(../../android-kotlin/app/src/main/res/font/inter_latin.ttf);font-weight:100 900}
+*{box-sizing:border-box;margin:0}body{width:1280px;font-family:Inter;overflow:hidden;background:transparent}
+.f{position:relative;width:1280px;overflow:hidden;border-radius:28px;background:var(--bg);color:var(--ink)}
+.t{--bg:#F1F4F1;--ink:#202B25;--mut:#59645D;--acc:#277451;--track:#D5DED7}
+.g{--bg:#141B17;--ink:#ECF1ED;--mut:#A9B5AD;--acc:#62C08F;--track:#2F3B34}
+.h{--bg:#1D5E41;--ink:#fff;--mut:#D3E6DA;--acc:#fff;--track:#4C8167}
+.brand{display:flex;align-items:center;gap:14px;font-weight:700;font-size:32px;letter-spacing:-.02em}
+.brand i{width:60px;height:60px;background:url(../../logo.png) center/71px}
+.serif h1{font:400 86px/1.04 'Sitka Display','Sitka',Georgia,serif;font-variation-settings:'opsz' 27.5;letter-spacing:-.025em}
+.bar{height:22px;border-radius:11px;background:var(--track);overflow:hidden}.bar b{display:block;height:100%;background:var(--acc);border-radius:11px}
+.d{position:absolute;width:var(--w,360px);aspect-ratio:384/814;padding:calc(var(--w,360px)*.031);border-radius:calc(var(--w,360px)*.15);background:#090C0A;border:3px solid;border-color:#C3CBC6 #8D9791 #6F7973 #AEB7B1}
+.d>div{height:100%;border-radius:calc(var(--w,360px)*.118);overflow:hidden;position:relative;background:#F6F7F4}
+.d>div{padding-top:calc(var(--w,360px)*.04)}.d>div.k{background:#151C18}.d>div:not(.k){background:#fff}
+.d img{width:100%;display:block}
+.d>div::after{content:'';position:absolute;left:50%;top:1.5%;width:3.9%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 40%,#2b3a4a 0 18%,#05070a 45%);transform:translateX(-50%)}
+.d::before{content:'';position:absolute;right:-7px;top:21%;width:4px;height:7%;background:#7C8680;border-radius:0 3px 3px 0;box-shadow:0 calc(var(--w,360px)*.24) 0 #7C8680}
+.g .d,.h .d{border-color:#8B958F #59635D #444D48 #7A847E}
+.tilt{transform-origin:50% 50%;box-shadow:-1px 1px 0 #87918B,-2px 2px 0 #7B857F,-3px 3px 0 #6F7973,-4px 4px 0 #636D67,-5px 5px 0 #59625D,-6px 6px 0 #4E5752,-7px 7px 0 #454D49,-34px 44px 60px rgba(12,32,22,.38)}
+.back{box-shadow:-1px 1px 0 #59635D,-2px 2px 0 #505954,-3px 3px 0 #47504B,-4px 4px 0 #3F4743,-5px 5px 0 #38403C,-24px 36px 48px rgba(12,32,22,.3)}
+</style><body><script>
+const [k,tema='']=location.hash.slice(1).split('-'),th=tema[0];const s='../../docs/screenshots/';const ber=th=='g'?'beranda-gelap':'beranda';
+const d=(f,st,c='')=>`<div class="d ${c}" style="${st}"><div class="${f.endsWith('gelap')?'k':''}"><img src=${s+f}.png></div></div>`;const other=th=='g'?'beranda':'beranda-gelap';
+const brand='<div class=brand><i></i>Dompet DEN</div>';
+document.body.innerHTML={
+sampul:`<div class="f serif ${th}" style="height:700px;padding:64px 72px">${brand}<h1 style="margin-top:86px;width:600px">Hari ini sisa jatah jajan berapa?</h1><div style="position:absolute;inset:0;perspective:2200px">${d(other,'--w:300px;right:66px;top:150px;transform:rotateY(-14deg) rotateX(8deg) rotateZ(9deg)','tilt back')}${d(ber,'--w:350px;right:262px;top:62px;transform:rotateY(-14deg) rotateX(8deg) rotateZ(9deg)','tilt')}</div></div>`,
+jatah:`<div class="f ${th}" style="height:390px;padding:52px 72px"><div style="display:flex;justify-content:space-between;font-size:30px;color:var(--mut)"><span>Sisa jatah hari ini</span><span>Terpakai</span></div><div style="display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 26px;letter-spacing:-.04em"><span style="font-size:88px;font-weight:750;color:var(--acc);margin-left:-4px">Rp52.000</span><span style="font-size:52px;font-weight:600">Rp23.000</span></div><div class=bar style="height:30px;border-radius:15px"><b style="width:69.33%;border-radius:15px"></b></div><div style="font-size:30px;margin-top:28px;color:var(--mut)">Jatah Rp75.000 per hari. Saldo Rp3.873.000 cukup untuk 50 hari lagi.</div></div>`,
+pantau:`<div class="f h" style="height:680px">${d('kalender','left:236px;top:64px')}${d('laporan','right:236px;top:140px')}</div>`,
+konfirmasi:`<div class="f" style="--bg:#C9DDD0;height:560px"><div style="position:absolute;left:370px;top:56px;width:540px;height:620px;border-radius:36px;box-shadow:0 0 0 3px #8D9791;overflow:hidden;border:9px solid #090C0A"><img src=${s}konfirmasi.png style="width:540px;margin-top:-468px;margin-left:-7px"></div></div>`
+}[k];
+</script>
