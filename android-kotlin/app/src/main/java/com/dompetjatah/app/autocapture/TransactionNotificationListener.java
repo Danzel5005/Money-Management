@@ -150,13 +150,19 @@ public class TransactionNotificationListener extends NotificationListenerService
 
             Bundle extras = notification.extras;
             if (extras == null) return null;
-            String title = string(extras, Notification.EXTRA_TITLE);
-            String text = string(extras, Notification.EXTRA_BIG_TEXT);
-            if (text.isEmpty()) text = string(extras, Notification.EXTRA_TEXT);
+            String plainTitle = string(extras, Notification.EXTRA_TITLE);
+            String bigText = string(extras, Notification.EXTRA_BIG_TEXT);
+            String plainText = string(extras, Notification.EXTRA_TEXT);
+            String title = NotificationText.title(
+                    plainTitle, string(extras, Notification.EXTRA_TITLE_BIG));
+            String text = NotificationText.body(bigText, plainText, lines(extras));
             if (title.isEmpty() && text.isEmpty()) return null;
 
+            // Database v2 read only these two fields; its rows are recognised by them.
+            String legacyHash = Dedupe.contentHash(packageName, sbn.getId(), sbn.getTag(),
+                    plainTitle, bigText.isEmpty() ? plainText : bigText);
             return process(context, packageName, sbn.getId(), sbn.getTag(),
-                    title, text, sbn.getPostTime());
+                    title, text, sbn.getPostTime(), legacyHash);
         } catch (RuntimeException error) {
             // Never log notification content here: it may contain balances.
             Log.w(TAG, "Notification processing failed for " + packageName);
@@ -169,7 +175,8 @@ public class TransactionNotificationListener extends NotificationListenerService
      * with an explicit package name.
      */
     static PendingTransaction process(Context context, String packageName, int notificationId,
-                                      String tag, String title, String text, long postedAt) {
+                                      String tag, String title, String text, long postedAt,
+                                      String legacyHash) {
         AutoCaptureDb db = new AutoCaptureDb(context);
         if (!NotificationProcessor.isEligible(packageName, db.isMonitoring(packageName))) {
             return null;
@@ -178,14 +185,14 @@ public class TransactionNotificationListener extends NotificationListenerService
         ParsedTransaction parsed = NotificationProcessor.parse(packageName, title, text);
         if (parsed == null) return null;
 
-        String contentHash = NotificationProcessor.dedupeKey(
+        String contentHash = Dedupe.contentHash(
                 packageName, notificationId, tag, title, text);
         String rawText = AutoCapturePrefs.rawLoggingEnabled(context)
                 ? TextRules.normalize(title) + " | " + TextRules.normalize(text)
                 : null;
 
         return new AutoCaptureStore(db).insert(
-                parsed, packageName, postedAt, contentHash, contentHash, rawText);
+                parsed, packageName, postedAt, contentHash, legacyHash, rawText);
     }
 
     /**
@@ -292,7 +299,8 @@ public class TransactionNotificationListener extends NotificationListenerService
                                                    int notificationId, String title,
                                                    String text, long postedAt) {
         if (!AutoCapturePrefs.debugTestEnabled(context)) return null;
-        return process(context, packageName, notificationId, "adb-test", title, text, postedAt);
+        return process(context, packageName, notificationId, "adb-test", title, text, postedAt,
+                Dedupe.contentHash(packageName, notificationId, "adb-test", title, text));
     }
 
     /**
@@ -315,6 +323,17 @@ public class TransactionNotificationListener extends NotificationListenerService
     private static String string(Bundle extras, String key) {
         CharSequence value = extras.getCharSequence(key);
         return value == null ? "" : value.toString().trim();
+    }
+
+    /** The rows of an InboxStyle notification, newest first when the app follows the guideline. */
+    private static List<String> lines(Bundle extras) {
+        List<String> lines = new ArrayList<>();
+        CharSequence[] values = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+        if (values == null) return lines;
+        for (CharSequence value : values) {
+            if (value != null) lines.add(value.toString());
+        }
+        return lines;
     }
 
     @Override
