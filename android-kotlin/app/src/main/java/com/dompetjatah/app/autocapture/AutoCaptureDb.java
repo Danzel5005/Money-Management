@@ -21,11 +21,12 @@ import java.util.List;
 public class AutoCaptureDb extends SQLiteOpenHelper {
 
     public static final String DB_NAME = "auto_capture.db";
-    public static final int DB_VERSION = 2;
+    public static final int DB_VERSION = 3;
 
     public static final String TABLE_PENDING = "pending_transactions";
     public static final String TABLE_MERCHANT = "merchant_rules";
     public static final String TABLE_APPS = "monitored_apps";
+    public static final String TABLE_LOG = "capture_log";
 
     public static final String STATUS_PENDING = "pending";
     public static final String STATUS_ACCEPTED = "accepted";
@@ -48,6 +49,7 @@ public class AutoCaptureDb extends SQLiteOpenHelper {
                 + "status TEXT NOT NULL DEFAULT 'pending'"
                 + " CHECK (status IN ('pending','accepted','ignored')),"
                 + "dedupe_key TEXT NOT NULL UNIQUE,"
+                + "content_hash TEXT,"
                 + "confidence INTEGER NOT NULL DEFAULT 0,"
                 + "parser_name TEXT,"
                 + "parser_version INTEGER NOT NULL DEFAULT 0,"
@@ -62,6 +64,8 @@ public class AutoCaptureDb extends SQLiteOpenHelper {
                 + "(status, posted_at DESC)");
         db.execSQL("CREATE INDEX idx_pending_dupe_window ON " + TABLE_PENDING
                 + "(status, amount, type, posted_at)");
+        createContentHashIndex(db);
+        createCaptureLog(db);
 
         db.execSQL("CREATE TABLE " + TABLE_MERCHANT + " ("
                 + "merchant_normalized TEXT PRIMARY KEY,"
@@ -90,6 +94,46 @@ public class AutoCaptureDb extends SQLiteOpenHelper {
             // user's enabled choices are untouched; only missing providers are added.
             seedMonitoredApps(db);
         }
+        if (oldVersion < 3) {
+            // The service and the UI open their own helper, and SQLiteOpenHelper reads
+            // the version before it takes the lock. Both can therefore run this step,
+            // so every statement must be safe to repeat.
+            if (!hasColumn(db, TABLE_PENDING, "content_hash")) {
+                db.execSQL("ALTER TABLE " + TABLE_PENDING + " ADD COLUMN content_hash TEXT");
+            }
+            db.execSQL("UPDATE " + TABLE_PENDING
+                    + " SET content_hash = dedupe_key WHERE content_hash IS NULL");
+            createContentHashIndex(db);
+            createCaptureLog(db);
+        }
+    }
+
+    private static void createContentHashIndex(SQLiteDatabase db) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_content ON " + TABLE_PENDING
+                + "(content_hash, posted_at)");
+    }
+
+    /** Why each watched notification was kept or skipped. Never holds its content. */
+    private static void createCaptureLog(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_LOG + " ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "posted_at INTEGER NOT NULL,"
+                + "source_package TEXT NOT NULL,"
+                + "result TEXT NOT NULL,"
+                + "reason TEXT NOT NULL"
+                + ")");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_log_posted ON " + TABLE_LOG
+                + "(posted_at DESC)");
+    }
+
+    private static boolean hasColumn(SQLiteDatabase db, String table, String column) {
+        try (Cursor cursor = db.rawQuery("PRAGMA table_info(" + table + ")", null)) {
+            int name = cursor.getColumnIndexOrThrow("name");
+            while (cursor.moveToNext()) {
+                if (column.equals(cursor.getString(name))) return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -36,15 +36,51 @@ public class AutoCaptureStore {
     /**
      * Persists a parsed transaction.
      *
-     * Exact duplicates are rejected by the UNIQUE dedupe_key constraint, so
-     * reposted notifications cannot create a second row.
+     * The duplicate check and the insert share one database transaction. The check
+     * covers every status, so an accepted or ignored capture does not come back.
      *
      * @return the stored row, or null when it was an exact duplicate.
      */
     public PendingTransaction insert(ParsedTransaction parsed, String sourcePackage,
-                                     long postedAt, String dedupeKey, String rawText) {
+                                     long postedAt, String contentHash,
+                                     String legacyHash, String rawText) {
         AutoCaptureDb dbHelper = helper;
         SQLiteDatabase db = dbHelper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            if (Dedupe.isDuplicate(rowsNear(db, contentHash, legacyHash, postedAt),
+                    contentHash, legacyHash, postedAt)) {
+                return null;
+            }
+            PendingTransaction stored = insertNew(
+                    dbHelper, db, parsed, sourcePackage, postedAt, contentHash, rawText);
+            db.setTransactionSuccessful();
+            return stored;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static List<Dedupe.Row> rowsNear(SQLiteDatabase db, String contentHash,
+                                             String legacyHash, long postedAt) {
+        List<Dedupe.Row> rows = new ArrayList<>();
+        try (Cursor cursor = db.query(AutoCaptureDb.TABLE_PENDING,
+                new String[]{"content_hash", "posted_at"},
+                "content_hash IN (?, ?) AND posted_at BETWEEN ? AND ?",
+                new String[]{contentHash, legacyHash,
+                        String.valueOf(postedAt - Dedupe.REPOST_WINDOW_MS),
+                        String.valueOf(postedAt + Dedupe.REPOST_WINDOW_MS)},
+                null, null, null)) {
+            while (cursor.moveToNext()) {
+                rows.add(new Dedupe.Row(cursor.getString(0), cursor.getLong(1)));
+            }
+        }
+        return rows;
+    }
+
+    private PendingTransaction insertNew(AutoCaptureDb dbHelper, SQLiteDatabase db,
+                                         ParsedTransaction parsed, String sourcePackage,
+                                         long postedAt, String contentHash, String rawText) {
         long now = System.currentTimeMillis();
 
         PendingTransaction duplicate = findCrossSourceCandidate(parsed, sourcePackage, postedAt);
@@ -65,7 +101,8 @@ public class AutoCaptureStore {
         values.put("suggested_category", dbHelper.merchantCategory(normalizeMerchant(parsed.merchant)));
         values.put("posted_at", postedAt);
         values.put("status", AutoCaptureDb.STATUS_PENDING);
-        values.put("dedupe_key", dedupeKey);
+        values.put("dedupe_key", Dedupe.rowKey(contentHash, postedAt));
+        values.put("content_hash", contentHash);
         values.put("confidence", parsed.confidence);
         values.put("parser_name", parsed.parserName);
         values.put("parser_version", parsed.parserVersion);

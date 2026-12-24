@@ -117,13 +117,14 @@ public class TransactionNotificationListener extends NotificationListenerService
         ParsedTransaction parsed = NotificationProcessor.parse(packageName, title, text);
         if (parsed == null) return null;
 
-        String dedupeKey = NotificationProcessor.dedupeKey(
+        String contentHash = NotificationProcessor.dedupeKey(
                 packageName, notificationId, tag, title, text);
         String rawText = AutoCapturePrefs.rawLoggingEnabled(context)
                 ? TextRules.normalize(title) + " | " + TextRules.normalize(text)
                 : null;
 
-        return new AutoCaptureStore(db).insert(parsed, packageName, postedAt, dedupeKey, rawText);
+        return new AutoCaptureStore(db).insert(
+                parsed, packageName, postedAt, contentHash, contentHash, rawText);
     }
 
     /**

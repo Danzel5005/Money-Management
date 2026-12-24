@@ -18,22 +18,10 @@ public final class NotificationProcessor {
     private NotificationProcessor() {
     }
 
-    /**
-     * Stable key for exact dedupe.
-     *
-     * Android reposts and updates the same notification, so the key is derived
-     * from the notification identity plus normalized content. Posting time is
-     * deliberately excluded: an updated notification keeps its key and therefore
-     * cannot create a second row.
-     */
+    /** Identity plus content of a notification, see {@link Dedupe#contentHash}. */
     public static String dedupeKey(String packageName, int notificationId, String tag,
                                    String title, String text) {
-        String material = (packageName == null ? "" : packageName)
-                + "|" + notificationId
-                + "|" + (tag == null ? "" : tag)
-                + "|" + TextRules.normalize(title)
-                + "|" + TextRules.normalize(text);
-        return sha256(material);
+        return Dedupe.contentHash(packageName, notificationId, tag, title, text);
     }
 
     /**
