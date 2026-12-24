@@ -1,0 +1,97 @@
+name: Release
+
+# Push tag v* (mis. v2.2.0) → tes, build, unggah ke draft, lalu terbitkan.
+# Draft tidak terlihat oleh aplikasi, jadi rilis yang gagal di tengah jalan tidak
+# pernah sampai ke pengguna. Panduan: UPDATER.md
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      # Runner memakai UTC; tes tanggal ditulis untuk zona waktu pengguna.
+      TZ: Asia/Jakarta
+      # Sidik jari kunci yang menandatangani 2.1.0. APK dengan kunci lain ditolak
+      # Android sebagai pembaruan, jadi jangan pernah diganti.
+      CERT_SHA256: 0b4442eb58203123a53c4b02f6a982d1c31c3f216248ea970021522bd0ec90e3
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Tag harus sama dengan versi di build.gradle
+        run: node tools/release-notes.mjs "$TAG" > "$RUNNER_TEMP/notes.md"
+
+      - name: Rilis yang sudah terbit tidak boleh ditimpa
+        run: |
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
+            echo "::error::Rilis $TAG sudah terbit. Naikkan versi, jangan menimpa rilis lama."
+            exit 1
+          fi
+
+      - name: Pasang kunci tanda tangan
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 belum diisi. Lihat UPDATER.md."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf %s "$KEYSTORE" | base64 -di > "$HOME/.android/debug.keystore"
+
+      - name: Tes dan build
+        working-directory: android-kotlin
+        run: sh ./gradlew testDebugUnitTest assembleRelease
+
+      - name: Periksa tanda tangan, buat latest.json
+        run: |
+          VERSION="${TAG#v}"
+          APK="$RUNNER_TEMP/Dompet-DEN-$VERSION.apk"
+          cp android-kotlin/app/build/outputs/apk/release/app-release.apk "$APK"
+          SIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$SIGNER" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
+          grep -Fq "certificate SHA-256 digest: $CERT_SHA256" "$RUNNER_TEMP/certs.txt" || {
+            echo "::error::APK ditandatangani kunci yang salah. HP pengguna akan menolaknya."; exit 1; }
+          node tools/latest-json.mjs "$APK" > "$RUNNER_TEMP/latest.json"
+          cat "$RUNNER_TEMP/latest.json"
+
+      - name: versionCode harus naik
+        run: |
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
+          STATUS="$(curl -sSL --retry 3 -o "$RUNNER_TEMP/previous.json" -w '%{http_code}' "$URL")"
+          # 404: rilis terakhir (2.1.0) belum punya latest.json.
+          if [ "$STATUS" = 404 ]; then exit 0; fi
+          [ "$STATUS" = 200 ] || { echo "::error::latest.json rilis lama tidak terbaca (HTTP $STATUS)."; exit 1; }
+          OLD="$(jq -e .versionCode "$RUNNER_TEMP/previous.json")"
+          NEW="$(jq -e .versionCode "$RUNNER_TEMP/latest.json")"
+          [ "$NEW" -gt "$OLD" ] || {
+            echo "::error::versionCode $NEW harus lebih besar dari $OLD, kalau tidak aplikasi mengabaikan rilis ini."; exit 1; }
+
+      - name: Unggah ke draft, terbitkan setelah lengkap
+        run: |
+          VERSION="${TAG#v}"
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" --clobber "$RUNNER_TEMP/Dompet-DEN-$VERSION.apk" "$RUNNER_TEMP/latest.json"
+          ASSETS="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          echo "$ASSETS"
+          for FILE in "Dompet-DEN-$VERSION.apk" latest.json; do
+            grep -Fxq "$FILE" <<< "$ASSETS" || { echo "::error::Berkas $FILE tidak ada di rilis."; exit 1; }
+          done
+          gh release edit "$TAG" --draft=false --latest

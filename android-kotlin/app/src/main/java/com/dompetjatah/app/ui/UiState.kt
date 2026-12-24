@@ -34,9 +34,15 @@ sealed class Sheet {
         val prefillCategory: String? = null,
         val prefillNote: String? = null,
         val captureId: String? = null,
+        /** Set when this records the payment of a bill. */
+        val bill: BillDetail? = null,
     ) : Sheet()
 
     data class Transfer(val editingId: String? = null) : Sheet()
+    data class BillForm(val editingId: String? = null, val date: String) : Sheet()
+
+    /** One due date of one bill. */
+    data class BillDetail(val id: String, val due: String) : Sheet()
     data object Wallets : Sheet()
     data class WalletForm(val editingId: String? = null) : Sheet()
 
@@ -65,6 +71,7 @@ sealed class Sheet {
 sealed class ConfirmAction {
     data class DeleteExpense(val id: String) : ConfirmAction()
     data class DeleteTransfer(val id: String) : ConfirmAction()
+    data class DeleteBill(val id: String) : ConfirmAction()
     data class DeleteCategory(val type: String, val name: String) : ConfirmAction()
     data object DeletePendingCaptures : ConfirmAction()
     data class RestoreBackup(val raw: String) : ConfirmAction()

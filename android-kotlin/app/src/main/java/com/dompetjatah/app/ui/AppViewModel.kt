@@ -18,6 +18,7 @@ import com.dompetjatah.app.data.DocumentRepository
 import com.dompetjatah.app.data.DocumentStore
 import com.dompetjatah.app.data.NavIconStore
 import com.dompetjatah.app.domain.AppState
+import com.dompetjatah.app.domain.Bill
 import com.dompetjatah.app.domain.Categories
 import com.dompetjatah.app.domain.DEFAULT_GREETING_HEADER
 import com.dompetjatah.app.domain.DEFAULT_NOTIFICATION_TIMES
@@ -38,6 +39,7 @@ import com.dompetjatah.app.domain.getWalletBalance
 import com.dompetjatah.app.domain.newId
 import com.dompetjatah.app.migration.LegacyLocalStorage
 import com.dompetjatah.app.native.PdfExporter
+import com.dompetjatah.app.native.BillReminder
 import com.dompetjatah.app.native.Reminders
 import com.dompetjatah.app.ui.components.CustomNavIcon
 import kotlinx.coroutines.Dispatchers
@@ -365,6 +367,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun openBillForm(editingId: String? = null) {
+        refreshNotificationPermission()
+        val ui = _ui.value
+        openSheet(Sheet.BillForm(editingId, date = maxOf(ui.selectedDate ?: ui.todayKey, ui.todayKey)))
+    }
+
+    /** The payment goes through the normal expense form, so wallet and balance rules apply. */
+    fun payBill(bill: Bill, due: String) = openSheet(
+        Sheet.TransactionEntry(
+            prefillAmount = bill.amount,
+            prefillCategory = "Tagihan",
+            prefillNote = bill.name,
+            bill = Sheet.BillDetail(bill.id, due),
+        ),
+    )
+
     fun openIncome() = openSheet(Sheet.TransactionEntry(entryType = TYPE_INCOME))
 
     /** Every row on every page edits through here; a transfer has its own form. */
@@ -490,6 +508,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val captureId: String? = null,
         /** Only a capture supplies this: the record keeps the notification's clock. */
         val time: String? = null,
+        val bill: Sheet.BillDetail? = null,
     )
 
     /** Returns an error message, or null when the record was written. */
@@ -531,7 +550,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             time = time,
             timestamp = previous?.timestamp ?: "${date}T${time}:00",
         )
-        val written = if (previous != null) repository.updateExpense(entry) else repository.addExpense(entry)
+        val written = when {
+            previous != null -> repository.updateExpense(entry)
+            input.bill != null -> repository.setBillPaid(input.bill.id, input.bill.due, true, payment = entry)
+            else -> repository.addExpense(entry)
+        }
         if (!written) {
             toast("Penyimpanan gagal. Periksa ruang perangkat.")
             return "Penyimpanan gagal. Periksa ruang perangkat."
@@ -551,7 +574,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 AutoCaptureActions.claimAfterSave(this@AppViewModel, input.captureId, entry)
             }
         } else {
-            toast(if (input.entryType == TYPE_INCOME) "Pemasukan tersimpan dan menambah saldo." else "Pengeluaran tersimpan.")
+            toast(
+                when {
+                    input.bill != null -> "Tagihan lunas dan pengeluaran tersimpan."
+                    input.entryType == TYPE_INCOME -> "Pemasukan tersimpan dan menambah saldo."
+                    else -> "Pengeluaran tersimpan."
+                },
+            )
         }
         return null
     }
@@ -634,6 +663,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
                 toast("Transfer dan biaya admin dihapus.")
             }
+            is ConfirmAction.DeleteBill -> {
+                val deleted = repository.deleteBill(action.id)
+                _ui.update { it.copy(state = repository.current()) }
+                toast(if (deleted) "Tagihan dihapus." else "Penyimpanan gagal. Periksa ruang perangkat.")
+            }
             is ConfirmAction.DeleteCategory -> {
                 val deleted = repository.deleteCategory(action.type, action.name)
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
@@ -645,6 +679,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         _ui.update { it.withTopClosed() }
         syncNotifications()
+    }
+
+    // -----------------------------------------------------------------------
+    // Bills
+    // -----------------------------------------------------------------------
+
+    /** Returns an error message, or null when the bill was written. */
+    fun saveBill(bill: Bill): String? {
+        if (bill.name.isEmpty()) return "Isi nama tagihan."
+        if (!Money.isSafe(bill.amount) || bill.amount <= 0) return "Isi nominal tagihan."
+        if (!repository.saveBill(bill)) return "Penyimpanan gagal. Periksa ruang perangkat."
+        billsChanged("Tagihan tersimpan.")
+        return null
+    }
+
+    fun markBill(id: String, due: String, paid: Boolean) {
+        if (!repository.setBillPaid(id, due, paid)) {
+            toast("Penyimpanan gagal. Periksa ruang perangkat.")
+            return
+        }
+        billsChanged(if (paid) "Tagihan ditandai lunas." else "Tanda lunas dibatalkan.")
+    }
+
+    private fun billsChanged(message: String) {
+        _ui.update { it.copy(state = repository.current()).withTopClosed() }
+        syncNotifications()
+        toast(message)
     }
 
     // -----------------------------------------------------------------------
@@ -807,6 +868,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // Every save that changes money ends here, so the widget redraws with it.
         WalletWidget.refresh(context)
         val state = repository.current()
+        runCatching { BillReminder.sync(context, state.bills) }
         if (state.wallets.isEmpty()) return
         val budget = budgetOf(state)
         val snapshot = buildNotificationSnapshot(budget.wallets, Dates.key(Dates.now()))

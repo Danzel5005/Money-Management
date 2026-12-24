@@ -236,6 +236,7 @@ data class Greeting(
 data class AppState(
     val wallets: List<Wallet> = emptyList(),
     val expenses: List<Entry> = emptyList(),
+    val bills: List<Bill> = emptyList(),
     val categories: Categories = Categories(),
     val notifications: NotificationSettings = NotificationSettings(),
     val greeting: Greeting = Greeting(),
@@ -252,6 +253,7 @@ data class AppState(
         for ((key, value) in extra) putValue(json, key, value)
         json.put("wallets", JSONArray(wallets.map { it.toJson() }))
         json.put("expenses", JSONArray(expenses.map { it.toJson() }))
+        json.put("bills", JSONArray(bills.map { it.toJson() }))
         json.put("categories", categories.toJson())
         json.put("notifications", notifications.toJson())
         json.put("greeting", greeting.toJson())
@@ -264,7 +266,7 @@ data class AppState(
 
     companion object {
         private val KNOWN = setOf(
-            "wallets", "expenses", "categories", "notifications", "greeting",
+            "wallets", "expenses", "bills", "categories", "notifications", "greeting",
             "homeWalletId", "reportWalletId", "sidebarCollapsed", "selectedDate",
         )
 
@@ -272,6 +274,7 @@ data class AppState(
         fun fromJson(json: JSONObject): AppState = AppState(
             wallets = json.optJSONArray("wallets").toObjectList().map { Wallet.fromJson(it) },
             expenses = json.optJSONArray("expenses").toObjectList().map { Entry.fromJson(it) },
+            bills = Bill.listFrom(json),
             categories = json.optJSONObject("categories")?.let { Categories.fromJson(it) } ?: Categories(),
             notifications = json.optJSONObject("notifications")?.let { NotificationSettings.fromJson(it) }
                 ?: NotificationSettings(),

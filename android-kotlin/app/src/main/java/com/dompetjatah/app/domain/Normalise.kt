@@ -37,6 +37,7 @@ object Normalise {
             return AppState(
                 wallets = wallets,
                 expenses = expenses,
+                bills = Bill.listFrom(saved),
                 categories = migrateCategories(saved, fallbackFromArray = true),
                 notifications = saved.optJSONObject("notifications")?.let { NotificationSettings.fromJson(it) }
                     ?: NotificationSettings(),
@@ -63,6 +64,7 @@ object Normalise {
         return AppState(
             wallets = listOf(wallet),
             expenses = expenses,
+            bills = Bill.listFrom(saved),
             categories = migrateCategories(saved, fallbackFromArray = true).copy(
                 income = DEFAULT_INCOME_CATEGORIES_LIST,
                 specialExpense = emptyList(),
@@ -134,7 +136,7 @@ object Normalise {
     }
 
     private val KNOWN_STATE_KEYS = setOf(
-        "wallets", "expenses", "categories", "notifications", "greeting",
+        "wallets", "expenses", "bills", "categories", "notifications", "greeting",
         "homeWalletId", "reportWalletId", "sidebarCollapsed", "selectedDate",
     )
 }

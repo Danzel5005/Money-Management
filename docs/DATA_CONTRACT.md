@@ -30,6 +30,7 @@ reads and what makes "read failed" distinguishable from "fresh install".
 {
   "wallets": [ Wallet ],
   "expenses": [ Entry ],
+  "bills": [ Bill ],           // Kotlin 2.2.0 and later; absent means none
   "categories": { "expense": [String], "income": [String], "specialExpense": [String] },
   "notifications": { "enabled": Boolean, "times": ["HH:mm"] },
   "greeting": { "header": String, "footer": String },
@@ -75,6 +76,24 @@ and `startDate` — the same fields the web build wrote.
 | `timestamp` | String (`YYYY-MM-DDTHH:mm:00`) | all | Sort key; never parsed for display. |
 | `linkedTransferId` | String? | the auto-created fee | Ties the fee to its transfer. |
 | `createdAt` | String? (ISO instant) | transfer | |
+
+### Bill
+
+| Field | Type | Rule |
+|---|---|---|
+| `id` | String | New UUID. |
+| `name` | String | 40 characters max in the form. |
+| `amount` | Long (rupiah) | One payment. Must be > 0 in the form; clamped at 0 on read. |
+| `dueDate` | String (`YYYY-MM-DD`) | First due date. A bill without a readable one is left out on read. |
+| `monthly` | Boolean | `true` repeats on the same day; shorter months use their last day. |
+| `times` | Int | How many months it runs; 0 has no end. Ignored when `monthly` is false. |
+| `paid` | [String] (`YYYY-MM`) | Months already paid. |
+
+Paying a bill can add a normal expense Entry. The two are not linked afterwards:
+deleting that Entry leaves the bill paid, and the other way round.
+
+The Kotlin 2.1.0 build does not know `bills` but keeps the key. The Capacitor build
+drops it: a backup exported there has no bills.
 
 ### Categories
 
@@ -141,6 +160,7 @@ raw bytes are never overwritten by the failure path.
   "createdAt": "2026-12-17T12:05:44.355Z",
   "wallets": [ … ],
   "expenses": [ … ],
+  "bills": [ … ],
   "categories": { … },
   "notifications": { … },
   "greeting": { … },

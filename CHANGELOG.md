@@ -2,6 +2,32 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
+## 2.2.0 (24 Desember 2026)
+
+Versi ini perlu diunduh dan dipasang manual sekali lagi, karena 2.1.0 belum bisa
+memperbarui diri. Pasang langsung di atas versi lama, jangan hapus aplikasinya dulu.
+
+### Baru
+
+- Aplikasi memeriksa versi baru di GitHub saat dibuka, lalu mengunduhnya di latar
+  belakang. Kartu di Beranda muncul saat pembaruan siap dipasang.
+- Atur > Pembaruan aplikasi menampilkan versi, status, progres unduhan, dan tombol
+  **Cek pembaruan**.
+- Tagihan dan cicilan di halaman Kalender: sekali bayar atau tiap bulan, dengan jumlah
+  cicilan bila ada batasnya. Titik di kalender menandai jatuh tempo, dan berubah jadi
+  lingkaran kosong setelah lunas.
+- Saat membayar, pengeluarannya bisa langsung dicatat ke dompet pilihanmu, atau
+  tagihannya cukup ditandai lunas.
+- Pengingat tagihan datang sehari sebelum, pada harinya, dan sehari sesudah jatuh tempo,
+  sekitar jam 09.00. Tagihan ikut tersimpan di file backup.
+
+### Diubah
+
+- Aplikasi sekarang meminta izin internet. Izin ini hanya dipakai untuk memeriksa dan
+  mengunduh pembaruan dari GitHub. Catatan keuanganmu tidak dikirim.
+- Saat memasang pembaruan pertama kali, Android meminta izin "Instal aplikasi tidak
+  dikenal" untuk Dompet DEN.
+
 ## 2.1.0 (24 Desember 2026)
 
 Aplikasi berganti nama dari Dompet Jatah menjadi **Dompet DEN**. Data lama tetap

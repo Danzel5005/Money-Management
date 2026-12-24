@@ -10,8 +10,8 @@
 Kamu isi saldo dan jatah harian tiap dompet, lalu catat uang yang masuk dan keluar.
 Dompet DEN menghitung sisa jatah hari ini dan sampai tanggal berapa uangmu cukup.
 
-Aplikasi Android ini berbahasa Indonesia, tidak butuh akun, dan tidak meminta izin
-internet.
+Aplikasi Android ini berbahasa Indonesia dan tidak butuh akun. Internet hanya dipakai untuk
+memeriksa dan mengunduh pembaruan aplikasi.
 
 **[Unduh APK versi terbaru](https://github.com/Danzel5005/Money-Management/releases/latest)**
 untuk Android 7.0 ke atas, atau [baca perubahan tiap versi](CHANGELOG.md).
@@ -53,6 +53,9 @@ Kalender mewarnai tiap tanggal menurut status jatahnya dan menandai sampai kapan
 bertahan. Laporan merangkum 7 hari, bulan ini, atau tahun ini, lengkap dengan kategori
 terbanyak.
 
+Tagihan dan cicilan ditandai di kalender pada tanggal jatuh temponya. Pengingatnya datang
+sehari sebelum, pada harinya, dan sehari sesudah kalau belum kamu tandai lunas.
+
 Uang bisa dipisah ke beberapa dompet, masing-masing dengan saldo dan jatah sendiri. Transfer
 antar dompet dicatat bersama biaya adminnya, dan kategori bisa kamu buat sendiri. Widget di
 layar utama menampilkan saldo tanpa membuka aplikasi, dan pengingat sisa jatah datang pada
@@ -76,8 +79,9 @@ hanya memproses notifikasi dari aplikasi yang kamu pilih.
 
 ## Datamu tetap di HP
 
-Dompet DEN tidak punya server dan tidak meminta izin internet. Laporan PDF dan backup
-tersimpan di folder `Download/Dompet DEN`, dan semua catatan bisa dipulihkan dari file
+Dompet DEN tidak punya server dan tidak mengirim catatanmu ke mana pun. Sejak 2.2.0 aplikasi
+memakai internet untuk satu hal: memeriksa dan mengunduh pembaruan dari GitHub. Laporan PDF
+dan backup tersimpan di folder `Download/Dompet DEN`, dan semua catatan bisa dipulihkan dari file
 backup, misalnya saat ganti HP.
 
 - Kalau pencadangan Google di HP-mu aktif, Android bisa ikut mencadangkan catatanmu.
@@ -106,10 +110,19 @@ Setelah selesai, izin di langkah 4 boleh dimatikan lagi.
 
 ### Memperbarui ke versi baru
 
+Mulai versi 2.2.0, aplikasi mengunduh versi baru sendiri saat dibuka. Kalau sudah siap,
+Beranda menampilkan kartu **Versi baru siap dipasang**.
+
 1. Simpan backup dulu: buka **Atur > Kelola backup > Simpan file backup**. Filenya masuk ke
    `Download/Dompet DEN`.
-2. Unduh APK versi baru dari halaman rilis yang sama.
-3. Buka filenya dan ketuk **Update**. Jangan hapus aplikasi yang lama. Catatanmu tetap ada.
+2. Ketuk **Pasang** di Beranda. Pada pemasangan pertama, Android meminta izin: ketuk
+   **Setelan**, nyalakan izin untuk Dompet DEN, lalu ketuk **Update**.
+3. Kalau Play Protect menawarkan pemindaian, kamu yang memutuskan memindai atau tidak.
+
+Untuk memeriksa sendiri, buka **Atur > Pembaruan aplikasi > Cek pembaruan**.
+
+Versi 2.1.0 ke bawah belum punya fitur ini. Unduh APK dari halaman rilis, buka filenya, lalu
+ketuk **Update**. Jangan hapus aplikasi yang lama. Catatanmu tetap ada.
 
 ### Pindah ke HP baru
 
@@ -208,4 +221,4 @@ Kedua APK memakai ID `com.dompetjatah.app`, jadi tidak bisa terpasang berdamping
 Nomor versi APK Capacitor juga lebih rendah, sehingga Android menolak memasangnya di atas versi
 Kotlin. Pakai emulator atau HP lain untuk mencobanya, supaya catatanmu tidak perlu dihapus.
 
-Format penyimpanan dan backup dijelaskan di [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md).
+Cara merilis versi baru ada di [UPDATER.md](UPDATER.md). Format penyimpanan dan backup dijelaskan di [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md).

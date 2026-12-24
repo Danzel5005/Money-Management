@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,6 +72,8 @@ fun CalendarScreen(
     onSelectDate: (String) -> Unit,
     onAddTransaction: () -> Unit,
     onEditExpense: (String) -> Unit,
+    onOpenBill: (id: String, due: String) -> Unit,
+    onAddBill: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = AppTheme.colors
@@ -130,6 +133,7 @@ fun CalendarScreen(
     }
 
     val selectedExpenses = (byDate[selectedKey] ?: emptyList()).sortedByDescending { it.timestamp ?: it.date }
+    val selectedBills = state.bills.filter { it.isDueOn(selectedKey) }
     val selectedCalendar = Dates.parseKey(selectedKey)
 
     Column(modifier.fillMaxWidth()) {
@@ -164,6 +168,8 @@ fun CalendarScreen(
                                 set(shownYear, shownMonth, day)
                             }
                             val status = statusOn(key, dayCalendar, entries)
+                            val bills = state.bills.filter { it.isDueOn(key) }
+                            val unpaid = bills.filterNot { it.isPaid(key) }
                             val inBalancePeriod = budget.remainingToday > 0 && key >= todayKey && key <= expectedEndKey
                             val description = when {
                                 entries.isNotEmpty() -> statusNames[status] ?: "Aman"
@@ -179,12 +185,15 @@ fun CalendarScreen(
                                 isSelected = key == selectedKey,
                                 isFuture = key > todayKey,
                                 inBalancePeriod = inBalancePeriod,
+                                billsPaid = if (unpaid.isNotEmpty()) false else if (bills.isNotEmpty()) true else null,
                                 label = buildString {
                                     append("$day ${Dates.monthLabel(dayCalendar)}, $description")
                                     if (entries.isNotEmpty()) {
                                         append(", pengeluaran ${Money.rupiah(totalAmount)}")
                                     }
                                     if (inBalancePeriod) append(", periode saldo bertahan")
+                                    if (unpaid.isNotEmpty()) append(", tagihan ${unpaid.joinToString { it.name }} belum dibayar")
+                                    else if (bills.isNotEmpty()) append(", tagihan sudah lunas")
                                 },
                                 onClick = { onSelectDate(key) },
                                 modifier = cellModifier,
@@ -201,6 +210,10 @@ fun CalendarScreen(
                             LegendItem("Keluar jatah", colors.inkOver)
                             LegendItem("Habis", colors.inkEmpty)
                             LegendItem("Periode saldo bertahan", Color(0xFF8AB698), outlined = true)
+                            if (state.bills.isNotEmpty()) {
+                                LegendItem("Tagihan", colors.ink)
+                                LegendItem("Tagihan lunas", colors.ink, outlined = true)
+                            }
                         }
                     }
                 }
@@ -226,6 +239,10 @@ fun CalendarScreen(
                     }
                     Spacer(Modifier.height(Spacing.s3))
                     Hairline(Modifier.fillMaxWidth(), colors.line)
+                    if (selectedBills.isNotEmpty()) {
+                        BillList(selectedBills.map { it to selectedKey }, todayKey, onOpenBill)
+                        Hairline(Modifier.fillMaxWidth(), colors.line)
+                    }
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = Spacing.s3),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -250,6 +267,8 @@ fun CalendarScreen(
                     Spacer(Modifier.height(Spacing.s2))
                     OutlineButton("Catat transaksi", onAddTransaction)
                 }
+                Spacer(Modifier.height(Spacing.s3))
+                BillsCard(state.bills, todayKey, onOpenBill, onAddBill)
             },
         )
     }
@@ -282,6 +301,8 @@ private fun DayCell(
     isSelected: Boolean,
     isFuture: Boolean,
     inBalancePeriod: Boolean,
+    /** Null without a bill on this day, else whether every one is paid. */
+    billsPaid: Boolean?,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -324,5 +345,16 @@ private fun DayCell(
             textAlign = TextAlign.Center,
             maxLines = 1,
         )
+        if (billsPaid != null) {
+            // Hollow once paid, so the difference does not depend on colour.
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 7.dp)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .then(if (billsPaid) Modifier.border(1.5.dp, colors.ink, CircleShape) else Modifier.background(colors.ink)),
+            )
+        }
     }
 }

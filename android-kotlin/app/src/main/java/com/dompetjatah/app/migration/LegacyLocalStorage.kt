@@ -20,8 +20,8 @@ import kotlin.coroutines.resume
  *
  * The web app stored everything under the origin `https://localhost`, so the only
  * way to read it is a WebView on that exact origin. The page it loads is served
- * from this file; every other request is refused, and the app has no INTERNET
- * permission, so nothing can leave the device.
+ * from this file and every other request is refused, so nothing can leave the
+ * device.
  *
  * The raw result is returned untouched: the caller writes those bytes to disk
  * before it tries to understand them.

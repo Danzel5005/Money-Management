@@ -1,6 +1,7 @@
 package com.dompetjatah.app.backup
 
 import com.dompetjatah.app.domain.AppState
+import com.dompetjatah.app.domain.Bill
 import com.dompetjatah.app.domain.Categories
 import com.dompetjatah.app.domain.DEFAULT_CATEGORIES
 import com.dompetjatah.app.domain.DEFAULT_INCOME_CATEGORIES_LIST
@@ -31,6 +32,7 @@ object Backup {
     data class Document(
         val wallets: List<Wallet>,
         val expenses: List<Entry>,
+        val bills: List<Bill>,
         val categories: Categories,
         val notifications: NotificationSettings,
         val greeting: Greeting,
@@ -43,6 +45,7 @@ object Backup {
         fun toState(): AppState = AppState(
             wallets = wallets,
             expenses = expenses,
+            bills = bills,
             categories = categories,
             notifications = notifications,
             greeting = greeting,
@@ -65,6 +68,7 @@ object Backup {
         json.put("createdAt", isoInstant(createdAt))
         json.put("wallets", JSONArray(state.wallets.map { it.toJson() }))
         json.put("expenses", JSONArray(state.expenses.map { it.toJson() }))
+        json.put("bills", JSONArray(state.bills.map { it.toJson() }))
         json.put("categories", state.categories.toJson())
         json.put("notifications", state.notifications.toJson())
         json.put("greeting", state.greeting.toJson())
@@ -108,6 +112,7 @@ object Backup {
         val document = Document(
             wallets = walletsArray.toObjectListSafe().map { Wallet.fromJson(it) },
             expenses = expensesArray.toObjectListSafe().map { Entry.fromJson(it) },
+            bills = Bill.listFrom(data),
             categories = Categories(
                 expense = if (!expenseCategories.isNullOrEmpty()) expenseCategories else DEFAULT_CATEGORIES,
                 income = if (!incomeCategories.isNullOrEmpty()) incomeCategories else DEFAULT_INCOME_CATEGORIES_LIST,
@@ -173,7 +178,7 @@ object Backup {
     }
 
     private val KNOWN_KEYS = setOf(
-        "app", "version", "createdAt", "wallets", "expenses", "categories",
+        "app", "version", "createdAt", "wallets", "expenses", "bills", "categories",
         "notifications", "greeting", "homeWalletId", "reportWalletId", "sidebarCollapsed",
     )
 
