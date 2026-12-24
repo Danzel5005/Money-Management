@@ -25,15 +25,15 @@ public abstract class BaseParser implements NotificationParser {
     public ParsedTransaction parse(String title, String text) {
         String body = text == null ? "" : text;
         String heading = title == null ? "" : title;
-        String combined = heading + " " + body;
+        String combined = TextRules.join(heading, body);
 
         if (TextRules.exclusion(heading, body) != TextRules.Exclusion.NONE) return null;
 
-        String type = classifyWithExtras(combined);
-        if (type == null) return null;
-
         Money.Amount amount = Money.pickPrimary(combined);
         if (amount == null) return null;
+
+        String type = classifyWithExtras(combined, amount);
+        if (type == null) return null;
 
         String merchant = TextRules.merchant(body, displayName());
         int confidence = score(amount, combined, merchant);
@@ -48,8 +48,8 @@ public abstract class BaseParser implements NotificationParser {
                 TextRules.reference(combined));
     }
 
-    private String classifyWithExtras(String combined) {
-        String base = TextRules.classify(combined);
+    private String classifyWithExtras(String combined, Money.Amount amount) {
+        String base = TextRules.classify(combined, amount);
         if (base != null) return base;
 
         String lower = TextRules.normalize(combined);
@@ -63,12 +63,10 @@ public abstract class BaseParser implements NotificationParser {
     }
 
     /**
-     * Confidence that the parsed row is correct. A provider-specific parser that
-     * matched its own vocabulary scores higher than the generic fallback.
+     * Confidence that the parsed row is correct.
      */
     private int score(Money.Amount amount, String combined, String merchant) {
-        int confidence = amount.score;
-        if (!(this instanceof GenericParser)) confidence += 10;
+        int confidence = amount.score + 10;
         if (merchant != null && !merchant.isEmpty() && !merchant.equals(displayName())) {
             confidence += 5;
         }

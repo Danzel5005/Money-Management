@@ -15,6 +15,6 @@ public class OvoParser extends BaseParser {
 
     @Override
     public int version() {
-        return 1;
+        return 2;
     }
 }

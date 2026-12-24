@@ -31,7 +31,6 @@ public final class ParserRegistry {
 
     private static final Map<String, NotificationParser> BY_PACKAGE;
     private static final List<Provider> PROVIDERS;
-    private static final NotificationParser GENERIC = new GenericParser();
 
     static {
         List<NotificationParser> parsers = new ArrayList<>();
@@ -73,20 +72,13 @@ public final class ParserRegistry {
     }
 
     /**
-     * Parses with the provider parser, falling back to the generic parser when the
-     * provider parser cannot read the notification. Returns null when neither can.
+     * Parses with the provider parser. Its refusal is final: a second, laxer attempt
+     * would undo rules such as the BCA digest check. Unknown packages are never parsed.
      */
     public static ParsedTransaction parse(String packageName, String title, String text) {
         NotificationParser parser = packageName == null ? null : BY_PACKAGE.get(packageName);
-        if (parser != null) {
-            ParsedTransaction result = parser.parse(title, text);
-            if (result != null && result.isValid()) return result;
-        }
-        if (packageName != null && !BY_PACKAGE.containsKey(packageName)) {
-            // Unknown package: nothing is allowed to parse it.
-            return null;
-        }
-        ParsedTransaction fallback = GENERIC.parse(title, text);
-        return fallback != null && fallback.isValid() ? fallback : null;
+        if (parser == null) return null;
+        ParsedTransaction result = parser.parse(title, text);
+        return result != null && result.isValid() ? result : null;
     }
 }
