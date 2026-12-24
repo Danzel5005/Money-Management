@@ -58,6 +58,17 @@ Workflow memeriksa tag, tes, tanda tangan, dan `versionCode`, lalu mengunggah AP
 semua HP. Coba dulu APK-nya di HP sendiri sebelum membuat tag. Jangan membuat rilis manual di
 GitHub: tanpa `latest.json`, pengecekan pembaruan di semua HP gagal.
 
+### Tanpa GitHub Actions
+
+Dipakai untuk 2.2.0, karena secret kunci belum diisi. Kuncinya tetap di komputer ini. Tag memicu
+workflow yang gagal di langkah kunci; itu tidak memengaruhi rilisnya.
+
+1. Commit dan push `main`, lalu jalankan `testDebugUnitTest assembleRelease` dengan kunci rilis.
+2. Salin APK menjadi `Dompet-DEN-<versi>.apk`. Pastikan `apksigner verify --print-certs`
+   menampilkan sidik jari di tabel paling bawah.
+3. Jalankan `node tools/latest-json.mjs <apk>` dan simpan hasilnya sebagai `latest.json`.
+4. Push tag, buat rilis draft, unggah **kedua** berkas, periksa, baru terbitkan.
+
 ### Kalau rilis bermasalah
 
 - **Workflow gagal:** rilis tetap draft dan tidak sampai ke pengguna. Untuk gangguan sesaat,

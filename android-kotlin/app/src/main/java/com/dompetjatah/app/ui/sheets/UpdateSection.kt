@@ -42,6 +42,7 @@ fun updateStatusText(state: UpdateState): String = when (state.status) {
     UpdateStatus.Ready -> "Versi ${state.version} siap dipasang."
     UpdateStatus.Installing -> "Memasang versi ${state.version}. Aplikasi akan tertutup."
     UpdateStatus.UpToDate -> "Aplikasi sudah versi terbaru."
+    UpdateStatus.NotPublished -> "Belum ada pembaruan otomatis di GitHub."
     UpdateStatus.Error -> state.error.orEmpty()
 }
 

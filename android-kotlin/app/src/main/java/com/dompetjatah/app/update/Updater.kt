@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class UpdateStatus { Idle, Disabled, Checking, Downloading, Ready, Installing, UpToDate, Error }
+enum class UpdateStatus { Idle, Disabled, Checking, Downloading, Ready, Installing, UpToDate, NotPublished, Error }
 
 data class UpdateState(
     val status: UpdateStatus = UpdateStatus.Idle,
@@ -34,6 +34,19 @@ data class UpdateState(
 ) {
     val busy: Boolean
         get() = status == UpdateStatus.Checking || status == UpdateStatus.Downloading || status == UpdateStatus.Installing
+}
+
+/** GitHub was reached and refused, so the connection is fine. */
+internal class HttpError(val code: Int) : IOException("HTTP $code")
+
+internal fun afterFailure(state: UpdateState, error: IOException): UpdateState = when {
+    // Still checking, so the missing file is latest.json: that release came before this updater.
+    error is HttpError && error.code == HttpURLConnection.HTTP_NOT_FOUND && state.status == UpdateStatus.Checking ->
+        state.copy(status = UpdateStatus.NotPublished, version = null, error = null)
+    error is HttpError ->
+        state.copy(status = UpdateStatus.Error, error = "GitHub sedang bermasalah (kode ${error.code}). Coba lagi nanti.", percent = 0)
+    else ->
+        state.copy(status = UpdateStatus.Error, error = "Pembaruan belum bisa diperiksa atau diunduh. Periksa koneksi internet, lalu coba lagi.", percent = 0)
 }
 
 /**
@@ -91,10 +104,10 @@ object Updater {
                 _state.update { it.copy(status = UpdateStatus.Downloading, version = manifest.versionName, percent = 0) }
                 apk = download(manifest, folder)
                 _state.update { it.copy(status = UpdateStatus.Ready, percent = 100) }
-            } catch (_: IOException) {
-                // Offline right now: the next return to the app tries again.
+            } catch (error: IOException) {
+                // The next return to the app tries again.
                 lastCheck = 0L
-                fail("Pembaruan belum bisa diperiksa atau diunduh. Periksa koneksi internet, lalu coba lagi.")
+                _state.update { afterFailure(it, error) }
             }
         }
     }
@@ -185,7 +198,7 @@ object Updater {
             connection.useCaches = false
             // Android's default names the phone model; GitHub does not need it.
             connection.setRequestProperty("User-Agent", "Dompet-DEN/${BuildConfig.VERSION_NAME}")
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw HttpError(connection.responseCode)
             return connection.inputStream.use(read)
         } finally {
             connection.disconnect()

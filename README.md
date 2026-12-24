@@ -53,8 +53,10 @@ Kalender mewarnai tiap tanggal menurut status jatahnya dan menandai sampai kapan
 bertahan. Laporan merangkum 7 hari, bulan ini, atau tahun ini, lengkap dengan kategori
 terbanyak.
 
-Tagihan dan cicilan ditandai di kalender pada tanggal jatuh temponya. Pengingatnya datang
-sehari sebelum, pada harinya, dan sehari sesudah kalau belum kamu tandai lunas.
+Tagihan dan cicilan ditandai di kalender pada tanggal jatuh temponya. Tambahkan lewat
+**Tambah tagihan** di halaman Kalender, untuk sekali bayar atau tiap bulan. Saat membayar,
+pengeluarannya bisa langsung dicatat. Pengingatnya datang sehari sebelum, pada harinya, dan
+sehari sesudah kalau belum kamu tandai lunas.
 
 Uang bisa dipisah ke beberapa dompet, masing-masing dengan saldo dan jatah sendiri. Transfer
 antar dompet dicatat bersama biaya adminnya, dan kategori bisa kamu buat sendiri. Widget di
@@ -76,6 +78,9 @@ DANA, dan ShopeePay.
 
 Android memberi izin ini untuk semua notifikasi di HP, bukan per aplikasi. Dompet DEN
 hanya memproses notifikasi dari aplikasi yang kamu pilih.
+
+Kalau sebuah transaksi tidak muncul, buka **Atur > Kelola notifikasi dipantau**. **Aktivitas
+terakhir** di sana menjelaskan kenapa sebuah notifikasi dicatat atau dilewati.
 
 ## Datamu tetap di HP
 
@@ -100,7 +105,7 @@ Android 7.0 atau lebih baru. Nama menu di bawah bisa sedikit berbeda di tiap mer
 1. Buka [halaman rilis](https://github.com/Danzel5005/Money-Management/releases/latest)
    dari browser di HP.
 2. Di bagian **Assets**, ketuk file yang namanya diawali `Dompet-DEN` dan berakhiran
-   `.apk`. Dua file "Source code" di bawahnya tidak perlu diunduh.
+   `.apk`. File `latest.json` dan dua file "Source code" tidak perlu diunduh.
 3. Buka file itu dari notifikasi unduhan, atau dari folder **Download** di File Manager.
 4. Kalau Android menolak karena sumbernya tidak dikenal, ketuk **Setelan**, nyalakan izin
    untuk browser atau File Manager yang kamu pakai, lalu kembali.
@@ -137,6 +142,7 @@ ketuk **Update**. Jangan hapus aplikasi yang lama. Catatanmu tetap ada.
 | --- | --- |
 | Muncul peringatan Play Protect | Pastikan APK berasal dari halaman rilis di atas. Kamu yang memutuskan lanjut atau tidak. |
 | "Aplikasi tidak terinstal" saat memperbarui | Jangan hapus aplikasi lama. Simpan backup, lalu [laporkan](#melaporkan-bug). |
+| Notifikasi dipantau berstatus Terputus | Buka **Atur > Kelola notifikasi dipantau**, lalu ketuk **Hubungkan ulang**. |
 | Akses notifikasi tidak bisa dinyalakan di Android 13 ke atas | Buka info aplikasi Dompet DEN di Setelan Android, ketuk menu titik tiga, lalu pilih **Izinkan setelan terbatas**. |
 
 ## Melaporkan bug

@@ -2,9 +2,12 @@ package com.dompetjatah.app.update
 
 import com.dompetjatah.app.BuildConfig
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.UnknownHostException
 
 class UpdateManifestTest {
     private val hash = "a".repeat(64)
@@ -38,6 +41,18 @@ class UpdateManifestTest {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             Updater.sha256("abc".byteInputStream()),
         )
+    }
+
+    @Test
+    fun `only a real connection failure blames the connection`() {
+        val checking = UpdateState(UpdateStatus.Checking)
+        assertEquals(UpdateStatus.NotPublished, afterFailure(checking, HttpError(404)).status)
+        val missingApk = afterFailure(UpdateState(UpdateStatus.Downloading, "2.2.1"), HttpError(404))
+        for (state in listOf(missingApk, afterFailure(checking, HttpError(503)))) {
+            assertEquals(UpdateStatus.Error, state.status)
+            assertFalse(state.error!!.contains("internet"))
+        }
+        assertTrue(afterFailure(checking, UnknownHostException()).error!!.contains("internet"))
     }
 
     // Changing either one cuts every installed app off from updates.

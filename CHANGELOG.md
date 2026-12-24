@@ -12,7 +12,8 @@ memperbarui diri. Pasang langsung di atas versi lama, jangan hapus aplikasinya d
 - Aplikasi memeriksa versi baru di GitHub saat dibuka, lalu mengunduhnya di latar
   belakang. Kartu di Beranda muncul saat pembaruan siap dipasang.
 - Atur > Pembaruan aplikasi menampilkan versi, status, progres unduhan, dan tombol
-  **Cek pembaruan**.
+  **Cek pembaruan**. Pesannya membedakan internet yang terputus, GitHub yang bermasalah,
+  dan rilis yang belum menyediakan pembaruan otomatis.
 - Tagihan dan cicilan di halaman Kalender: sekali bayar atau tiap bulan, dengan jumlah
   cicilan bila ada batasnya. Titik di kalender menandai jatuh tempo, dan berubah jadi
   lingkaran kosong setelah lunas.
