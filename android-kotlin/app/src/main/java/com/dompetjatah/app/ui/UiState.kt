@@ -141,6 +141,7 @@ data class AutoCaptureUi(
     val reconnecting: Boolean = false,
     val rawLogging: Boolean = false,
     val apps: List<MonitoredAppRow> = emptyList(),
+    val activity: List<CaptureActivityRow> = emptyList(),
     val pendingCount: Int = 0,
     val error: String = "",
 ) {

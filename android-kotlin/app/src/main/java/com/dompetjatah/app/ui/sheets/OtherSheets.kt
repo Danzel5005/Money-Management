@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.sheets
 
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -41,10 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.dompetjatah.app.autocapture.ListenerHealth
 import com.dompetjatah.app.backup.Backup
 import com.dompetjatah.app.domain.DEFAULT_GREETING_FOOTER
 import com.dompetjatah.app.domain.DEFAULT_GREETING_HEADER
@@ -53,6 +58,7 @@ import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.AutoCaptureUi
 import com.dompetjatah.app.ui.CAPTURE_PROVIDERS
+import com.dompetjatah.app.ui.CaptureActivityRow
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.Sheet
 import com.dompetjatah.app.ui.components.AppTextField
@@ -506,12 +512,15 @@ private fun TimeColumn(
 /**
  * Notifikasi dipantau, ported from `renderAutoCaptureSettings`.
  *
- * Same permission block, same app list, same battery hint, same privacy switch.
+ * Same app list, same battery hint, same privacy switch. The status on top keeps
+ * the granted access and the live connection apart.
  */
 @Composable
 fun AutoCaptureSettingsSheet(
     auto: AutoCaptureUi,
     onDismiss: () -> Unit,
+    onOpened: () -> Unit,
+    onReconnect: () -> Unit,
     onOpenPermission: () -> Unit,
     onToggleApp: (String) -> Unit,
     onToggleRaw: (Boolean) -> Unit,
@@ -521,25 +530,42 @@ fun AutoCaptureSettingsSheet(
     onBack: () -> Unit,
 ) {
     val colors = AppTheme.colors
-    val granted = auto.permissionGranted
+    val currentOnOpened by rememberUpdatedState(onOpened)
+    LaunchedEffect(Unit) { currentOnOpened() }
 
     SheetScaffold("Notifikasi dipantau", onDismiss = onDismiss) {
         SheetSection("Akses notifikasi") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Status izin", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
-                Text(
-                    if (granted) "Sudah diizinkan" else "Belum diizinkan",
-                    style = AppTheme.typography.foot,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (granted) colors.green else colors.warnInk,
-                )
-            }
+            ListenerStatusRow(auto.listener)
             Spacer(Modifier.height(Spacing.s2))
-            SettingsActionButton(
-                if (granted) "Kelola akses notifikasi" else "Aktifkan akses notifikasi",
-                onOpenPermission,
-                Modifier.fillMaxWidth(),
-            )
+            when (auto.listener) {
+                ListenerHealth.Status.NO_PERMISSION -> {
+                    SheetNote("Dompet DEN perlu izin ini untuk membaca notifikasi transaksi.")
+                    Spacer(Modifier.height(Spacing.s2))
+                    SettingsActionButton("Buka pengaturan izin", onOpenPermission, Modifier.fillMaxWidth())
+                }
+                ListenerHealth.Status.DISCONNECTED -> {
+                    SheetNote(
+                        "Izin sudah aktif, tetapi Android belum menyambungkannya. Jika tetap terputus, " +
+                            "matikan lalu aktifkan lagi izinnya.",
+                    )
+                    Spacer(Modifier.height(Spacing.s2))
+                    SettingsActionButton(
+                        if (auto.reconnecting) "Menghubungkan..." else "Hubungkan ulang",
+                        onReconnect,
+                        Modifier.fillMaxWidth(),
+                        enabled = !auto.reconnecting,
+                    )
+                    Spacer(Modifier.height(Spacing.s2))
+                    SettingsActionButton("Kelola akses notifikasi", onOpenPermission, Modifier.fillMaxWidth())
+                }
+                ListenerHealth.Status.CONNECTED ->
+                    SettingsActionButton("Kelola akses notifikasi", onOpenPermission, Modifier.fillMaxWidth())
+            }
+            // Android 12 added the choice of notification types to that screen.
+            if (Build.VERSION.SDK_INT >= 31) {
+                Spacer(Modifier.height(Spacing.s2))
+                SheetNote("Aktifkan jenis \"Senyap\" di layar itu agar notifikasi tanpa suara ikut terbaca.")
+            }
             Spacer(Modifier.height(Spacing.s4))
             SheetNote("${auto.pendingCount} transaksi menunggu konfirmasi.")
             Spacer(Modifier.height(Spacing.s2))
@@ -550,6 +576,15 @@ fun AutoCaptureSettingsSheet(
             for (app in auto.apps) {
                 val provider = CAPTURE_PROVIDERS.firstOrNull { it.packageName == app.packageName }
                 SwitchRow(provider?.label ?: app.label, app.enabled, { onToggleApp(app.packageName) })
+            }
+        }
+
+        SheetSection("Aktivitas terakhir") {
+            if (auto.activity.isEmpty()) {
+                SheetNote("Belum ada notifikasi dari aplikasi yang dipantau.")
+            } else {
+                val now = System.currentTimeMillis()
+                for (row in auto.activity) CaptureActivityLine(row, now)
             }
         }
 
@@ -581,5 +616,53 @@ fun AutoCaptureSettingsSheet(
             Spacer(Modifier.height(Spacing.s2))
         }
         OutlineButton("Kembali", onBack, Modifier.fillMaxWidth())
+    }
+}
+
+/** The words carry the status; the colour only repeats it. */
+@Composable
+private fun ListenerStatusRow(status: ListenerHealth.Status) {
+    val colors = AppTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Status", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
+        Text(
+            when (status) {
+                ListenerHealth.Status.CONNECTED -> "Terhubung"
+                ListenerHealth.Status.NO_PERMISSION -> "Izin belum diberikan"
+                ListenerHealth.Status.DISCONNECTED -> "Terputus"
+            },
+            style = AppTheme.typography.foot,
+            fontWeight = FontWeight.SemiBold,
+            color = if (status == ListenerHealth.Status.CONNECTED) colors.green else colors.warnInk,
+        )
+    }
+}
+
+/** App and time on one line, the outcome below, read by TalkBack as one item. */
+@Composable
+private fun CaptureActivityLine(row: CaptureActivityRow, now: Long) {
+    val colors = AppTheme.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(vertical = Spacing.s2),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                row.app,
+                modifier = Modifier.weight(1f),
+                style = AppTheme.typography.foot,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.ink,
+            )
+            Text(row.timeLabel(now), style = AppTheme.typography.foot, color = colors.text4)
+        }
+        Text(row.outcome, style = AppTheme.typography.foot, color = colors.text2)
     }
 }

@@ -878,6 +878,8 @@ private fun SheetContent(
         is Sheet.AutoCaptureSettings -> AutoCaptureSettingsSheet(
             auto = ui.autoCapture,
             onDismiss = viewModel::closeSheet,
+            onOpened = { AutoCaptureActions.load(viewModel, silent = true) },
+            onReconnect = { AutoCaptureActions.reconnect(viewModel) },
             onOpenPermission = { AutoCaptureActions.openNotificationAccessSettings(viewModel.context()) },
             onToggleApp = { AutoCaptureActions.toggleApp(viewModel, it) },
             onToggleRaw = { AutoCaptureActions.setRawLogging(viewModel, it) },

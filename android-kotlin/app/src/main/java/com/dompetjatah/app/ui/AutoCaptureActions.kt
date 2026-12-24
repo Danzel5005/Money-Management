@@ -10,6 +10,7 @@ import com.dompetjatah.app.autocapture.AutoCaptureStore
 import com.dompetjatah.app.autocapture.ListenerHealth
 import com.dompetjatah.app.autocapture.PendingTransaction
 import com.dompetjatah.app.autocapture.TransactionNotificationListener
+import com.dompetjatah.app.autocapture.parsers.ParserRegistry
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.newId
@@ -30,6 +31,16 @@ import kotlinx.coroutines.withContext
 object AutoCaptureActions {
 
     private val accepting = mutableSetOf<String>()
+
+    /** How many notes "Aktivitas terakhir" shows. */
+    private const val ACTIVITY_ROWS = 10
+
+    private data class Loaded(
+        val rows: List<PendingCaptureRow>,
+        val apps: List<MonitoredAppRow>,
+        val pendingCount: Int,
+        val activity: List<CaptureActivityRow>,
+    )
 
     private fun store(context: Context) = AutoCaptureStore(AutoCaptureDb(context))
 
@@ -68,15 +79,19 @@ object AutoCaptureActions {
                     val captureStore = AutoCaptureStore(helper)
                     val rows = captureStore.pending().map { it.toRow() }
                     val apps = helper.monitoredApps().map { MonitoredAppRow(it.packageName, it.label, it.enabled) }
-                    Triple(rows, apps, captureStore.pendingCount())
+                    // Diagnostics are extra: failing to read them must not hide the inbox.
+                    val activity = runCatching { captureStore.recentLog(ACTIVITY_ROWS) }.getOrDefault(emptyList())
+                        .map { CaptureActivityRow(it.id, ParserRegistry.labelFor(it.sourcePackage), it.postedAt, it.reason) }
+                    Loaded(rows, apps, captureStore.pendingCount(), activity)
                 }
-                val (rows, apps, count) = result
+                val (rows, apps, count, activity) = result
                 viewModel.updateAutoCapture {
                     it.copy(
                         loading = false,
                         loaded = true,
                         transactions = rows,
                         apps = apps,
+                        activity = activity,
                         pendingCount = count,
                         listener = TransactionNotificationListener.status(context),
                         rawLogging = AutoCapturePrefs.rawLoggingEnabled(context),
