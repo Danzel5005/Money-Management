@@ -11,20 +11,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
 /**
- * The system photo picker for one navigation icon. Needs no storage permission:
+ * The system photo picker for one navigation icon or wallet logo, by its file key. Needs no storage permission:
  * the app only ever sees the picture the user taps.
  */
 @Composable
-fun rememberNavIconPicker(onPicked: (View, Uri) -> Unit): (View) -> Unit {
+fun rememberNavIconPicker(onPicked: (String, Uri) -> Unit): (String) -> Unit {
     // Saved, because the picker may outlive this activity.
-    var waiting by rememberSaveable { mutableStateOf<View?>(null) }
+    var waiting by rememberSaveable { mutableStateOf<String?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        val view = waiting
+        val key = waiting
         waiting = null
-        if (uri != null && view != null) onPicked(view, uri)
+        if (uri != null && key != null) onPicked(key, uri)
     }
-    return { view ->
-        waiting = view
+    return { key ->
+        waiting = key
         launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 }

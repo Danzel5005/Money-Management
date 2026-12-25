@@ -108,6 +108,7 @@ import com.dompetjatah.app.ui.sheets.BugReportSheet
 import com.dompetjatah.app.ui.sheets.DeleteWalletSheet
 import com.dompetjatah.app.ui.sheets.GreetingSheet
 import com.dompetjatah.app.ui.sheets.SettingsSheet
+import com.dompetjatah.app.data.NavIconStore
 import com.dompetjatah.app.ui.sheets.DebtDetailSheet
 import com.dompetjatah.app.ui.sheets.DebtFormSheet
 import com.dompetjatah.app.ui.sheets.DebtPaymentSheet
@@ -347,7 +348,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
     // Pages skip recomposition while only sheets, toasts or pickers change.
     val candidate = ui.copy(
         view = View.Home, sheet = null, sheetVisible = false, overSheet = null, overVisible = false, toast = null,
-        timePicker = null, addTimeDraft = "", navIcons = emptyMap(), lock = LockUi(), backup = BackupUi(),
+        timePicker = null, addTimeDraft = "", navIcons = emptyMap(), walletLogos = emptyMap(), lock = LockUi(), backup = BackupUi(),
     )
     val pageUi = remember(candidate) { candidate }
 
@@ -734,7 +735,7 @@ private fun SheetHost(
     ui: UiState,
     requestPermission: (String) -> Unit,
     pickBackup: (Array<String>) -> Unit,
-    pickNavIcon: (View) -> Unit,
+    pickNavIcon: (String) -> Unit,
 ) {
     SheetLayer(ui.sheet, ui.sheet != null && ui.sheetVisible) { sheet ->
         SheetContent(viewModel, ui, sheet, requestPermission, pickBackup, pickNavIcon)
@@ -784,7 +785,7 @@ private fun SheetContent(
     sheet: Sheet,
     requestPermission: (String) -> Unit,
     pickBackup: (Array<String>) -> Unit,
-    pickNavIcon: (View) -> Unit,
+    pickNavIcon: (String) -> Unit,
 ) {
     val saveFile = rememberFileSaver(viewModel)
     when (sheet) {
@@ -952,8 +953,8 @@ private fun SheetContent(
             onPickMinute = viewModel::pickMinute,
             onCancelTime = viewModel::closeTimePicker,
             onConfirmTime = viewModel::applyTimePicker,
-            onPickNavIcon = pickNavIcon,
-            onResetNavIcon = viewModel::resetNavIcon,
+            onPickNavIcon = { pickNavIcon(it.iconKey) },
+            onResetNavIcon = { viewModel.resetNavIcon(it.iconKey) },
             onThemeNavIcon = viewModel::setNavIconThemed,
         )
         is Sheet.WalletForm -> WalletFormSheet(
@@ -962,6 +963,8 @@ private fun SheetContent(
             onDismiss = viewModel::closeSheet,
             onSave = { name, amount, allowance, edit -> viewModel.saveWallet(sheet.editingId, name, amount, allowance, edit) },
             onReconcile = { viewModel.openSheet(Sheet.Reconcile(it)) },
+            onPickLogo = { pickNavIcon(NavIconStore.walletKey(it)) },
+            onResetLogo = { viewModel.resetNavIcon(NavIconStore.walletKey(it)) },
         )
         is Sheet.BugReport -> BugReportSheet(
             device = viewModel.bugReportDevice,

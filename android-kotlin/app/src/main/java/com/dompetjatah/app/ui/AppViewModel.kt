@@ -275,6 +275,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         syncNotifications()
         refreshAutoCapture()
         autoBackup()
+        viewModelScope.launch { refreshNavIcons() }
     }
 
     private fun budgetOf(state: AppState) = state.budget(Dates.now())
@@ -688,6 +689,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteWallet(id: String): Boolean {
         val name = _ui.value.wallets.firstOrNull { it.id == id }?.name
         if (!repository.deleteWallet(id)) return false
+        resetNavIcon(NavIconStore.walletKey(id))
         widgetPrefs.walletIds = widgetPrefs.walletIds?.minus(id)?.ifEmpty { null }
         _ui.update {
             val state = repository.current()
@@ -957,7 +959,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (deleted) toast(t("Kategori dihapus.")) else toast(t("Kategori Lainnya tidak dapat dihapus."))
             }
             is ConfirmAction.DeletePendingCaptures -> deleteAllPendingCaptures()
-            is ConfirmAction.RestoreBackup -> restoreBackup(action.raw)
+            is ConfirmAction.RestoreBackup -> {
+                restoreBackup(action.raw)
+                viewModelScope.launch { refreshNavIcons() }
+            }
             is ConfirmAction.ExitApp -> _ui.update { it.copy(exitRequested = true) }
         }
         _ui.update { it.withTopClosed() }
@@ -1557,17 +1562,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(font = appearance.font) }
     }
 
-    fun setNavIcon(view: View, source: Uri) {
+    /** [key] is a page's icon key or [NavIconStore.walletKey]. */
+    fun setNavIcon(key: String, source: Uri) {
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) { navIcons.save(view.iconKey, source) }
+            val saved = withContext(Dispatchers.IO) { navIcons.save(key, source) }
             if (saved) refreshNavIcons()
-            toast(if (saved) t("Ikon {0} diperbarui.", view.title) else t("Gambar tidak dapat dibaca. Pilih gambar lain."))
+            toast(if (saved) t("Gambar dipasang.") else t("Gambar tidak dapat dibaca. Pilih gambar lain."))
         }
     }
 
-    fun resetNavIcon(view: View) {
+    fun resetNavIcon(key: String) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { navIcons.reset(view.iconKey) }
+            withContext(Dispatchers.IO) { navIcons.reset(key) }
             refreshNavIcons()
         }
     }
@@ -1580,13 +1586,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun refreshNavIcons() {
+        val wallets = _ui.value.wallets.map { it.id }
         val icons = withContext(Dispatchers.IO) {
             View.entries.mapNotNull { view ->
                 val bitmap = navIcons.load(view.iconKey) ?: return@mapNotNull null
                 view to CustomNavIcon(bitmap.asImageBitmap(), appearance.navIconThemed(view.iconKey))
             }.toMap()
         }
-        _ui.update { it.copy(navIcons = icons) }
+        val logos = withContext(Dispatchers.IO) {
+            wallets.mapNotNull { id -> navIcons.load(NavIconStore.walletKey(id))?.let { id to it.asImageBitmap() } }.toMap()
+        }
+        _ui.update { it.copy(navIcons = icons, walletLogos = logos) }
     }
 
     fun currentState(): AppState = repository.current()

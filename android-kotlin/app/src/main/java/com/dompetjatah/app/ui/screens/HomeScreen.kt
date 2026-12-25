@@ -123,7 +123,7 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(Spacing.s6))
 
-                WalletSlider(allWallets, onOpenWallet, offers, onLeftover)
+                WalletSlider(allWallets, onOpenWallet, offers, ui.walletLogos, onLeftover)
 
                 Spacer(Modifier.height(Spacing.s2))
             },

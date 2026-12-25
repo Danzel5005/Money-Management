@@ -9,6 +9,7 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import java.io.File
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -98,6 +99,9 @@ class NavIconStore(private val context: Context, private val prefs: AppearancePr
         fun folder(filesDir: File) = File(filesDir, FOLDER)
 
         fun fileFor(filesDir: File, view: String) = File(folder(filesDir), "$view.png")
+
+        /** File key of a wallet's logo. Hashed, because an id can come from a backup file and must not become a path. */
+        fun walletKey(id: String) = "wallet-${UUID.nameUUIDFromBytes(id.toByteArray())}"
 
         fun existing(path: String?): File? = path?.let(::File)?.takeIf { it.isFile && it.length() > 0 }
 

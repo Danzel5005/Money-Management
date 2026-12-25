@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -62,6 +63,7 @@ import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.LocalAppLayout
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.CardLabel
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
@@ -74,9 +76,6 @@ private val SideRoom = 36.dp
 /** On a tablet a card stays card sized and more neighbours come into view. */
 private val CardMaxWidth = 400.dp
 
-/** Dimmed white for labels on a wallet colour. */
-private val CardLabel = Color(0xFFE8EFEB)
-
 /**
  * "Dompet saya": the wallets as a row of cards, the current one in the middle and
  * its neighbours smaller at both sides. Tapping the middle card opens its report,
@@ -87,6 +86,7 @@ fun WalletSlider(
     wallets: List<WalletBudget>,
     onOpenWallet: (String) -> Unit,
     offers: Map<String, LeftoverOffer>,
+    logos: Map<String, ImageBitmap>,
     onLeftover: (walletId: String, add: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -146,6 +146,7 @@ fun WalletSlider(
                 WalletCard(
                     wallet = wallet,
                     offer = offers[wallet.id],
+                    logo = logos[wallet.id],
                     onLeftover = { onLeftover(wallet.id, it) },
                     minHeight = cardWidth / 1.7f,
                     openLabel = if (page == pager.currentPage) t("Buka laporan") else t("Pilih dompet ini"),
@@ -213,6 +214,7 @@ private fun SliderPosition(pager: PagerState, count: Int) {
 private fun WalletCard(
     wallet: WalletBudget,
     offer: LeftoverOffer?,
+    logo: ImageBitmap?,
     onLeftover: (add: Boolean) -> Unit,
     minHeight: Dp,
     openLabel: String,
@@ -220,7 +222,7 @@ private fun WalletCard(
     modifier: Modifier = Modifier,
 ) {
     val display = getWalletDisplay(wallet)
-    val face = walletFace(wallet.id)
+    val face = walletFace(wallet.id, wallet.wallet.color)
     val shape = RoundedCornerShape(Radius.group)
     val interaction = rememberPress()
     val focused by interaction.collectIsFocusedAsState()
@@ -253,6 +255,7 @@ private fun WalletCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                 ) {
+                    WalletLogo(wallet.wallet.icon, logo)
                     Text(
                         text = wallet.name,
                         modifier = Modifier.weight(1f),
@@ -381,15 +384,6 @@ private fun StatusBadgeOnCard(status: String) {
         Text("\u2197", style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = Color.White)
         Text(t("Keluar jatah"), style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
-}
-
-/** Six gradients, assigned by hashing the id so a wallet keeps its colour. */
-@Composable
-private fun walletFace(id: String): Pair<Color, Color> {
-    var hash = 0
-    for (character in id) hash = (hash * 31 + character.code) and 0x7FFFFFFF
-    val faces = AppTheme.colors.walletFaces
-    return faces[hash % faces.size]
 }
 
 private fun coverage(wallet: WalletBudget): String = when {

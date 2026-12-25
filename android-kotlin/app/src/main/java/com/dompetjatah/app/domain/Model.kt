@@ -50,6 +50,9 @@ data class Wallet(
     /** LEFTOVER_SHOW or LEFTOVER_OFF; null asks what to do with unspent allowance. */
     val leftoverMode: String? = null,
     val leftover: Leftover? = null,
+    /** "#RRGGBB" of its card, and the name of a built-in logo; null is automatic and none. */
+    val color: String? = null,
+    val icon: String? = null,
     val extra: Map<String, Any?> = emptyMap(),
 ) {
     fun toJson(): JSONObject {
@@ -63,13 +66,15 @@ data class Wallet(
         if (periods > 0) json.put("periods", periods) else json.remove("periods")
         if (mode != null) json.put("mode", mode) else json.remove("mode")
         if (leftoverMode != null) json.put("leftoverMode", leftoverMode)
+        if (color != null) json.put("color", color)
+        if (icon != null) json.put("icon", icon)
         if (leftover != null) json.put("leftover", JSONObject().put("from", leftover.from).put("added", JSONObject(leftover.added)))
         return json
     }
 
     companion object {
         fun fromJson(json: JSONObject): Wallet {
-            val known = setOf("id", "name", "amount", "dailyAllowance", "startDate", "periods", "mode", "leftoverMode", "leftover")
+            val known = setOf("id", "name", "amount", "dailyAllowance", "startDate", "periods", "mode", "leftoverMode", "leftover", "color", "icon")
             return Wallet(
                 id = json.optString("id").ifEmpty { newId() },
                 name = json.optString("name", "Dompet Utama"),
@@ -83,6 +88,8 @@ data class Wallet(
                 periods = json.optInt("periods", 0),
                 mode = if (json.has("mode") && !json.isNull("mode")) json.optString("mode") else null,
                 leftoverMode = json.optStringOrNull("leftoverMode"),
+                color = json.optStringOrNull("color"),
+                icon = json.optStringOrNull("icon"),
                 leftover = json.optJSONObject("leftover")?.takeIf { Dates.parseKey(it.optString("from")) != null }?.let { raw ->
                     val added = raw.optJSONObject("added") ?: JSONObject()
                     Leftover(raw.getString("from"), added.keys().asSequence().associateWith { added.optString(it) })

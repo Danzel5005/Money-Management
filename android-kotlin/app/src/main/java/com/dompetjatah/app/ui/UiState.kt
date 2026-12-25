@@ -7,6 +7,7 @@ import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.TYPE_TRANSFER
 import com.dompetjatah.app.domain.WalletsBudget
+import androidx.compose.ui.graphics.ImageBitmap
 import com.dompetjatah.app.ui.components.CustomNavIcon
 
 /** The four pages, in swipe order. */
@@ -150,6 +151,8 @@ data class UiState(
     val migrationFailed: String? = null,
     /** Decoded custom navigation icons; a page without one uses the built-in icon. */
     val navIcons: Map<View, CustomNavIcon> = emptyMap(),
+    /** Gallery pictures on wallet cards, by wallet id. */
+    val walletLogos: Map<String, ImageBitmap> = emptyMap(),
     val lock: LockUi = LockUi(),
     val backup: BackupUi = BackupUi(),
 ) {

@@ -48,6 +48,9 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
 - **Ekspor CSV** di Laporan: semua transaksi dalam satu berkas untuk Excel atau Google Sheets.
 
+- **Warna dan logo kartu dompet** saat menambah atau mengubah dompet: 12 warna, warna bebas,
+  12 logo, atau gambar dari galeri.
+
 ### Berubah
 
 - Pengingat jatah harian punya kalimat baru yang lebih santai, dengan angkanya di bawah.

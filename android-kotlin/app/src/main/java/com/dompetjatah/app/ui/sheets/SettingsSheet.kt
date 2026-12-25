@@ -52,6 +52,7 @@ import com.dompetjatah.app.ui.PinTask
 import com.dompetjatah.app.ui.Sheet
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.View
+import com.dompetjatah.app.ui.components.CardLookFields
 import com.dompetjatah.app.ui.components.CustomNavIcon
 import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.FormError
@@ -485,12 +486,16 @@ fun WalletFormSheet(
     onDismiss: () -> Unit,
     onSave: (name: String, amount: Long, dailyAllowance: Long?, edit: (Wallet) -> Wallet) -> Boolean,
     onReconcile: (String) -> Unit,
+    onPickLogo: (String) -> Unit,
+    onResetLogo: (String) -> Unit,
 ) {
     val colors = AppTheme.colors
     val wallet = sheet.editingId?.let { id -> ui.wallets.firstOrNull { it.id == id } }
     var name by rememberSaveable(sheet) { mutableStateOf(wallet?.name ?: "") }
     var amount by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(wallet?.amount ?: 0L)) }
     var allowance by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(wallet?.dailyAllowance ?: 0L)) }
+    var color by rememberSaveable(sheet) { mutableStateOf(wallet?.color ?: "") }
+    var icon by rememberSaveable(sheet) { mutableStateOf(wallet?.icon ?: "") }
     var leftoverMode by rememberSaveable(sheet) { mutableStateOf(wallet?.leftoverMode ?: "") }
     var error by rememberSaveable(sheet) { mutableStateOf("") }
 
@@ -519,6 +524,18 @@ fun WalletFormSheet(
         )
         Spacer(Modifier.height(Spacing.s1))
         SheetNote(t("Tanya: sisa jatah muncul di kartu dompet, dan kamu pilih disimpan atau ditambah ke hari ini."))
+        Spacer(Modifier.height(Spacing.s3))
+        CardLookFields(
+            id = wallet?.id.orEmpty(),
+            name = name,
+            color = color,
+            icon = icon,
+            image = wallet?.let { ui.walletLogos[it.id] },
+            onColor = { color = it },
+            onIcon = { icon = it },
+            onPickImage = wallet?.let { { onPickLogo(it.id) } },
+            onResetImage = { wallet?.let { onResetLogo(it.id) } },
+        )
         if (wallet != null) {
             Spacer(Modifier.height(Spacing.s3))
             SettingsActionButton(t("Cocokkan saldo"), { onReconcile(wallet.id) }, Modifier.fillMaxWidth())
@@ -535,7 +552,9 @@ fun WalletFormSheet(
                 val parsedAllowance = Money.parseInput(allowance)
                 if (!Money.isSafe(parsedAmount) || parsedAmount <= 0 || parsedAllowance < 0) {
                     error = t("Isi saldo awal lebih dari Rp0.")
-                } else if (!onSave(name, parsedAmount, parsedAllowance) { it.copy(leftoverMode = leftoverMode.ifEmpty { null }) }) {
+                } else if (!onSave(name, parsedAmount, parsedAllowance) {
+                        it.copy(leftoverMode = leftoverMode.ifEmpty { null }, color = color.ifEmpty { null }, icon = icon.ifEmpty { null })
+                    }) {
                     error = t("Penyimpanan gagal. Periksa ruang perangkat.")
                 }
             })
