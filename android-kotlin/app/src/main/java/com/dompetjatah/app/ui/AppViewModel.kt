@@ -51,6 +51,11 @@ import com.dompetjatah.app.domain.newId
 import com.dompetjatah.app.migration.LegacyLocalStorage
 import com.dompetjatah.app.native.PdfExporter
 import android.os.SystemClock
+import java.security.MessageDigest
+import com.dompetjatah.app.backup.AutoBackup
+import com.dompetjatah.app.backup.BackupKey
+import com.dompetjatah.app.backup.EncryptedBackup
+import com.dompetjatah.app.data.BackupPrefs
 import com.dompetjatah.app.data.LockPrefs
 import com.dompetjatah.app.data.LockRules
 import com.dompetjatah.app.native.BillReminder
@@ -83,6 +88,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val navIcons = NavIconStore(application, appearance)
     private val widgetPrefs = WidgetPrefs(application)
     private val lockPrefs = LockPrefs(application)
+    private val backupPrefs = BackupPrefs(application)
+    private var backingUp = false
     private var hiddenAt: Long? = null
 
     private val _ui = MutableStateFlow(
@@ -255,6 +262,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         syncNotifications()
         refreshAutoCapture()
+        autoBackup()
     }
 
     private fun budgetOf(state: AppState) = state.budget(Dates.now())
@@ -348,6 +356,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshToday() {
         refreshTodayIfNeeded()
         refreshAutoCapture()
+        if (_ui.value.ready) autoBackup()
     }
 
     private fun refreshTodayIfNeeded() {
@@ -1135,14 +1144,93 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun downloadBackup() {
         val context = getApplication<Application>()
-        val state = _ui.value.state
-        val json = Backup.serialize(state)
+        val json = backupText(Backup.serialize(_ui.value.state))
+        if (json == null) {
+            toast(t("Kunci cadangan tidak bisa dibuka lagi. Matikan lalu nyalakan lagi kata sandinya."), long = true)
+            return
+        }
         val file = PdfExporter.writeBackup(context, Backup.filename(), json)
         if (file == null) {
             toast(t("Cadangan tidak dapat disimpan."))
             return
         }
         saveToDownloads(file, "application/json", t("Cadangan tidak dapat disimpan. Periksa ruang perangkat."))
+    }
+
+    /** Locked when a password is set; null when that lock is broken, never a plain file instead. */
+    private fun backupText(plain: String): String? =
+        if (!backupPrefs.encrypted) plain else backupPrefs.key()?.let { EncryptedBackup.seal(plain, it) }
+
+    private fun publishBackup(failed: Boolean = _ui.value.backup.failed) = _ui.update {
+        it.copy(
+            backup = BackupUi(
+                schedule = backupPrefs.schedule,
+                lastDay = backupPrefs.lastDay,
+                encrypted = backupPrefs.encrypted,
+                failed = failed,
+                needsPermission = Downloads.needsPermission(getApplication()),
+            ),
+        )
+    }
+
+    /** Runs when the app opens: at most once per day or week, and only when something changed. */
+    fun autoBackup() {
+        publishBackup()
+        val state = repository.current()
+        val today = Dates.key(Dates.now())
+        // An empty app must not push good backups out of the seven.
+        if (backingUp || state.wallets.isEmpty() || _ui.value.backup.needsPermission || !AutoBackup.due(backupPrefs.schedule, backupPrefs.lastDay, today)) return
+        backingUp = true
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                val content = Backup.create(state).apply { remove("createdAt") }.toString()
+                val digest = MessageDigest.getInstance("SHA-256").digest(content.toByteArray()).joinToString("") { "%02x".format(it) }
+                if (digest == backupPrefs.lastContent) return@withContext true
+                val context = getApplication<Application>()
+                val file = backupText(Backup.serialize(state))?.let { PdfExporter.writeBackup(context, AutoBackup.filename(today), it) }
+                val name = file?.let { Downloads.save(context, it, "application/json") } ?: return@withContext false
+                android.util.Log.i("AutoBackup", "Saved $name")
+                backupPrefs.done(today, digest)
+                // Only after the new one is safe.
+                Downloads.pruneBackups(context)
+                true
+            }
+            backingUp = false
+            publishBackup(failed = !saved)
+        }
+    }
+
+    fun setBackupSchedule(schedule: String) {
+        backupPrefs.schedule = schedule
+        autoBackup()
+    }
+
+    fun setBackupPassword(password: String) {
+        _ui.update { it.copy(backup = it.backup.copy(working = true)) }
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.Default) { backupPrefs.setKey(BackupKey.from(password)) }
+            openSheet(Sheet.Backup)
+            toast(if (saved) t("Cadangan berikutnya dikunci kata sandi.") else t("Kata sandi tidak bisa disimpan di HP ini."))
+            autoBackup()
+        }
+    }
+
+    fun clearBackupPassword() {
+        backupPrefs.clearKey()
+        publishBackup()
+        toast(t("Cadangan berikutnya tanpa kata sandi."))
+    }
+
+    fun openLockedBackup(raw: String, password: String) {
+        val file = EncryptedBackup.read(raw) as? EncryptedBackup.File.Locked ?: return
+        _ui.update { it.copy(backup = it.backup.copy(working = true)) }
+        viewModelScope.launch {
+            val plain = withContext(Dispatchers.Default) { EncryptedBackup.open(file, password) }
+            publishBackup()
+            // Closed while it was working: the answer is not wanted any more.
+            if ((_ui.value.sheet as? Sheet.BackupPassword)?.raw != raw) return@launch
+            if (plain == null) toast(t("Kata sandi salah atau berkasnya rusak.")) else chooseBackup(plain)
+        }
     }
 
     private fun saveToDownloads(file: java.io.File, mime: String, failed: String) {
@@ -1154,6 +1242,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Validates the file, then asks for confirmation. Restore only writes on confirm. */
     fun chooseBackup(raw: String) {
+        when (EncryptedBackup.read(raw)) {
+            is EncryptedBackup.File.Locked -> return openSheet(Sheet.BackupPassword(raw))
+            is EncryptedBackup.File.Damaged -> return toast(t("Berkas cadangan ini rusak."))
+            is EncryptedBackup.File.Plain -> Unit
+        }
         when (val parsed = Backup.parse(raw)) {
             is Backup.ParseResult.Error -> toast(parsed.message)
             is Backup.ParseResult.Ok -> confirm(

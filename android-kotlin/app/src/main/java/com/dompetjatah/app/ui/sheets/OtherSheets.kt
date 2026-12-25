@@ -56,6 +56,14 @@ import com.dompetjatah.app.domain.DEFAULT_GREETING_FOOTER
 import com.dompetjatah.app.domain.DEFAULT_GREETING_HEADER
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
+import com.dompetjatah.app.backup.BACKUP_DAILY
+import com.dompetjatah.app.backup.BACKUP_OFF
+import com.dompetjatah.app.backup.BACKUP_WEEKLY
+import com.dompetjatah.app.native.Downloads
+import com.dompetjatah.app.ui.BackupUi
+import com.dompetjatah.app.ui.components.FormError
+import com.dompetjatah.app.ui.components.SegmentedChoice
+import com.dompetjatah.app.ui.components.SelectOption
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.AutoCaptureUi
 import com.dompetjatah.app.ui.CAPTURE_PROVIDERS
@@ -212,6 +220,9 @@ fun BackupSheet(
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
     onPickFile: () -> Unit,
+    backup: BackupUi,
+    onSchedule: (String) -> Unit,
+    onPassword: () -> Unit,
 ) {
     val colors = AppTheme.colors
     val summary = Backup.summary(state)
@@ -223,6 +234,37 @@ fun BackupSheet(
     }
 
     SheetScaffold(t("Cadangan catatan"), onDismiss = onDismiss) {
+        SheetSection(t("Cadangan otomatis")) {
+            SegmentedChoice(
+                options = listOf(
+                    SelectOption(BACKUP_DAILY, t("Harian")),
+                    SelectOption(BACKUP_WEEKLY, t("Mingguan")),
+                    SelectOption(BACKUP_OFF, t("Mati")),
+                ),
+                selected = backup.schedule,
+                onSelect = onSchedule,
+            )
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote(
+                when {
+                    backup.schedule == BACKUP_OFF -> t("Cadangan hanya dibuat saat kamu menyimpannya sendiri.")
+                    backup.needsPermission -> t("Belum berjalan karena izin penyimpanan belum diberikan.")
+                    backup.failed -> t("Cadangan otomatis terakhir gagal disimpan. Periksa ruang perangkat. Cadangan lama tetap ada.")
+                    else -> t("Dibuat saat aplikasi dibuka kalau ada perubahan. 7 berkas terbaru disimpan di Download/{0}.", Downloads.FOLDER)
+                },
+            )
+            Dates.parseKey(backup.lastDay.orEmpty())?.let { SheetNote(t("Terakhir: {0}", Dates.long(it))) }
+            if (backup.needsPermission && backup.schedule != BACKUP_OFF) {
+                Spacer(Modifier.height(Spacing.s2))
+                SettingsActionButton(t("Izinkan penyimpanan"), { onSchedule(backup.schedule) }, Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(Spacing.s2))
+            SwitchRow(t("Kunci dengan kata sandi"), backup.encrypted, onPassword)
+            SheetNote(
+                if (backup.encrypted) t("Berlaku untuk cadangan otomatis dan manual. Berkas yang dibuat sebelumnya tidak ikut terkunci.")
+                else t("Berkas cadangan bisa dibaca siapa saja yang membukanya. Kata sandi menguncinya."),
+            )
+        }
         SheetSection(t("Isi cadangan")) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Jumlah catatan"), modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text3)
@@ -674,5 +716,54 @@ private fun CaptureActivityLine(row: CaptureActivityRow, now: Long) {
             Text(row.timeLabel(now), style = AppTheme.typography.foot, color = colors.text4)
         }
         Text(row.outcome, style = AppTheme.typography.foot, color = colors.text2)
+    }
+}
+
+/** Makes the backup password, or asks for it when the chosen file is locked. */
+@Composable
+fun BackupPasswordSheet(sheet: Sheet.BackupPassword, working: Boolean, onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
+    val creating = sheet.raw == null
+    // Plain remember: a password must not end up in saved state.
+    var password by remember(sheet) { mutableStateOf("") }
+    var repeated by remember(sheet) { mutableStateOf("") }
+    var error by remember(sheet) { mutableStateOf("") }
+    SheetScaffold(if (creating) t("Kata sandi cadangan") else t("Buka cadangan"), onDismiss = onDismiss) {
+        SheetNote(
+            if (creating) t("Kata sandi yang lupa tidak bisa dipulihkan. Tanpa kata sandi ini, berkas cadangan tidak bisa dibuka oleh siapa pun, termasuk kamu. Simpan di tempat aman.")
+            else t("Berkas ini dikunci. Masukkan kata sandi yang dipakai saat membuatnya."),
+        )
+        Spacer(Modifier.height(Spacing.s3))
+        FieldLabel(t("Kata sandi"))
+        Spacer(Modifier.height(Spacing.s1))
+        AppTextField(password, { password = it; error = "" }, maxLength = 128, label = t("Kata sandi"), password = true)
+        if (creating) {
+            Spacer(Modifier.height(Spacing.s3))
+            FieldLabel(t("Ulangi kata sandi"))
+            Spacer(Modifier.height(Spacing.s1))
+            AppTextField(repeated, { repeated = it; error = "" }, maxLength = 128, label = t("Ulangi kata sandi"), password = true)
+        }
+        Spacer(Modifier.height(Spacing.s2))
+        FormError(error)
+        Spacer(Modifier.height(Spacing.s2))
+        SheetActions {
+            OutlineButton(t("Batal"), onDismiss, Modifier.weight(1f))
+            Spacer(Modifier.size(Spacing.s2))
+            PrimaryButton(
+                when {
+                    working -> t("Sebentar…")
+                    creating -> t("Simpan")
+                    else -> t("Buka")
+                },
+                {
+                    when {
+                        creating && password.length < 8 -> error = t("Kata sandi minimal 8 karakter.")
+                        creating && password != repeated -> error = t("Kata sandinya tidak sama.")
+                        else -> onSubmit(password)
+                    }
+                },
+                Modifier.weight(1f),
+                enabled = !working && password.isNotEmpty(),
+            )
+        }
     }
 }

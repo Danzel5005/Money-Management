@@ -96,6 +96,8 @@ import com.dompetjatah.app.ui.screens.InboxScreen
 import com.dompetjatah.app.ui.screens.ReportsScreen
 import com.dompetjatah.app.ui.screens.SetupScreen
 import com.dompetjatah.app.ui.sheets.AutoCaptureSettingsSheet
+import com.dompetjatah.app.ui.sheets.BackupPasswordSheet
+import com.dompetjatah.app.backup.BACKUP_OFF
 import com.dompetjatah.app.ui.sheets.BackupSheet
 import com.dompetjatah.app.ui.sheets.BillDetailSheet
 import com.dompetjatah.app.ui.sheets.BillFormSheet
@@ -338,7 +340,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
     // Pages skip recomposition while only sheets, toasts or pickers change.
     val candidate = ui.copy(
         view = View.Home, sheet = null, sheetVisible = false, overSheet = null, overVisible = false, toast = null,
-        timePicker = null, addTimeDraft = "", navIcons = emptyMap(), lock = LockUi(),
+        timePicker = null, addTimeDraft = "", navIcons = emptyMap(), lock = LockUi(), backup = BackupUi(),
     )
     val pageUi = remember(candidate) { candidate }
 
@@ -949,6 +951,18 @@ private fun SheetContent(
             onDismiss = viewModel::closeSheet,
             onDownload = { saveFile(viewModel::downloadBackup) },
             onPickFile = { pickBackup(arrayOf("application/json")) },
+            backup = ui.backup,
+            onSchedule = { schedule ->
+                // Turning it off needs no storage access.
+                if (schedule == BACKUP_OFF) viewModel.setBackupSchedule(schedule) else saveFile { viewModel.setBackupSchedule(schedule) }
+            },
+            onPassword = { if (ui.backup.encrypted) viewModel.clearBackupPassword() else viewModel.openSheet(Sheet.BackupPassword()) },
+        )
+        is Sheet.BackupPassword -> BackupPasswordSheet(
+            sheet = sheet,
+            working = ui.backup.working,
+            onDismiss = { viewModel.openSheet(Sheet.Backup) },
+            onSubmit = { password -> sheet.raw?.let { viewModel.openLockedBackup(it, password) } ?: viewModel.setBackupPassword(password) },
         )
         is Sheet.AutoCaptureSettings -> AutoCaptureSettingsSheet(
             auto = ui.autoCapture,

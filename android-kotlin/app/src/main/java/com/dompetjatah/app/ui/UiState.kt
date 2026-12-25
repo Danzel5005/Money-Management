@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui
 
+import com.dompetjatah.app.backup.BACKUP_DAILY
 import com.dompetjatah.app.t
 import com.dompetjatah.app.autocapture.ListenerHealth
 import com.dompetjatah.app.domain.AppState
@@ -60,6 +61,9 @@ sealed class Sheet {
     data object ParserTest : Sheet()
     data object BugReport : Sheet()
     data object Trash : Sheet()
+
+    /** Makes the backup password, or asks for the one that opens [raw]. */
+    data class BackupPassword(val raw: String? = null) : Sheet()
     data class Reconcile(val walletId: String) : Sheet()
     data class Confirmation(
         val title: String,
@@ -135,6 +139,7 @@ data class UiState(
     /** Decoded custom navigation icons; a page without one uses the built-in icon. */
     val navIcons: Map<View, CustomNavIcon> = emptyMap(),
     val lock: LockUi = LockUi(),
+    val backup: BackupUi = BackupUi(),
 ) {
     val wallets: List<com.dompetjatah.app.domain.Wallet> get() = state.wallets
     val expenses: List<com.dompetjatah.app.domain.Entry> get() = state.expenses
@@ -142,6 +147,18 @@ data class UiState(
     val fontScale: Float
         get() = (com.dompetjatah.app.data.AppearancePrefs.FONT_SCALES[font] ?: 1.0).toFloat()
 }
+
+data class BackupUi(
+    val schedule: String = BACKUP_DAILY,
+    val lastDay: String? = null,
+    val encrypted: Boolean = false,
+    /** The last automatic backup could not be written. */
+    val failed: Boolean = false,
+    /** Android 9 and older: nothing is written until the user allows it. */
+    val needsPermission: Boolean = false,
+    /** Making a key from a password takes a moment. */
+    val working: Boolean = false,
+)
 
 /** What the PIN screen is up for. */
 sealed class PinTask {

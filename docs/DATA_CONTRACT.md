@@ -196,7 +196,13 @@ raw bytes are never overwritten by the failure path.
 - Unknown keys are preserved on import and re-exported.
 - Validation order and error strings are copied verbatim, including
   "Berkas cadangan dari versi aplikasi yang lebih baru." for `version > 1`.
-- `version` stays `1`. Theme, text size and auto-capture data are **not** in the
+- A backup locked with a password (2.3.0) is `{ "app": "dompet-jatah", "version": 2, "kdf":
+  "PBKDF2-HMAC-SHA256", "iterations", "salt", "cipher": "AES-256-GCM", "iv", "data" }`. `data`
+  is the whole version 1 file, encrypted; `salt`, `iv` and `data` are Base64. Version 1
+  readers refuse it with the message above and change nothing.
+- Automatic backups are named `dompet-den-otomatis-YYYY-MM-DD.json`; only files with that
+  name are ever removed by the app, and the newest seven stay.
+- `version` of a plain backup stays `1`. Theme, text size and auto-capture data are **not** in the
   file; adding them would change the contract and needs sign-off.
 
 Verified both ways:

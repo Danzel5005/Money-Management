@@ -30,6 +30,11 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
   Lupa PIN bisa dibuat ulang lewat kunci layar HP, tanpa menghapus data. Di Android 12 ke
   bawah, tangkapan layar tidak bisa dibuat selama kunci menyala.
 
+- **Cadangan otomatis** harian atau mingguan di `Download/Dompet DEN`. Tujuh berkas
+  terbaru disimpan. Cadangan yang kamu buat sendiri tidak pernah dihapus aplikasi.
+- Cadangan bisa **dikunci dengan kata sandi**. Kata sandi yang lupa tidak bisa dipulihkan,
+  dan berkasnya tidak bisa dibuka di versi 2.2.0.
+
 ### Berubah
 
 - Pengingat jatah harian punya kalimat baru yang lebih santai, dengan angkanya di bawah.

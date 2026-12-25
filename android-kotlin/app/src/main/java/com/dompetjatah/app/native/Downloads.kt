@@ -1,6 +1,7 @@
 package com.dompetjatah.app.native
 
 import android.Manifest
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
@@ -10,6 +11,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
+import com.dompetjatah.app.backup.AutoBackup
 import java.io.File
 import java.io.IOException
 
@@ -64,14 +66,38 @@ object Downloads {
         return nameOf(context, uri) ?: source.name
     }
 
+    /** Removes automatic backups beyond the newest seven. Only this app's own files are visible to it. */
+    fun pruneBackups(context: Context) {
+        runCatching {
+            if (Build.VERSION.SDK_INT < 29) {
+                val names = legacyFolder().list().orEmpty().toList()
+                AutoBackup.expired(names).forEach { File(legacyFolder(), it).delete() }
+                return
+            }
+            val files = HashMap<String, Uri>()
+            context.contentResolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+                arrayOf("${Environment.DIRECTORY_DOWNLOADS}/$FOLDER/"),
+                null,
+            )?.use {
+                while (it.moveToNext()) files[it.getString(1)] = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, it.getLong(0))
+            }
+            AutoBackup.expired(files.keys.toList()).forEach { context.contentResolver.delete(files.getValue(it), null, null) }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyFolder() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER)
+
     private fun nameOf(context: Context, uri: Uri): String? =
         context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }
 
-    @Suppress("DEPRECATION")
     private fun saveToFolder(context: Context, source: File, mime: String): String {
-        val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER)
+        val folder = legacyFolder()
         folder.mkdirs()
         val target = freeName(folder, source.name)
         try {

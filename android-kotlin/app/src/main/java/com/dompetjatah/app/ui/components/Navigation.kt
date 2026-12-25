@@ -190,6 +190,7 @@ fun AppTextField(
     maxLength: Int = Int.MAX_VALUE,
     /** What a screen reader calls the field; the visible label is a separate text above it. */
     label: String = "",
+    password: Boolean = false,
 ) {
     val colors = AppTheme.colors
     val interaction = rememberPress()
@@ -200,7 +201,11 @@ fun AppTextField(
         singleLine = singleLine,
         textStyle = AppTheme.typography.body.copy(color = colors.ink),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.green),
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = if (password) androidx.compose.ui.text.input.KeyboardType.Password else keyboardType,
+        ),
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation()
+        else androidx.compose.ui.text.input.VisualTransformation.None,
         interactionSource = interaction,
         modifier = modifier
             .fillMaxWidth()
