@@ -173,7 +173,7 @@ raw bytes are never overwritten by the failure path.
 - Field names and types are identical to the reference.
 - Unknown keys are preserved on import and re-exported.
 - Validation order and error strings are copied verbatim, including
-  "File backup dari versi aplikasi yang lebih baru." for `version > 1`.
+  "Berkas cadangan dari versi aplikasi yang lebih baru." for `version > 1`.
 - `version` stays `1`. Theme, text size and auto-capture data are **not** in the
   file; adding them would change the contract and needs sign-off.
 

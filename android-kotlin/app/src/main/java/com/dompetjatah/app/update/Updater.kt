@@ -1,5 +1,6 @@
 package com.dompetjatah.app.update
 
+import com.dompetjatah.app.t
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -44,9 +45,9 @@ internal fun afterFailure(state: UpdateState, error: IOException): UpdateState =
     error is HttpError && error.code == HttpURLConnection.HTTP_NOT_FOUND && state.status == UpdateStatus.Checking ->
         state.copy(status = UpdateStatus.NotPublished, version = null, error = null)
     error is HttpError ->
-        state.copy(status = UpdateStatus.Error, error = "GitHub sedang bermasalah (kode ${error.code}). Coba lagi nanti.", percent = 0)
+        state.copy(status = UpdateStatus.Error, error = t("GitHub sedang bermasalah (kode {0}). Coba lagi nanti.", error.code), percent = 0)
     else ->
-        state.copy(status = UpdateStatus.Error, error = "Pembaruan belum bisa diperiksa atau diunduh. Periksa koneksi internet, lalu coba lagi.", percent = 0)
+        state.copy(status = UpdateStatus.Error, error = t("Pembaruan belum bisa diperiksa atau diunduh. Periksa koneksi internet, lalu coba lagi."), percent = 0)
 }
 
 /**
@@ -148,10 +149,10 @@ object Updater {
             abandon(installer, id)
             // Cache cleared by the phone, or no room left: the next check downloads again.
             apk = null
-            fail("Pembaruan tidak bisa disiapkan. Periksa ruang penyimpanan, lalu cek lagi.")
+            fail(t("Pembaruan tidak bisa disiapkan. Periksa ruang penyimpanan, lalu cek lagi."))
         } catch (_: SecurityException) {
             abandon(installer, id)
-            fail("Android tidak mengizinkan pemasangan ini.")
+            fail(t("Android tidak mengizinkan pemasangan ini."))
         }
     }
 

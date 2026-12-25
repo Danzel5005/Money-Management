@@ -1,5 +1,6 @@
 package com.dompetjatah.app.native
 
+import com.dompetjatah.app.t
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -72,7 +73,7 @@ class BillReminder : BroadcastReceiver() {
             if (!DailyAlarmReceiver.notificationsAllowed(context)) return
             if (Build.VERSION.SDK_INT >= 26) {
                 manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL, "Pengingat tagihan", NotificationManager.IMPORTANCE_DEFAULT),
+                    NotificationChannel(CHANNEL, t("Pengingat tagihan"), NotificationManager.IMPORTANCE_DEFAULT),
                 )
             }
             val open = PendingIntent.getActivity(

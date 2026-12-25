@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.screens
 
+import com.dompetjatah.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,42 +83,42 @@ fun SetupScreen(
         }
         Spacer(Modifier.height(Spacing.s8))
         PageHeading(
-            "Buat dompet pertamamu",
-            "Isi saldo yang kamu punya sekarang. Dari situ aplikasi menghitung jatah harian dan berapa hari uangmu cukup.",
+            t("Buat dompet pertamamu"),
+            t("Isi saldo yang kamu punya sekarang. Dari situ aplikasi menghitung jatah harian dan berapa hari uangmu cukup."),
         )
         Spacer(Modifier.height(Spacing.s2))
 
-        FieldLabel("Nama dompet")
+        FieldLabel(t("Nama dompet"))
         Spacer(Modifier.height(Spacing.s1))
-        AppTextField(name, { name = it }, maxLength = 32, label = "Nama dompet")
+        AppTextField(name, { name = it }, maxLength = 32, label = t("Nama dompet"))
         Spacer(Modifier.height(Spacing.s3))
 
-        FieldLabel("Saldo awal")
+        FieldLabel(t("Saldo awal"))
         Spacer(Modifier.height(Spacing.s1))
         MoneyField(
             value = amount,
             onValueChange = { amount = Money.formatInput(it); error = "" },
             placeholder = "3.000.000",
-            label = "Saldo awal",
+            label = t("Saldo awal"),
         )
         Spacer(Modifier.height(Spacing.s3))
 
-        FieldLabel("Jatah harian", optional = "(opsional)")
+        FieldLabel(t("Jatah harian"), optional = t("(opsional)"))
         Spacer(Modifier.height(Spacing.s1))
         MoneyField(
             value = allowance,
             onValueChange = { allowance = Money.formatInput(it); error = "" },
             placeholder = "100.000",
-            label = "Jatah harian, opsional",
+            label = t("Jatah harian, opsional"),
         )
         Spacer(Modifier.height(Spacing.s2))
         FormError(error)
         Spacer(Modifier.height(Spacing.s2))
-        PrimaryButton("Buat dompet", onClick = {
+        PrimaryButton(t("Buat dompet"), onClick = {
             val parsedAmount = Money.parseInput(amount)
             val parsedAllowance = if (allowance.isBlank()) 0L else Money.parseInput(allowance)
             if (!Money.isSafe(parsedAmount) || parsedAmount <= 0 || parsedAllowance < 0) {
-                error = "Isi saldo awal lebih dari Rp0."
+                error = t("Isi saldo awal lebih dari Rp0.")
                 return@PrimaryButton
             }
             keyboard?.hide()
@@ -125,7 +126,7 @@ fun SetupScreen(
         })
         Spacer(Modifier.height(Spacing.s4))
         Text(
-            "Disimpan di perangkatmu, tanpa perlu akun.",
+            t("Disimpan di perangkatmu, tanpa perlu akun."),
             modifier = Modifier.fillMaxWidth(),
             style = AppTheme.typography.foot,
             color = colors.text4,

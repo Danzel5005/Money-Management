@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui
 
+import com.dompetjatah.app.t
 import com.dompetjatah.app.autocapture.ListenerHealth
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Entry
@@ -8,12 +9,14 @@ import com.dompetjatah.app.domain.WalletsBudget
 import com.dompetjatah.app.ui.components.CustomNavIcon
 
 /** The four pages, in swipe order. */
-enum class View(val title: String, val icon: AppIcon) {
+enum class View(private val label: String, val icon: AppIcon) {
     Home("Beranda", AppIcon.Home),
     Inbox("Konfirmasi", AppIcon.Bell),
     Calendar("Kalender", AppIcon.Calendar),
     Reports("Laporan", AppIcon.Chart),
     ;
+
+    val title: String get() = t(label)
 
     /** File and preference name of this page's custom icon. */
     val iconKey: String get() = name.lowercase(java.util.Locale.ROOT)
@@ -169,12 +172,12 @@ data class PendingCaptureRow(
 ) {
     fun provider(): CaptureProvider =
         CAPTURE_PROVIDERS.firstOrNull { it.packageName == sourcePackage }
-            ?: CaptureProvider(sourcePackage, "Aplikasi", "?", "lain")
+            ?: CaptureProvider(sourcePackage, t("Aplikasi"), "?", "lain")
 
     fun confidenceLabel(): String = when {
-        confidence >= 80 -> "Yakin"
-        confidence >= 60 -> "Cukup yakin"
-        else -> "Perlu dicek"
+        confidence >= 80 -> t("Yakin")
+        confidence >= 60 -> t("Cukup yakin")
+        else -> t("Perlu dicek")
     }
 
     fun dayKey(): String = com.dompetjatah.app.domain.Dates.key(
@@ -221,8 +224,8 @@ object InboxRules {
             Group(
                 key = key,
                 label = when (key) {
-                    today -> "Hari ini"
-                    yesterday -> "Kemarin"
+                    today -> t("Hari ini")
+                    yesterday -> t("Kemarin")
                     else -> com.dompetjatah.app.domain.Dates.run { parseKey(key)?.let(::full) } ?: key
                 },
                 items = buckets[key]!!.sortedByDescending { it.postedAt },

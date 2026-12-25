@@ -85,14 +85,14 @@ public class DailyAlarmReceiver extends BroadcastReceiver {
                 long remaining = allowance - spentToday;
                 // Saldo lebih kecil dari sisa jatah: tampilkan saldo dan tandai Habis (biru di UI).
                 boolean limited = balance < remaining;
-                names.add(wallet.optString("name", "Dompet"));
-                values.add(rupiah(limited ? balance : remaining) + (limited ? " (Habis)" : ""));
+                names.add(wallet.optString("name", Text.t("Dompet")));
+                values.add(rupiah(limited ? balance : remaining) + (limited ? Text.t(" (Habis)") : ""));
                 if (spentToday > allowance) over = true;
             }
         } catch (Exception ignored) {
             // Snapshot lama/tidak terbaca: notifikasi tetap dikirim dengan data seadanya.
         }
-        if (names.isEmpty()) return new NotificationContent("Jatah hari ini (aman)!", "Belum ada dompet", "");
+        if (names.isEmpty()) return new NotificationContent(Text.t("Jatah hari ini (aman)!"), Text.t("Belum ada dompet"), "");
         return new NotificationContent(
             "Jatah hari ini (" + (over ? "lebih" : "aman") + ")!",
             String.join(" | ", names),
@@ -102,8 +102,8 @@ public class DailyAlarmReceiver extends BroadcastReceiver {
 
     public static void ensureChannel(Context context) {
         if (Build.VERSION.SDK_INT < 26) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Pengingat jatah harian", NotificationManager.IMPORTANCE_DEFAULT);
-        channel.setDescription("Status jatah harian dompet");
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, Text.t("Pengingat jatah harian"), NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setDescription(Text.t("Status jatah harian dompet"));
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager != null) manager.createNotificationChannel(channel);
     }

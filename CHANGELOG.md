@@ -4,6 +4,17 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
 ## Belum dirilis
 
+### Baru
+
+- Bahasa Inggris. Pilih di **Atur > Tampilan > Bahasa**. Pengingat, widget, dan PDF ikut
+  berganti. Bawaannya tetap Indonesia, dan catatanmu tidak berubah.
+
+### Berubah
+
+- Teks Indonesia dirapikan supaya tidak bercampur: "Backup" jadi "Cadangan", "Edit" jadi
+  "Ubah", "Default" jadi "Bawaan", "Reset" jadi "Atur ulang". Berkas cadangan lama tetap
+  bisa dipulihkan.
+
 ### Diperbaiki
 
 - "Cukup N hari lagi" tidak lagi turun sehari kalau belanjamu masih sesuai jatah. Yang

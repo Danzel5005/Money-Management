@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.sheets
 
+import com.dompetjatah.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,12 +55,12 @@ fun DeleteWalletSheet(
     val haptic = rememberHaptic()
     val matches = typed.trim().equals(wallet.name.trim(), ignoreCase = true)
 
-    SheetScaffold(title = "Hapus ${wallet.name}?", onDismiss = onDismiss, centered = true) {
+    SheetScaffold(title = t("Hapus {0}?", wallet.name), onDismiss = onDismiss, centered = true) {
         Text(
             if (removal.isLast) {
-                "Ini dompet terakhirmu. Setelah dihapus, kamu mulai lagi dari membuat dompet baru."
+                t("Ini dompet terakhirmu. Setelah dihapus, kamu mulai lagi dari membuat dompet baru.")
             } else {
-                "Saldo dan catatan dompet ini ikut terhapus. Total saldomu menjadi ${Money.rupiah(removal.totalAfter)}."
+                t("Saldo dan catatan dompet ini ikut terhapus. Total saldomu menjadi {0}.", Money.rupiah(removal.totalAfter))
             },
             style = AppTheme.typography.sub,
             color = colors.text2,
@@ -73,41 +74,41 @@ fun DeleteWalletSheet(
                 .padding(Spacing.s3),
             verticalArrangement = Arrangement.spacedBy(Spacing.s2),
         ) {
-            LossRow("Saldo", Money.rupiah(removal.balance), strong = true)
-            LossRow("Pengeluaran", "${removal.expenses} catatan")
-            LossRow("Pemasukan", "${removal.incomes} catatan")
+            LossRow(t("Saldo"), Money.rupiah(removal.balance), strong = true)
+            LossRow(t("Pengeluaran"), t("{0} catatan", removal.expenses))
+            LossRow(t("Pemasukan"), t("{0} catatan", removal.incomes))
         }
         if (removal.keptTransfers > 0) {
             Spacer(Modifier.height(Spacing.s2))
             SheetNote(
-                "${removal.keptTransfers} transfer dengan dompet lain tetap disimpan supaya saldo dompet itu tidak berubah.",
+                t("{0} transfer dengan dompet lain tetap disimpan supaya saldo dompet itu tidak berubah.", removal.keptTransfers),
             )
         }
         Spacer(Modifier.height(Spacing.s4))
-        FieldLabel("Ketik \u201C${wallet.name}\u201D untuk menghapus")
+        FieldLabel(t("Ketik \u201C{0}\u201D untuk menghapus", wallet.name))
         Spacer(Modifier.height(Spacing.s1))
         AppTextField(
             value = typed,
             onValueChange = { typed = it; error = "" },
-            label = "Ketik nama dompet ${wallet.name} untuk menghapus",
+            label = t("Ketik nama dompet {0} untuk menghapus", wallet.name),
         )
         Spacer(Modifier.height(Spacing.s2))
-        SheetNote("Tidak bisa dibatalkan setelah dihapus.")
+        SheetNote(t("Tidak bisa dibatalkan setelah dihapus."))
         if (error.isNotEmpty()) {
             Spacer(Modifier.height(Spacing.s2))
             FormError(error)
         }
         Spacer(Modifier.height(Spacing.s3))
         SheetActions {
-            OutlineButton("Batal", onDismiss, Modifier.weight(1f))
+            OutlineButton(t("Batal"), onDismiss, Modifier.weight(1f))
             DangerButton(
-                "Hapus",
+                t("Hapus"),
                 modifier = Modifier.weight(1f),
                 filled = true,
                 enabled = matches,
                 onClick = {
                     haptic.performHapticFeedback(Haptic.confirm)
-                    if (!onDelete()) error ="Dompet belum terhapus karena penyimpanan gagal. Periksa ruang perangkat, lalu coba lagi."
+                    if (!onDelete()) error =t("Dompet belum terhapus karena penyimpanan gagal. Periksa ruang perangkat, lalu coba lagi.")
                 },
             )
         }

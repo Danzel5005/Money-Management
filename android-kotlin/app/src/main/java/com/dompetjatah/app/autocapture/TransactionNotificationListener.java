@@ -1,5 +1,6 @@
 package com.dompetjatah.app.autocapture;
 
+import com.dompetjatah.app.Text;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -226,7 +227,7 @@ public class TransactionNotificationListener extends NotificationListenerService
      */
     private static void showCaptureNotification(Context context, PendingTransaction capture) {
         String transactionType = ParsedTransaction.TYPE_INCOME.equals(capture.type)
-                ? "Pemasukan" : "Pengeluaran";
+                ? Text.t("Pemasukan") : Text.t("Pengeluaran");
         String amount = "Rp" + NumberFormat.getNumberInstance(new Locale("id", "ID"))
                 .format(capture.amount);
         String merchant = capture.merchant == null || capture.merchant.trim().isEmpty()
@@ -235,15 +236,15 @@ public class TransactionNotificationListener extends NotificationListenerService
                 transactionType + " · "
                         + (ParsedTransaction.TYPE_INCOME.equals(capture.type) ? "+" : "") + amount,
                 merchant + " · " + ParserRegistry.labelFor(capture.sourcePackage)
-                        + ". Menunggu konfirmasi.",
+                        + Text.t(". Menunggu konfirmasi."),
                 capture.possibleDuplicate);
     }
 
     /** One alert for everything catch-up found, instead of one per transaction. */
     private static void showCatchUpSummary(Context context, int count) {
         notifyInbox(context, CATCH_UP_NOTIFICATION_ID,
-                count + " transaksi baru",
-                "Tercatat dari notifikasi yang belum sempat dibaca. Menunggu konfirmasi.",
+                count + Text.t(" transaksi baru"),
+                Text.t("Tercatat dari notifikasi yang belum sempat dibaca. Menunggu konfirmasi."),
                 false);
     }
 
@@ -261,16 +262,16 @@ public class TransactionNotificationListener extends NotificationListenerService
 
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(
-                    CAPTURE_CHANNEL_ID, "Transaksi auto-catat",
+                    CAPTURE_CHANNEL_ID, Text.t("Transaksi auto-catat"),
                     NotificationManager.IMPORTANCE_DEFAULT);
-            channel.setDescription("Transaksi baru yang menunggu konfirmasi Anda");
+            channel.setDescription(Text.t("Transaksi baru yang menunggu konfirmasimu"));
             channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
             manager.createNotificationChannel(channel);
 
             NotificationChannel silentChannel = new NotificationChannel(
-                    SILENT_CAPTURE_CHANNEL_ID, "Kemungkinan transaksi ganda",
+                    SILENT_CAPTURE_CHANNEL_ID, Text.t("Kemungkinan transaksi ganda"),
                     NotificationManager.IMPORTANCE_LOW);
-            silentChannel.setDescription("Transaksi yang mungkin tercatat dari aplikasi lain");
+            silentChannel.setDescription(Text.t("Transaksi yang mungkin tercatat dari aplikasi lain"));
             silentChannel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
             silentChannel.setSound(null, null);
             silentChannel.enableVibration(false);

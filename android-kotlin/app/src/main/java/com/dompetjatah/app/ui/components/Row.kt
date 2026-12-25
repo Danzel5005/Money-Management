@@ -1,5 +1,7 @@
 package com.dompetjatah.app.ui.components
 
+import com.dompetjatah.app.categoryLabel
+import com.dompetjatah.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -113,21 +115,21 @@ fun ExpenseRow(
                     append(dateLabel)
                     append(" \u00B7 Transfer")
                     if (note != null) append(" \u00B7 $note")
-                    if ((entry.fee ?: 0L) > 0) append(" \u00B7 Biaya ${Money.rupiah(entry.fee!!)}")
+                    if ((entry.fee ?: 0L) > 0) append(t(" \u00B7 Biaya {0}", Money.rupiah(entry.fee!!)))
                 }
                 if (stacked) amount()
                 Spacer(Modifier.size(Spacing.s1))
                 Text(meta, style = typography.foot, color = colors.text3, maxLines = META_LINES, overflow = TextOverflow.Ellipsis)
             }
             if (!stacked) amount()
-            EditAffordance("Edit transfer") { onEdit(entry.id) }
+            EditAffordance(t("Ubah transfer")) { onEdit(entry.id) }
             return@Row
         }
 
-        val walletName = wallets.firstOrNull { it.id == entry.walletId }?.name ?: "Dompet"
+        val walletName = wallets.firstOrNull { it.id == entry.walletId }?.name ?: t("Dompet")
         val category = entry.category ?: "Lainnya"
         MarkCell(
-            label = category.take(1).uppercase(),
+            label = categoryLabel(category).take(1).uppercase(),
             icon = null,
             ink = categoryInk(category),
             background = categoryTint(category),
@@ -135,7 +137,7 @@ fun ExpenseRow(
         )
         Column(Modifier.weight(1f)) {
             Text(
-                text = category,
+                text = categoryLabel(category),
                 style = typography.body,
                 fontWeight = FontWeight.Medium,
                 color = colors.ink,
@@ -153,7 +155,7 @@ fun ExpenseRow(
             Text(meta, style = typography.foot, color = colors.text3, maxLines = META_LINES, overflow = TextOverflow.Ellipsis)
         }
         if (!stacked) amount()
-        EditAffordance("Edit transaksi") { onEdit(entry.id) }
+        EditAffordance(t("Ubah transaksi")) { onEdit(entry.id) }
     }
     }
 }
@@ -162,7 +164,7 @@ fun ExpenseRow(
 private const val META_LINES = 3
 
 /** The other side of a transfer whose wallet is gone; the transfer itself is kept. */
-const val DELETED_WALLET = "Dompet dihapus"
+val DELETED_WALLET get() = t("Dompet dihapus")
 
 /** Below this row width (at 1x font) the amount gets its own line. */
 private val NARROW_ROW = 290.dp

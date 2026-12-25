@@ -92,7 +92,7 @@ class BackupTest {
         assertTrue((wrongApp as Backup.ParseResult.Error).message.isNotEmpty())
 
         val newer = Backup.parse(Backup.create(sampleState()).put("version", 2).toString())
-        assertEquals("File backup dari versi aplikasi yang lebih baru.", (newer as Backup.ParseResult.Error).message)
+        assertEquals("Berkas cadangan dari versi aplikasi yang lebih baru.", (newer as Backup.ParseResult.Error).message)
 
         val notArray = Backup.parse(Backup.create(sampleState()).put("expenses", "not an array").toString())
         assertTrue((notArray as Backup.ParseResult.Error).message.isNotEmpty())

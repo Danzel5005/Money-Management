@@ -1,5 +1,7 @@
 package com.dompetjatah.app.ui.screens
 
+import com.dompetjatah.app.categoryLabel
+import com.dompetjatah.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -149,7 +151,7 @@ fun ReportsScreen(
     val periodLabel = when (ui.reportPeriod) {
         "month" -> Dates.monthLabel(today)
         "year" -> today.get(Calendar.YEAR).toString()
-        else -> "7 hari terakhir"
+        else -> t("7 hari terakhir")
     }
 
     val visible = allEntries.filter { entry ->
@@ -161,22 +163,22 @@ fun ReportsScreen(
     val shown = visible.take(ui.listLimit)
 
     Column(modifier.fillMaxWidth()) {
-        PageHeading("Laporan", "Pengeluaran, pemasukan, dan sisa tiap dompet.")
+        PageHeading(t("Laporan"), t("Pengeluaran, pemasukan, dan sisa tiap dompet."))
         Column(Modifier.padding(bottom = Spacing.s3)) {
             SelectField(
                 value = walletId,
-                options = listOf(SelectOption("all", "Semua Dompet")) +
+                options = listOf(SelectOption("all", t("Semua Dompet"))) +
                     budgetAll.wallets.map { SelectOption(it.id, it.name) },
                 onSelect = onSelectWallet,
-                ariaLabel = "Pilih dompet untuk laporan",
+                ariaLabel = t("Pilih dompet untuk laporan"),
             )
         }
 
         SegmentedChoice(
             options = listOf(
-                SelectOption("week", "7 hari"),
-                SelectOption("month", "Bulan ini"),
-                SelectOption("year", "Tahun ini"),
+                SelectOption("week", t("7 hari")),
+                SelectOption("month", t("Bulan ini")),
+                SelectOption("year", t("Tahun ini")),
             ),
             selected = ui.reportPeriod,
             onSelect = onSelectPeriod,
@@ -187,16 +189,16 @@ fun ReportsScreen(
             gap = Spacing.s3,
             first = {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                    StatCard("Pengeluaran \u00B7 $periodLabel", periodExpenses.sumOf { it.amount }, Modifier.weight(1f))
-                    StatCard("Pemasukan \u00B7 $periodLabel", periodIncome.sumOf { it.amount }, Modifier.weight(1f))
+                    StatCard(t("Pengeluaran \u00B7 {0}", periodLabel), periodExpenses.sumOf { it.amount }, Modifier.weight(1f))
+                    StatCard(t("Pemasukan \u00B7 {0}", periodLabel), periodIncome.sumOf { it.amount }, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(Spacing.s3))
 
                 ChartCard(
                     title = when (ui.reportPeriod) {
-                        "month" -> "Pengeluaran per minggu"
-                        "year" -> "Pengeluaran per bulan"
-                        else -> "Pengeluaran per hari"
+                        "month" -> t("Pengeluaran per minggu")
+                        "year" -> t("Pengeluaran per bulan")
+                        else -> t("Pengeluaran per hari")
                     },
                     period = periodLabel,
                     items = chartItems,
@@ -264,12 +266,12 @@ private fun ChartCard(title: String, period: String, items: List<Pair<String, Lo
         Spacer(Modifier.height(Spacing.s1))
         Text(
             // The bars have no axis, so the tallest one is given in words.
-            if (empty) period else "$period, tertinggi ${Money.rupiah(maxValue)}",
+            if (empty) period else t("{0}, tertinggi {1}", period, Money.rupiah(maxValue)),
             style = AppTheme.typography.foot,
             color = colors.text3,
         )
         if (empty) {
-            EmptyInline(AppIcon.Chart, "Belum ada pengeluaran", "Grafik muncul setelah ada pengeluaran di periode ini.")
+            EmptyInline(AppIcon.Chart, t("Belum ada pengeluaran"), t("Grafik muncul setelah ada pengeluaran di periode ini."))
             return@Card
         }
         Spacer(Modifier.height(Spacing.s3))
@@ -333,10 +335,10 @@ private fun CardTitle(text: String, modifier: Modifier = Modifier) {
 private fun CategoryCard(categories: List<Pair<String, Long>>) {
     val colors = AppTheme.colors
     Card(contentPadding = Spacing.s4) {
-        CardTitle("Kategori terbanyak")
+        CardTitle(t("Kategori terbanyak"))
         Spacer(Modifier.height(Spacing.s2))
         if (categories.isEmpty()) {
-            EmptyInline(AppIcon.Chart, "Belum ada pengeluaran", "Catat transaksi untuk mulai melihat pola.")
+            EmptyInline(AppIcon.Chart, t("Belum ada pengeluaran"), t("Catat transaksi untuk mulai melihat pola."))
         } else {
             categories.forEachIndexed { index, (category, total) ->
                 if (index > 0) Hairline()
@@ -352,7 +354,7 @@ private fun CategoryCard(categories: List<Pair<String, Long>>) {
                         color = colors.text3,
                     )
                     Text(
-                        category,
+                        categoryLabel(category),
                         modifier = Modifier.weight(1f),
                         style = AppTheme.typography.sub,
                         color = colors.ink,
@@ -374,10 +376,10 @@ private fun CategoryCard(categories: List<Pair<String, Long>>) {
 private fun PerWalletCard(wallets: List<com.dompetjatah.app.domain.WalletBudget>) {
     val colors = AppTheme.colors
     Card(contentPadding = Spacing.s4) {
-        CardTitle("Jatah hari ini")
+        CardTitle(t("Jatah hari ini"))
         Spacer(Modifier.height(Spacing.s1))
         Text(
-            if (wallets.size == 1) "Terpakai dan sisa di dompet ini." else "Terpakai dan sisa di ${wallets.size} dompet.",
+            if (wallets.size == 1) t("Terpakai dan sisa di dompet ini.") else t("Terpakai dan sisa di {0} dompet.", wallets.size),
             style = AppTheme.typography.foot,
             color = colors.text3,
         )
@@ -397,8 +399,8 @@ private fun PerWalletCard(wallets: List<com.dompetjatah.app.domain.WalletBudget>
                 StatusBadge(display.status)
             }
             Spacer(Modifier.height(Spacing.s1))
-            FigureRow("Jatah", wallet.dailyAllowance)
-            FigureRow("Terpakai", wallet.spentToday)
+            FigureRow(t("Jatah"), wallet.dailyAllowance)
+            FigureRow(t("Terpakai"), wallet.spentToday)
             FigureRow(display.label, kotlin.math.abs(display.amount))
         }
     }
@@ -430,30 +432,30 @@ private fun ExportCard(
 ) {
     val colors = AppTheme.colors
     Card(contentPadding = Spacing.s4) {
-        CardTitle("Ekspor laporan PDF")
+        CardTitle(t("Ekspor laporan PDF"))
         Spacer(Modifier.height(Spacing.s1))
-        Text("PDF tersimpan di folder Download/${com.dompetjatah.app.native.Downloads.FOLDER}.", style = AppTheme.typography.foot, color = colors.text3)
+        Text(t("PDF tersimpan di folder Download/{0}.", com.dompetjatah.app.native.Downloads.FOLDER), style = AppTheme.typography.foot, color = colors.text3)
         Spacer(Modifier.height(Spacing.s3))
         SelectField(
             value = range,
             options = listOf(
-                SelectOption("today", "Hari ini"),
-                SelectOption("month", "Bulan ini"),
-                SelectOption("custom", "Tanggal khusus"),
+                SelectOption("today", t("Hari ini")),
+                SelectOption("month", t("Bulan ini")),
+                SelectOption("custom", t("Tanggal khusus")),
             ),
             onSelect = onSetRange,
-            ariaLabel = "Rentang laporan",
+            ariaLabel = t("Rentang laporan"),
         )
         if (range == "custom") {
             Spacer(Modifier.height(Spacing.s2))
             // Each end limits the other, so the range can never be inverted.
-            DateFieldRow("Dari", from, min = null, max = to, onValue = onFrom)
+            DateFieldRow(t("Dari"), from, min = null, max = to, onValue = onFrom)
             Spacer(Modifier.height(Spacing.s2))
-            DateFieldRow("Sampai", to, min = from, max = null, onValue = onTo)
+            DateFieldRow(t("Sampai"), to, min = from, max = null, onValue = onTo)
             Spacer(Modifier.height(Spacing.s1))
         }
         Spacer(Modifier.height(Spacing.s3))
-        PrimaryButton("Ekspor PDF", onExport)
+        PrimaryButton(t("Ekspor PDF"), onExport)
     }
 }
 
@@ -467,7 +469,7 @@ private fun DateFieldRow(label: String, value: String, min: String?, max: String
             color = AppTheme.colors.text2,
         )
         Spacer(Modifier.height(Spacing.s1))
-        DateField(value = value, onValue = onValue, label = "$label tanggal", min = min, max = max)
+        DateField(value = value, onValue = onValue, label = t("{0} tanggal", label), min = min, max = max)
     }
 }
 
@@ -485,8 +487,8 @@ private fun AllTransactionsCard(
     val colors = AppTheme.colors
     Card(contentPadding = Spacing.s4) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CardTitle("Semua transaksi", Modifier.weight(1f))
-            Text("${visible.size} catatan", style = AppTheme.typography.foot, color = colors.text3)
+            CardTitle(t("Semua transaksi"), Modifier.weight(1f))
+            Text(t("{0} catatan", visible.size), style = AppTheme.typography.foot, color = colors.text3)
         }
         Spacer(Modifier.height(Spacing.s2))
         Row(
@@ -496,9 +498,9 @@ private fun AllTransactionsCard(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         ) {
             for ((value, label) in listOf(
-                "all" to "Semua",
-                "expense" to "Pengeluaran",
-                "income" to "Pemasukan",
+                "all" to t("Semua"),
+                "expense" to t("Pengeluaran"),
+                "income" to t("Pemasukan"),
                 "transfer" to "Transfer",
             )) {
                 ChoiceChip(label, type == value) { onSelectType(value) }
@@ -506,14 +508,14 @@ private fun AllTransactionsCard(
         }
         Spacer(Modifier.height(Spacing.s2))
         if (shown.isEmpty()) {
-            EmptyInline(AppIcon.Wallet, "Belum ada transaksi", "Catatanmu akan tampil di sini.")
-            OutlineButton("Catat transaksi", onAddTransaction)
+            EmptyInline(AppIcon.Wallet, t("Belum ada transaksi"), t("Catatanmu akan tampil di sini."))
+            OutlineButton(t("Catat transaksi"), onAddTransaction)
         } else {
             ExpenseList(shown, ui.wallets, onEditExpense)
             if (visible.size > shown.size) {
                 Spacer(Modifier.height(Spacing.s3))
                 OutlineButton(
-                    "Tampilkan ${minOf(30, visible.size - shown.size)} lagi",
+                    t("Tampilkan {0} lagi", minOf(30, visible.size - shown.size)),
                     onLoadMore,
                 )
             }

@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.screens
 
+import com.dompetjatah.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -86,10 +87,10 @@ fun CalendarScreen(
     val expectedEndKey = Dates.key(budget.expectedExhaustionDate)
     val special = state.categories.specialExpense
     val statusNames = mapOf(
-        "safe" to "Aman",
-        "near" to "Hampir habis",
-        "over" to "Keluar jatah",
-        "empty" to "Habis",
+        "safe" to t("Aman"),
+        "near" to t("Hampir habis"),
+        "over" to t("Keluar jatah"),
+        "empty" to t("Habis"),
     )
 
     // Cumulative balance per wallet, computed once for the whole grid.
@@ -137,7 +138,7 @@ fun CalendarScreen(
     val selectedCalendar = Dates.parseKey(selectedKey)
 
     Column(modifier.fillMaxWidth()) {
-        PageHeading("Kalender", "Status belanja tiap hari dan sampai kapan saldomu bertahan.")
+        PageHeading(t("Kalender"), t("Status belanja tiap hari dan sampai kapan saldomu bertahan."))
 
         TwoPane(
             gap = Spacing.s3,
@@ -151,14 +152,14 @@ fun CalendarScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            IconButton(AppIcon.Left, "Bulan sebelumnya", onPrevMonth)
+                            IconButton(AppIcon.Left, t("Bulan sebelumnya"), onPrevMonth)
                             Text(
                                 Dates.monthLabel(Calendar.getInstance().apply { clear(); set(year, month, 1) }),
                                 style = AppTheme.typography.sub,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.ink,
                             )
-                            IconButton(AppIcon.Right, "Bulan berikutnya", onNextMonth)
+                            IconButton(AppIcon.Right, t("Bulan berikutnya"), onNextMonth)
                         }
                         MonthGrid(year, month) { day, key, shownYear, shownMonth, cellModifier ->
                             val entries = byDate[key] ?: emptyList()
@@ -172,9 +173,9 @@ fun CalendarScreen(
                             val unpaid = bills.filterNot { it.isPaid(key) }
                             val inBalancePeriod = budget.remainingToday > 0 && key >= todayKey && key <= expectedEndKey
                             val description = when {
-                                entries.isNotEmpty() -> statusNames[status] ?: "Aman"
-                                key > todayKey -> "Belum terjadi"
-                                else -> "Tidak ada transaksi"
+                                entries.isNotEmpty() -> statusNames[status] ?: t("Aman")
+                                key > todayKey -> t("Belum terjadi")
+                                else -> t("Tidak ada transaksi")
                             }
                             DayCell(
                                 day = day,
@@ -189,11 +190,11 @@ fun CalendarScreen(
                                 label = buildString {
                                     append("$day ${Dates.monthLabel(dayCalendar)}, $description")
                                     if (entries.isNotEmpty()) {
-                                        append(", pengeluaran ${Money.rupiah(totalAmount)}")
+                                        append(t(", pengeluaran {0}", Money.rupiah(totalAmount)))
                                     }
-                                    if (inBalancePeriod) append(", periode saldo bertahan")
-                                    if (unpaid.isNotEmpty()) append(", tagihan ${unpaid.joinToString { it.name }} belum dibayar")
-                                    else if (bills.isNotEmpty()) append(", tagihan sudah lunas")
+                                    if (inBalancePeriod) append(t(", periode saldo bertahan"))
+                                    if (unpaid.isNotEmpty()) append(t(", tagihan {0} belum dibayar", unpaid.joinToString { it.name }))
+                                    else if (bills.isNotEmpty()) append(t(", tagihan sudah lunas"))
                                 },
                                 onClick = { onSelectDate(key) },
                                 modifier = cellModifier,
@@ -205,14 +206,14 @@ fun CalendarScreen(
                             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
                             verticalArrangement = Arrangement.spacedBy(Spacing.s1),
                         ) {
-                            LegendItem("Aman", colors.inkSafe)
-                            LegendItem("Hampir habis", colors.inkNear)
-                            LegendItem("Keluar jatah", colors.inkOver)
-                            LegendItem("Habis", colors.inkEmpty)
-                            LegendItem("Periode saldo bertahan", Color(0xFF8AB698), outlined = true)
+                            LegendItem(t("Aman"), colors.inkSafe)
+                            LegendItem(t("Hampir habis"), colors.inkNear)
+                            LegendItem(t("Keluar jatah"), colors.inkOver)
+                            LegendItem(t("Habis"), colors.inkEmpty)
+                            LegendItem(t("Periode saldo bertahan"), Color(0xFF8AB698), outlined = true)
                             if (state.bills.isNotEmpty()) {
-                                LegendItem("Tagihan", colors.ink)
-                                LegendItem("Tagihan lunas", colors.ink, outlined = true)
+                                LegendItem(t("Tagihan"), colors.ink)
+                                LegendItem(t("Tagihan lunas"), colors.ink, outlined = true)
                             }
                         }
                     }
@@ -247,7 +248,7 @@ fun CalendarScreen(
                         Modifier.fillMaxWidth().padding(vertical = Spacing.s3),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Total pengeluaran", style = AppTheme.typography.foot, color = colors.text3)
+                        Text(t("Total pengeluaran"), style = AppTheme.typography.foot, color = colors.text3)
                         Text(
                             Money.rupiah(selectedExpenses.sumOf { it.amount }),
                             style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
@@ -258,14 +259,14 @@ fun CalendarScreen(
                     if (selectedExpenses.isEmpty()) {
                         EmptyInline(
                             AppIcon.Calendar,
-                            "Belum ada catatan",
-                            "Tidak ada pengeluaran di tanggal ini.",
+                            t("Belum ada catatan"),
+                            t("Tidak ada pengeluaran di tanggal ini."),
                         )
                     } else {
                         ExpenseList(selectedExpenses, ui.wallets, onEditExpense)
                     }
                     Spacer(Modifier.height(Spacing.s2))
-                    OutlineButton("Catat transaksi", onAddTransaction)
+                    OutlineButton(t("Catat transaksi"), onAddTransaction)
                 }
                 Spacer(Modifier.height(Spacing.s3))
                 BillsCard(state.bills, todayKey, onOpenBill, onAddBill)

@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.sheets
 
+import com.dompetjatah.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import com.dompetjatah.app.ui.components.LocalHazeState
@@ -248,7 +249,7 @@ fun SheetScaffold(
                                     .size(48.dp)
                                     .clip(RoundedCornerShape(Radius.control))
                                     .clickable(role = Role.Button, onClick = onDismiss)
-                                    .semantics { contentDescription = "Tutup" },
+                                    .semantics { contentDescription = t("Tutup") },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(AppIcon.Close, size = 20.dp, color = colors.text3)

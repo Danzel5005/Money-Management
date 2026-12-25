@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.sheets
 
+import com.dompetjatah.app.t
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -58,7 +59,7 @@ fun AllEntriesSheet(
     val shown = all.take(limit)
 
     SheetScaffold(
-        title = if (income) "Semua pemasukan" else "Semua pengeluaran",
+        title = if (income) t("Semua pemasukan") else t("Semua pengeluaran"),
         onDismiss = onDismiss,
     ) {
         Row(
@@ -67,7 +68,7 @@ fun AllEntriesSheet(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         ) {
-            val options = listOf("all" to "Semua") + ui.wallets.map { it.id to it.name }
+            val options = listOf("all" to t("Semua")) + ui.wallets.map { it.id to it.name }
             for ((value, label) in options) {
                 ChoiceChip(label, activeWallet == value) {
                     walletId = value
@@ -79,8 +80,8 @@ fun AllEntriesSheet(
         if (shown.isEmpty()) {
             EmptyInline(
                 AppIcon.Wallet,
-                if (income) "Belum ada pemasukan" else "Belum ada pengeluaran",
-                if (activeWallet == "all") "Catatan yang kamu tambah akan tampil di sini." else "Catatan di dompet ini akan tampil di sini.",
+                if (income) t("Belum ada pemasukan") else t("Belum ada pengeluaran"),
+                if (activeWallet == "all") t("Catatan yang kamu tambah akan tampil di sini.") else t("Catatan di dompet ini akan tampil di sini."),
             )
             return@SheetScaffold
         }
@@ -116,7 +117,7 @@ fun AllEntriesSheet(
         }
         if (all.size > shown.size) {
             Spacer(Modifier.height(Spacing.s3))
-            OutlineButton("Tampilkan ${minOf(PAGE, all.size - shown.size)} lagi", { limit += PAGE })
+            OutlineButton(t("Tampilkan {0} lagi", minOf(PAGE, all.size - shown.size)), { limit += PAGE })
         }
     }
 }

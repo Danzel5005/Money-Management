@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.screens
 
+import com.dompetjatah.app.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,20 +37,20 @@ import com.dompetjatah.app.ui.theme.Spacing
 fun BillsCard(bills: List<Bill>, todayKey: String, onOpen: (id: String, due: String) -> Unit, onAdd: () -> Unit) {
     Card(contentPadding = Spacing.s4) {
         Text(
-            "Tagihan dan cicilan",
+            t("Tagihan dan cicilan"),
             modifier = Modifier.semantics { heading() },
             style = AppTheme.typography.body,
             fontWeight = FontWeight.SemiBold,
             color = AppTheme.colors.ink,
         )
         if (bills.isEmpty()) {
-            EmptyInline(AppIcon.Bell, "Belum ada tagihan", "Tambahkan supaya jatuh temponya tampil di kalender dan diingatkan.")
+            EmptyInline(AppIcon.Bell, t("Belum ada tagihan"), t("Tambahkan supaya jatuh temponya tampil di kalender dan diingatkan."))
         } else {
             Spacer(Modifier.height(Spacing.s2))
             BillList(bills.sortedWith(compareBy({ it.nextDue() == null }, { it.shownDue() })).map { it to it.shownDue() }, todayKey, onOpen)
         }
         Spacer(Modifier.height(Spacing.s2))
-        OutlineButton("Tambah tagihan", onAdd)
+        OutlineButton(t("Tambah tagihan"), onAdd)
     }
 }
 
@@ -101,8 +102,8 @@ fun BillList(rows: List<Pair<Bill, String>>, todayKey: String, onOpen: (id: Stri
 fun dueText(bill: Bill, due: String, todayKey: String): String {
     val date = Dates.parseKey(due)?.let(Dates::short) ?: due
     return "$date, " + when {
-        bill.nextDue() == null -> "semua sudah lunas"
-        bill.isPaid(due) -> "sudah lunas"
+        bill.nextDue() == null -> t("semua sudah lunas")
+        bill.isPaid(due) -> t("sudah lunas")
         else -> dueLabel(due, todayKey)
     }
 }

@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.components
 
+import com.dompetjatah.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,13 +110,13 @@ fun WalletSlider(wallets: List<WalletBudget>, onOpenWallet: (String) -> Unit, mo
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Dompet saya",
+                text = t("Dompet saya"),
                 modifier = Modifier.alignByBaseline().semantics { heading() },
                 style = AppTheme.typography.title,
                 color = colors.ink,
             )
             Text(
-                text = "${wallets.size} dompet",
+                text = t("{0} dompet", wallets.size),
                 modifier = Modifier.alignByBaseline(),
                 style = AppTheme.typography.foot,
                 color = colors.text3,
@@ -137,7 +138,7 @@ fun WalletSlider(wallets: List<WalletBudget>, onOpenWallet: (String) -> Unit, mo
                 WalletCard(
                     wallet = wallet,
                     minHeight = cardWidth / 1.7f,
-                    openLabel = if (page == pager.currentPage) "Buka laporan" else "Pilih dompet ini",
+                    openLabel = if (page == pager.currentPage) t("Buka laporan") else t("Pilih dompet ini"),
                     onClick = {
                         when {
                             page == pager.currentPage -> onOpenWallet(wallet.id)
@@ -171,13 +172,13 @@ private fun SliderPosition(pager: PagerState, count: Int) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = Spacing.s3)
-            .clearAndSetSemantics { contentDescription = "Dompet ${current + 1} dari $count" },
+            .clearAndSetSemantics { contentDescription = t("Dompet {0} dari {1}", current + 1, count) },
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (count > SliderMath.MAX_DOTS) {
             Text(
-                "${current + 1} dari $count",
+                t("{0} dari {1}", current + 1, count),
                 style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
                 color = colors.text3,
             )
@@ -275,8 +276,8 @@ private fun WalletCard(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s1),
             ) {
                 CardFigure(allowanceLabel(display), abs(display.amount))
-                CardFigure("Pengeluaran", wallet.totalSpent)
-                CardFigure("Pemasukan", wallet.totalIncome)
+                CardFigure(t("Pengeluaran"), wallet.totalSpent)
+                CardFigure(t("Pemasukan"), wallet.totalIncome)
             }
         }
     }
@@ -322,7 +323,7 @@ private fun StatusBadgeOnCard(status: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("\u2197", style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = Color.White)
-        Text("Keluar jatah", style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(t("Keluar jatah"), style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 
@@ -336,26 +337,26 @@ private fun walletFace(id: String): Pair<Color, Color> {
 }
 
 private fun coverage(wallet: WalletBudget): String = when {
-    wallet.remainingDays > 0 -> "Cukup ${wallet.remainingDays} hari"
-    wallet.balance > 0 -> "Hanya cukup untuk hari ini"
-    else -> "Saldo sudah habis"
+    wallet.remainingDays > 0 -> t("Cukup {0} hari", wallet.remainingDays)
+    wallet.balance > 0 -> t("Hanya cukup untuk hari ini")
+    else -> t("Saldo sudah habis")
 }
 
 private fun allowanceLabel(display: WalletDisplay): String =
-    if (display.amount < 0) "Lewat jatah hari ini" else "Sisa jatah hari ini"
+    if (display.amount < 0) t("Lewat jatah hari ini") else t("Sisa jatah hari ini")
 
 private fun walletCardLabel(wallet: WalletBudget, display: WalletDisplay): String {
     val status = when (display.status) {
-        STATUS_OVER -> "Keluar jatah"
-        STATUS_EMPTY -> "Habis"
-        STATUS_NEAR -> "Hampir habis"
-        else -> "Aman"
+        STATUS_OVER -> t("Keluar jatah")
+        STATUS_EMPTY -> t("Habis")
+        STATUS_NEAR -> t("Hampir habis")
+        else -> t("Aman")
     }
-    return "${wallet.name}, $status, saldo ${Money.rupiah(wallet.balance)}, " +
+    return t("{0}, {1}, saldo {2}, ", wallet.name, status, Money.rupiah(wallet.balance)) +
         "${coverage(wallet)}, " +
         "${allowanceLabel(display)} ${Money.rupiah(abs(display.amount))}, " +
-        "pengeluaran ${Money.rupiah(wallet.totalSpent)}, " +
-        "pemasukan ${Money.rupiah(wallet.totalIncome)}"
+        t("pengeluaran {0}, ", Money.rupiah(wallet.totalSpent)) +
+        t("pemasukan {0}", Money.rupiah(wallet.totalIncome))
 }
 
 /** Lets the slider use the page margins, so a neighbour runs off the screen edge. */

@@ -1,5 +1,6 @@
 package com.dompetjatah.app.domain
 
+import com.dompetjatah.app.t
 import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -160,10 +161,10 @@ fun transferValidation(
     fee: Long = 0L,
 ): String {
     if (fromWalletId.isNullOrEmpty() || toWalletId.isNullOrEmpty() || fromWalletId == toWalletId) {
-        return "Pilih dua dompet yang berbeda."
+        return t("Pilih dua dompet yang berbeda.")
     }
-    if (!Money.isSafe(amount) || amount <= 0) return "Nominal transfer harus lebih dari Rp0."
-    if (!Money.isSafe(fee) || fee < 0) return "Biaya admin tidak valid."
+    if (!Money.isSafe(amount) || amount <= 0) return t("Nominal transfer harus lebih dari Rp0.")
+    if (!Money.isSafe(fee) || fee < 0) return t("Biaya admin tidak valid.")
     return ""
 }
 
@@ -218,7 +219,7 @@ fun getWalletDisplay(wallet: WalletBudget): WalletDisplay {
         status = status,
         isBalanceLimited = limited,
         amount = if (limited) wallet.balance else wallet.remainingToday,
-        label = if (limited) "Saldo" else if (wallet.remainingToday >= 0) "Sisa" else "Lebih",
+        label = if (limited) t("Saldo") else if (wallet.remainingToday >= 0) t("Sisa") else t("Lebih"),
     )
 }
 

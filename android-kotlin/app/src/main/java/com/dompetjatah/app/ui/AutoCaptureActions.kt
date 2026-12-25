@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui
 
+import com.dompetjatah.app.t
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -100,7 +101,7 @@ object AutoCaptureActions {
                 }
             } catch (error: Exception) {
                 viewModel.updateAutoCapture {
-                    it.copy(loading = false, error = "Data auto-catat tidak dapat dibaca dari perangkat ini.")
+                    it.copy(loading = false, error = t("Data auto-catat tidak dapat dibaca dari perangkat ini."))
                 }
             }
         }
@@ -140,7 +141,7 @@ object AutoCaptureActions {
                 if (claimed == null) {
                     // Already handled by another path; the record stands.
                     load(viewModel, silent = true)
-                    viewModel.toast("Transaksi tersimpan.")
+                    viewModel.toast(t("Transaksi tersimpan."))
                     return@launch
                 }
                 if (claimed.type != TYPE_INCOME && !entry.note.isNullOrBlank() && !entry.category.isNullOrBlank()) {
@@ -155,14 +156,14 @@ object AutoCaptureActions {
                 }
                 load(viewModel, silent = true)
                 viewModel.toast(
-                    if (entry.type == TYPE_INCOME) "Pemasukan tersimpan." else "Pengeluaran tersimpan.",
+                    if (entry.type == TYPE_INCOME) t("Pemasukan tersimpan.") else t("Pengeluaran tersimpan."),
                     UndoAction.CaptureAccept(captureId, entry.id),
                 )
             } catch (error: Exception) {
                 // The transaction is already saved. Reverting would risk recording it
                 // twice, so the row stays claimed and the inbox is simply refreshed.
                 runCatching { load(viewModel, silent = true) }
-                viewModel.toast("Transaksi tersimpan.")
+                viewModel.toast(t("Transaksi tersimpan."))
             } finally {
                 accepting.remove(captureId)
             }
@@ -174,13 +175,13 @@ object AutoCaptureActions {
             val context = viewModel.context()
             val removed = viewModel.repository().deleteExpense(action.expenseId)
             if (!removed) {
-                viewModel.toast("Tidak dapat membatalkan tindakan.")
+                viewModel.toast(t("Tidak dapat membatalkan tindakan."))
                 return@launch
             }
             val restored = withContext(Dispatchers.IO) { runCatching { store(context).restore(action.captureId) }.getOrDefault(false) }
             viewModel.publishState()
             load(viewModel, silent = true)
-            viewModel.toast(if (restored) "Konfirmasi dibatalkan." else "Tidak dapat membatalkan tindakan.")
+            viewModel.toast(if (restored) t("Konfirmasi dibatalkan.") else t("Tidak dapat membatalkan tindakan."))
         }
     }
 
@@ -189,7 +190,7 @@ object AutoCaptureActions {
             val context = viewModel.context()
             val restored = withContext(Dispatchers.IO) { runCatching { store(context).restore(action.captureId) }.getOrDefault(false) }
             load(viewModel, silent = true)
-            viewModel.toast(if (restored) "Transaksi dikembalikan." else "Tidak dapat membatalkan tindakan.")
+            viewModel.toast(if (restored) t("Transaksi dikembalikan.") else t("Tidak dapat membatalkan tindakan."))
         }
     }
 
@@ -206,13 +207,13 @@ object AutoCaptureActions {
         val walletId = state.wallets.firstOrNull()?.id
         if (walletId == null) {
             accepting.remove(row.id)
-            viewModel.toast("Buat dompet terlebih dahulu.")
+            viewModel.toast(t("Buat dompet terlebih dahulu."))
             return
         }
         val category = resolveCategory(viewModel, row.type, row.suggestedCategory)
         if (category == null) {
             accepting.remove(row.id)
-            viewModel.toast("Kategori transaksi tidak tersedia.")
+            viewModel.toast(t("Kategori transaksi tidak tersedia."))
             return
         }
         if (row.type != TYPE_INCOME && !claimingAmountAllowed(viewModel, row, walletId)) {
@@ -238,7 +239,7 @@ object AutoCaptureActions {
         )
         if (failure != null) {
             accepting.remove(row.id)
-            viewModel.toast("Transaksi gagal disimpan.")
+            viewModel.toast(t("Transaksi gagal disimpan."))
         }
     }
 
@@ -248,8 +249,8 @@ object AutoCaptureActions {
         val available = com.dompetjatah.app.domain.getWalletBalance(wallet, state.expenses)
         if (row.amount <= available) return true
         viewModel.toast(
-            "Nominal melebihi saldo ${com.dompetjatah.app.domain.Money.formatRupiah(available)} di " +
-                "${wallet.name}. Ubah dulu nominalnya.",
+            t("Nominal melebihi saldo {0} di ", com.dompetjatah.app.domain.Money.formatRupiah(available)) +
+                t("{0}. Ubah dulu nominalnya.", wallet.name),
         )
         return false
     }
@@ -260,9 +261,9 @@ object AutoCaptureActions {
             try {
                 withContext(Dispatchers.IO) { store(context).ignore(captureId) }
                 load(viewModel, silent = true)
-                viewModel.toast("Transaksi diabaikan.", UndoAction.CaptureIgnore(captureId))
+                viewModel.toast(t("Transaksi diabaikan."), UndoAction.CaptureIgnore(captureId))
             } catch (error: Exception) {
-                viewModel.toast("Gagal mengabaikan transaksi.")
+                viewModel.toast(t("Gagal mengabaikan transaksi."))
             }
         }
     }
@@ -278,7 +279,7 @@ object AutoCaptureActions {
     fun acceptAll(viewModel: AppViewModel) {
         val eligible = InboxRules.eligibleForBulk(viewModel.ui.value.autoCapture.transactions)
         if (eligible.isEmpty()) {
-            viewModel.toast("Tidak ada transaksi yang aman diterima sekaligus.")
+            viewModel.toast(t("Tidak ada transaksi yang aman diterima sekaligus."))
             return
         }
         for (row in eligible) acceptDirect(viewModel, row)
@@ -315,7 +316,7 @@ object AutoCaptureActions {
                 store(context).deleteAllPending()
             }
             load(viewModel, silent = true)
-            viewModel.toast("$deleted transaksi menunggu dihapus.")
+            viewModel.toast(t("{0} transaksi menunggu dihapus.", deleted))
         }
     }
 

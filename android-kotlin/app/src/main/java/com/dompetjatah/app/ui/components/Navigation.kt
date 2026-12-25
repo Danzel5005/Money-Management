@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.components
 
+import com.dompetjatah.app.t
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
@@ -170,7 +171,7 @@ fun AddFab(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 52.dp)
             .background(colors.green)
             .then(if (focused) Modifier.border(3.dp, colors.actionInk, RoundedCornerShape(size / 3)) else Modifier)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Catat transaksi" },
+            .semantics { contentDescription = t("Catat transaksi") },
         contentAlignment = Alignment.Center,
     ) {
         Icon(AppIcon.Plus, size = 24.dp, color = colors.actionInk)
@@ -229,7 +230,7 @@ fun MoneyField(
     placeholder: String = "",
     large: Boolean = false,
     /** See [AppTextField]. */
-    label: String = "Nominal rupiah",
+    label: String = t("Nominal rupiah"),
 ) {
     val colors = AppTheme.colors
     val typography = AppTheme.typography

@@ -32,6 +32,11 @@ class AppearancePrefs(context: Context) {
             prefs.edit().putString(KEY_FONT, if (FONT_SCALES.containsKey(value)) value else "md").apply()
         }
 
+    /** id or en. Indonesian for everyone until they choose otherwise, whatever the phone speaks. */
+    var language: String
+        get() = if (prefs.getString(KEY_LANGUAGE, "id") == "en") "en" else "id"
+        set(value) { prefs.edit().putString(KEY_LANGUAGE, value).apply() }
+
     /** liquid, hyper or off: the glass every bar, sheet and picker draws. */
     var glass: String
         get() = prefs.getString(KEY_GLASS, "liquid")?.takeIf { it in GLASS_MODES } ?: "liquid"
@@ -66,6 +71,7 @@ class AppearancePrefs(context: Context) {
     companion object {
         private const val KEY_THEME = "theme"
         private const val KEY_FONT = "font"
+        private const val KEY_LANGUAGE = "language"
         private const val KEY_GLASS = "glass"
         val GLASS_MODES = setOf("liquid", "hyper", "off")
         private const val KEY_NAV_ICON = "nav-icon-"

@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.sheets
 
+import com.dompetjatah.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -59,13 +60,13 @@ fun TransactionChoiceSheet(
 ) {
     val colors = AppTheme.colors
     SheetScaffold(
-        title = "Tambah transaksi",
+        title = t("Tambah transaksi"),
         onDismiss = onDismiss,
     ) {
         ChoiceRow(
             icon = AppIcon.Out,
-            title = "Pengeluaran",
-            subtitle = "Kurangi saldo dompet",
+            title = t("Pengeluaran"),
+            subtitle = t("Kurangi saldo dompet"),
             ink = colors.red,
             tint = colors.dangerPale,
             onClick = onExpense,
@@ -73,8 +74,8 @@ fun TransactionChoiceSheet(
         Spacer(Modifier.height(Spacing.s2))
         ChoiceRow(
             icon = AppIcon.In,
-            title = "Pemasukan",
-            subtitle = "Tambah saldo dompet",
+            title = t("Pemasukan"),
+            subtitle = t("Tambah saldo dompet"),
             ink = colors.green,
             tint = colors.greenPale,
             onClick = onIncome,
@@ -83,7 +84,7 @@ fun TransactionChoiceSheet(
         ChoiceRow(
             icon = AppIcon.Swap,
             title = "Transfer",
-            subtitle = "Pindah antar dompet",
+            subtitle = t("Pindah antar dompet"),
             ink = colors.blue,
             tint = colors.bluePale,
             onClick = onTransfer,
@@ -171,13 +172,13 @@ fun TransactionEntrySheet(
     val exceeds = entryType == TYPE_EXPENSE && parsedAmount > available
 
     val title = when {
-        editing != null -> "Edit transaksi"
-        sheet.captureId != null -> "Konfirmasi transaksi"
-        else -> "Catat transaksi"
+        editing != null -> t("Ubah transaksi")
+        sheet.captureId != null -> t("Konfirmasi transaksi")
+        else -> t("Catat transaksi")
     }
 
     SheetScaffold(title = title, onDismiss = onDismiss, centered = editing != null) {
-        FieldLabel("Nominal")
+        FieldLabel(t("Nominal"))
         Spacer(Modifier.height(Spacing.s1))
         MoneyField(
             value = amount,
@@ -187,44 +188,44 @@ fun TransactionEntrySheet(
         )
         Spacer(Modifier.height(Spacing.s3))
 
-        FieldLabel("Kategori")
+        FieldLabel(t("Kategori"))
         Spacer(Modifier.height(Spacing.s1))
         CategoryChips(categories, category, { category = it })
         Spacer(Modifier.height(Spacing.s3))
 
-        FieldLabel("Dompet")
+        FieldLabel(t("Dompet"))
         Spacer(Modifier.height(Spacing.s1))
         SelectField(
             value = walletId,
             options = state.wallets.map { SelectOption(it.id, it.name) },
             onSelect = { walletId = it },
-            ariaLabel = "Pilih dompet transaksi",
+            ariaLabel = t("Pilih dompet transaksi"),
         )
         Spacer(Modifier.height(Spacing.s1))
         Text(
-            text = "Saldo tersedia ${Money.rupiah(available)} di ${wallet?.name ?: "Dompet"}",
+            text = t("Saldo tersedia {0} di {1}", Money.rupiah(available), wallet?.name ?: t("Dompet")),
             style = AppTheme.typography.foot,
             color = colors.text2,
         )
         Spacer(Modifier.height(Spacing.s3))
 
-        FieldLabel("Catatan", optional = "(opsional)")
+        FieldLabel(t("Catatan"), optional = t("(opsional)"))
         Spacer(Modifier.height(Spacing.s1))
         AppTextField(
             value = note,
             onValueChange = { note = it },
-            placeholder = "Contoh: makan siang",
+            placeholder = t("Contoh: makan siang"),
             maxLength = 80,
-            label = "Catatan, opsional",
+            label = t("Catatan, opsional"),
         )
         Spacer(Modifier.height(Spacing.s2))
-        FormError(error.ifEmpty { if (exceeds) exceedsMessage(available, wallet?.name ?: "Dompet") else "" })
+        FormError(error.ifEmpty { if (exceeds) exceedsMessage(available, wallet?.name ?: t("Dompet")) else "" })
         Spacer(Modifier.height(Spacing.s3))
 
         SheetActions {
             if (editing != null) {
                 DangerButton(
-                    "Hapus",
+                    t("Hapus"),
                     onClick = { onDelete(editing.id) },
                     modifier = Modifier.weight(1f),
                     leading = { Icon(AppIcon.Trash, size = 17.dp, color = colors.red) },
@@ -232,7 +233,7 @@ fun TransactionEntrySheet(
                 Spacer(Modifier.size(Spacing.s2))
             }
             PrimaryButton(
-                "Simpan",
+                t("Simpan"),
                 modifier = Modifier.weight(1f),
                 enabled = !exceeds,
                 onClick = {
@@ -245,8 +246,8 @@ fun TransactionEntrySheet(
 }
 
 private fun exceedsMessage(available: Long, walletName: String): String =
-    "Nominal melebihi saldo tersedia ${Money.rupiah(available)} di $walletName. " +
-        "Kurangi nominal atau pilih dompet lain."
+    t("Nominal melebihi saldo tersedia {0} di {1}. ", Money.rupiah(available), walletName) +
+        t("Kurangi nominal atau pilih dompet lain.")
 
 /** The input the sheet hands to the view model; kept here so the sheet stays pure. */
 data class AppViewModelInput(

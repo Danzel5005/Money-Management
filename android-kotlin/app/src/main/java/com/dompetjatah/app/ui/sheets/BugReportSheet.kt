@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.sheets
 
+import com.dompetjatah.app.t
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,33 +25,33 @@ import com.dompetjatah.app.ui.theme.Spacing
 fun BugReportSheet(device: BugReport.Device, onDismiss: () -> Unit, onSend: (String) -> Unit) {
     val colors = AppTheme.colors
     var text by rememberSaveable { mutableStateOf("") }
-    SheetScaffold("Laporkan bug", onDismiss = onDismiss) {
-        FieldLabel("Apa yang terjadi?")
+    SheetScaffold(t("Laporkan masalah"), onDismiss = onDismiss) {
+        FieldLabel(t("Apa yang terjadi?"))
         Spacer(Modifier.height(Spacing.s1))
         AppTextField(
             text,
             { text = it },
             modifier = Modifier.heightIn(min = 120.dp),
-            placeholder = "Contoh: saldo tidak berubah setelah aku edit pengeluaran di Laporan.",
+            placeholder = t("Contoh: saldo tidak berubah setelah aku mengubah pengeluaran di Laporan."),
             singleLine = false,
             maxLength = BugReport.MAX_LENGTH,
-            label = "Apa yang terjadi?",
+            label = t("Apa yang terjadi?"),
         )
         Spacer(Modifier.height(Spacing.s3))
         Text(
-            "GitHub terbuka dengan laporan yang sudah terisi, lalu kamu kirim dari sana. Perlu akun GitHub.",
+            t("GitHub terbuka dengan laporan yang sudah terisi, lalu kamu kirim dari sana. Perlu akun GitHub."),
             style = AppTheme.typography.sub,
             color = colors.text2,
         )
         Spacer(Modifier.height(Spacing.s2))
         SheetNote(
-            "Laporan bisa dibaca siapa saja, jadi jangan tulis data pribadi. Yang ikut terkirim: versi aplikasi " +
-                "${device.appVersion}, Android ${device.android}, dan ${device.phone}. Dompet dan transaksimu tidak ikut.",
+            t("Laporan bisa dibaca siapa saja, jadi jangan tulis data pribadi. Yang ikut terkirim: versi aplikasi ") +
+                t("{0}, Android {1}, dan {2}. Dompet dan transaksimu tidak ikut.", device.appVersion, device.android, device.phone),
         )
         Spacer(Modifier.height(Spacing.s3))
         SheetActions {
-            OutlineButton("Kembali", onDismiss, Modifier.weight(1f))
-            PrimaryButton("Buka GitHub", { onSend(text) }, Modifier.weight(1f), enabled = text.isNotBlank())
+            OutlineButton(t("Kembali"), onDismiss, Modifier.weight(1f))
+            PrimaryButton(t("Buka GitHub"), { onSend(text) }, Modifier.weight(1f), enabled = text.isNotBlank())
         }
     }
 }

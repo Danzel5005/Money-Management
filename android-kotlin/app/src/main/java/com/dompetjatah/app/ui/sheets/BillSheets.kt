@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.sheets
 
+import com.dompetjatah.app.t
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
@@ -51,32 +52,32 @@ fun BillFormSheet(
     var times by rememberSaveable(sheet) { mutableStateOf(editing?.times?.takeIf { it > 0 }?.toString() ?: "") }
     var error by rememberSaveable(sheet) { mutableStateOf("") }
 
-    SheetScaffold(title = if (editing != null) "Ubah tagihan" else "Tambah tagihan", onDismiss = onDismiss) {
-        FieldLabel("Nama tagihan")
+    SheetScaffold(title = if (editing != null) t("Ubah tagihan") else t("Tambah tagihan"), onDismiss = onDismiss) {
+        FieldLabel(t("Nama tagihan"))
         Spacer(Modifier.height(Spacing.s1))
-        AppTextField(name, { name = it; error = "" }, placeholder = "Contoh: cicilan motor", maxLength = 40, label = "Nama tagihan")
+        AppTextField(name, { name = it; error = "" }, placeholder = t("Contoh: cicilan motor"), maxLength = 40, label = t("Nama tagihan"))
         Spacer(Modifier.height(Spacing.s3))
 
-        FieldLabel("Nominal sekali bayar")
+        FieldLabel(t("Nominal sekali bayar"))
         Spacer(Modifier.height(Spacing.s1))
-        MoneyField(amount, { amount = Money.formatInput(it); error = "" }, placeholder = "350.000", label = "Nominal sekali bayar")
+        MoneyField(amount, { amount = Money.formatInput(it); error = "" }, placeholder = "350.000", label = t("Nominal sekali bayar"))
         Spacer(Modifier.height(Spacing.s3))
 
-        FieldLabel("Berulang")
+        FieldLabel(t("Berulang"))
         Spacer(Modifier.height(Spacing.s1))
         SegmentedChoice(
-            options = listOf(SelectOption("monthly", "Tiap bulan"), SelectOption("once", "Sekali saja")),
+            options = listOf(SelectOption("monthly", t("Tiap bulan")), SelectOption("once", t("Sekali saja"))),
             selected = if (monthly) "monthly" else "once",
             onSelect = { monthly = it == "monthly" },
         )
         Spacer(Modifier.height(Spacing.s3))
 
-        FieldLabel(if (monthly) "Jatuh tempo pertama" else "Jatuh tempo")
+        FieldLabel(if (monthly) t("Jatuh tempo pertama") else t("Jatuh tempo"))
         Spacer(Modifier.height(Spacing.s1))
-        DateField(dueDate, { dueDate = it }, label = "Jatuh tempo")
+        DateField(dueDate, { dueDate = it }, label = t("Jatuh tempo"))
         if (monthly) {
             Spacer(Modifier.height(Spacing.s3))
-            FieldLabel("Berapa kali bayar", optional = "(kosongkan jika terus berjalan)")
+            FieldLabel(t("Berapa kali bayar"), optional = t("(kosongkan jika terus berjalan)"))
             Spacer(Modifier.height(Spacing.s1))
             AppTextField(
                 times,
@@ -84,16 +85,16 @@ fun BillFormSheet(
                 placeholder = "12",
                 keyboardType = KeyboardType.Number,
                 maxLength = 3,
-                label = "Berapa kali bayar, kosongkan jika terus berjalan",
+                label = t("Berapa kali bayar, kosongkan jika terus berjalan"),
             )
             Spacer(Modifier.height(Spacing.s1))
-            SheetNote("Cicilan sudah berjalan? Isi tanggal bayar berikutnya dan sisa kalinya.")
+            SheetNote(t("Cicilan sudah berjalan? Isi tanggal bayar berikutnya dan sisa kalinya."))
         }
         Spacer(Modifier.height(Spacing.s3))
-        SheetNote("Pengingat datang sehari sebelum, pada harinya, dan sehari sesudah jatuh tempo, sekitar jam 09.00.")
+        SheetNote(t("Pengingat datang sehari sebelum, pada harinya, dan sehari sesudah jatuh tempo, sekitar jam 09.00."))
         if (!ui.notificationPermission) {
             Spacer(Modifier.height(Spacing.s2))
-            OutlineButton("Izinkan notifikasi", onRequestNotifications)
+            OutlineButton(t("Izinkan notifikasi"), onRequestNotifications)
         }
         Spacer(Modifier.height(Spacing.s2))
         FormError(error)
@@ -102,13 +103,13 @@ fun BillFormSheet(
         SheetActions {
             if (editing != null) {
                 DangerButton(
-                    "Hapus",
+                    t("Hapus"),
                     onClick = { onDelete(editing) },
                     modifier = Modifier.weight(1f),
                     leading = { Icon(AppIcon.Trash, size = 17.dp, color = AppTheme.colors.red) },
                 )
             }
-            PrimaryButton("Simpan", modifier = Modifier.weight(1f), onClick = {
+            PrimaryButton(t("Simpan"), modifier = Modifier.weight(1f), onClick = {
                 val bill = (editing ?: Bill(newId(), "", 0L, dueDate, monthly)).copy(
                     name = name.trim(),
                     amount = Money.parseInput(amount),
@@ -146,17 +147,17 @@ fun BillDetailSheet(
         SheetNote(listOfNotNull(dueText(bill, sheet.due, ui.todayKey), bill.progress(sheet.due)).joinToString(" \u00B7 "))
         Spacer(Modifier.height(Spacing.s4))
         if (paid) {
-            OutlineButton("Batalkan tanda lunas", { onMark(false) })
+            OutlineButton(t("Batalkan tanda lunas"), { onMark(false) })
             Spacer(Modifier.height(Spacing.s1))
-            SheetNote("Pengeluaran yang sudah tercatat tidak ikut terhapus.")
+            SheetNote(t("Pengeluaran yang sudah tercatat tidak ikut terhapus."))
         } else {
-            PrimaryButton("Bayar dan catat pengeluaran", { onPay(bill) })
+            PrimaryButton(t("Bayar dan catat pengeluaran"), { onPay(bill) })
             Spacer(Modifier.height(Spacing.s2))
-            OutlineButton("Tandai lunas saja", { onMark(true) })
+            OutlineButton(t("Tandai lunas saja"), { onMark(true) })
             Spacer(Modifier.height(Spacing.s1))
-            SheetNote("Pilih tandai saja kalau pembayarannya sudah tercatat, misalnya lewat Konfirmasi.")
+            SheetNote(t("Pilih tandai saja kalau pembayarannya sudah tercatat, misalnya lewat Konfirmasi."))
         }
         Spacer(Modifier.height(Spacing.s3))
-        OutlineButton("Ubah tagihan", onEdit)
+        OutlineButton(t("Ubah tagihan"), onEdit)
     }
 }

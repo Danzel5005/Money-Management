@@ -1,5 +1,7 @@
 package com.dompetjatah.app.ui
 
+import com.dompetjatah.app.categoryLabel
+import com.dompetjatah.app.t
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.dompetjatah.app.native.Downloads
 import com.dompetjatah.app.ui.components.GlassBackdrop
@@ -196,7 +198,7 @@ fun DompetJatahApp(viewModel: AppViewModel) {
                     }
                     !ui.ready -> LoadingScreen()
                     ui.needsSetup -> SetupScreen(onCreate = { name, amount, allowance ->
-                        if (viewModel.createFirstWallet(name, amount, allowance)) null else "Penyimpanan gagal."
+                        if (viewModel.createFirstWallet(name, amount, allowance)) null else t("Penyimpanan gagal.")
                     })
                     else -> MainShell(viewModel, ui, reduceMotion)
                 }
@@ -208,7 +210,7 @@ fun DompetJatahApp(viewModel: AppViewModel) {
 @Composable
 private fun LoadingScreen() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Memuat…", style = AppTheme.typography.body, color = AppTheme.colors.muted)
+        Text(t("Memuat…"), style = AppTheme.typography.body, color = AppTheme.colors.muted)
     }
 }
 
@@ -226,7 +228,7 @@ private fun RecoveryScreen(viewModel: AppViewModel, message: String) {
             .padding(Spacing.s6),
     ) {
         Text(
-            "Data tidak dapat dibaca",
+            t("Data tidak dapat dibaca"),
             style = AppTheme.typography.title,
             fontWeight = FontWeight.Bold,
             color = AppTheme.colors.ink,
@@ -235,14 +237,14 @@ private fun RecoveryScreen(viewModel: AppViewModel, message: String) {
         Text(message, style = AppTheme.typography.body, color = AppTheme.colors.text2)
         Spacer(Modifier.height(Spacing.s3))
         Text(
-            "Data lamamu tidak dihapus. Coba lagi, atau ekspor data mentah untuk diamankan.",
+            t("Data lamamu tidak dihapus. Coba lagi, atau ekspor data mentah untuk diamankan."),
             style = AppTheme.typography.foot,
             color = AppTheme.colors.muted,
         )
         Spacer(Modifier.height(Spacing.s5))
-        PrimaryButton("Coba lagi", viewModel::retryStartup)
+        PrimaryButton(t("Coba lagi"), viewModel::retryStartup)
         Spacer(Modifier.height(Spacing.s2))
-        OutlineButton("Ekspor data mentah", {
+        OutlineButton(t("Ekspor data mentah"), {
             saveFile { viewModel.exportRawLegacy() }
         })
     }
@@ -280,7 +282,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
         val raw = runCatching {
             context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
         }.getOrNull()
-        if (raw == null) viewModel.toast("File backup tidak dapat dibaca.") else viewModel.chooseBackup(raw)
+        if (raw == null) viewModel.toast(t("Berkas cadangan tidak dapat dibaca.")) else viewModel.chooseBackup(raw)
     }
 
     val iconPicker = rememberNavIconPicker(viewModel::setNavIcon)
@@ -577,7 +579,7 @@ private fun TopBar(
                         .size(48.dp)
                         .clip(RoundedCornerShape(Radius.control))
                         .pressClickable(onClick = onSettings)
-                        .semantics { contentDescription = "Pengaturan dompet" },
+                        .semantics { contentDescription = t("Pengaturan dompet") },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(AppIcon.Settings, size = 20.dp, color = colors.text3)
@@ -655,7 +657,7 @@ private fun ToastHost(ui: UiState, onUndo: (UndoAction) -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "Urungkan",
+                            t("Urungkan"),
                             style = AppTheme.typography.foot,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFFBFE8C8),
@@ -759,9 +761,9 @@ private fun SheetContent(
             },
             onDelete = { id ->
                 viewModel.confirm(
-                    title = "Hapus transaksi?",
-                    message = "Transaksi ini akan dihapus permanen.",
-                    confirmLabel = "Hapus",
+                    title = t("Hapus transaksi?"),
+                    message = t("Transaksi ini akan dihapus permanen."),
+                    confirmLabel = t("Hapus"),
                     danger = true,
                     action = ConfirmAction.DeleteExpense(id),
                 )
@@ -775,9 +777,9 @@ private fun SheetContent(
             onSave = viewModel::saveBill,
             onDelete = { bill ->
                 viewModel.confirm(
-                    title = "Hapus tagihan?",
-                    message = "${bill.name} hilang dari kalender dan tidak diingatkan lagi. Pengeluaran yang sudah tercatat tetap ada.",
-                    confirmLabel = "Hapus",
+                    title = t("Hapus tagihan?"),
+                    message = t("{0} hilang dari kalender dan tidak diingatkan lagi. Pengeluaran yang sudah tercatat tetap ada.", bill.name),
+                    confirmLabel = t("Hapus"),
                     danger = true,
                     action = ConfirmAction.DeleteBill(bill.id),
                 )
@@ -810,9 +812,9 @@ private fun SheetContent(
             },
             onDelete = { id ->
                 viewModel.confirm(
-                    title = "Hapus transfer?",
-                    message = "Saldo dompet kembali seperti sebelum transfer, dan biaya adminnya ikut dihapus.",
-                    confirmLabel = "Hapus",
+                    title = t("Hapus transfer?"),
+                    message = t("Saldo dompet kembali seperti sebelum transfer, dan biaya adminnya ikut dihapus."),
+                    confirmLabel = t("Hapus"),
                     danger = true,
                     action = ConfirmAction.DeleteTransfer(id),
                 )
@@ -837,6 +839,7 @@ private fun SheetContent(
             onOpenAutoCaptureSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
             onTheme = viewModel::setTheme,
             onFont = viewModel::setFont,
+            onLanguage = viewModel::setLanguage,
             onGlass = viewModel::setGlass,
             onWidgetWallet = viewModel::toggleWidgetWallet,
             onWidgetTotal = viewModel::setWidgetTotal,
@@ -878,10 +881,10 @@ private fun SheetContent(
             onDelete = { name ->
                 val used = ui.expenses.any { it.type == sheet.type && it.category == name }
                 viewModel.confirm(
-                    title = "Hapus kategori?",
-                    message = if (used) "Kategori ini dipakai transaksi. Transaksinya akan dipindahkan ke Lainnya."
-                    else "Kategori $name akan dihapus.",
-                    confirmLabel = if (used) "Pindahkan dan hapus" else "Hapus",
+                    title = t("Hapus kategori?"),
+                    message = if (used) t("Kategori ini dipakai transaksi. Transaksinya akan dipindahkan ke Lainnya.")
+                    else t("Kategori {0} akan dihapus.", categoryLabel(name)),
+                    confirmLabel = if (used) t("Pindahkan dan hapus") else t("Hapus"),
                     danger = true,
                     action = ConfirmAction.DeleteCategory(sheet.type, name),
                 )
@@ -926,9 +929,9 @@ private fun SheetContent(
             },
             onDeletePending = {
                 viewModel.confirm(
-                    title = "Hapus semua transaksi menunggu?",
-                    message = "Transaksi yang belum dikonfirmasi akan dihapus. Transaksi yang sudah tercatat tidak terpengaruh.",
-                    confirmLabel = "Hapus semua",
+                    title = t("Hapus semua transaksi menunggu?"),
+                    message = t("Transaksi yang belum dikonfirmasi akan dihapus. Transaksi yang sudah tercatat tidak terpengaruh."),
+                    confirmLabel = t("Hapus semua"),
                     danger = true,
                     action = ConfirmAction.DeletePendingCaptures,
                 )

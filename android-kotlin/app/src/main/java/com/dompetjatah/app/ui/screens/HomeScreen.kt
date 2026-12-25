@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.screens
 
+import com.dompetjatah.app.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +90,7 @@ fun HomeScreen(
                     .size(48.dp)
                     .clip(RoundedCornerShape(Radius.control))
                     .pressClickable(onClick = onEditGreeting)
-                    .semantics { contentDescription = "Ubah teks sambutan" },
+                    .semantics { contentDescription = t("Ubah teks sambutan") },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(AppIcon.Edit, size = 18.dp, color = AppTheme.colors.text3)
@@ -120,13 +121,13 @@ fun HomeScreen(
             },
             second = {
                 RecentCard(
-                    title = "Pengeluaran terbaru",
+                    title = t("Pengeluaran terbaru"),
                     entries = recentExpenses,
                     ui = ui,
                     emptyIcon = AppIcon.Out,
-                    emptyTitle = "Belum ada pengeluaran",
-                    emptySubtitle = "Catat yang pertama, biar jatahmu terpantau.",
-                    emptyAction = "Catat pengeluaran pertama",
+                    emptyTitle = t("Belum ada pengeluaran"),
+                    emptySubtitle = t("Catat yang pertama, biar jatahmu terpantau."),
+                    emptyAction = t("Catat pengeluaran pertama"),
                     onEmptyAction = onOpenExpense,
                     onViewAll = { onViewAll(TYPE_EXPENSE) },
                     onEdit = onEditExpense,
@@ -135,13 +136,13 @@ fun HomeScreen(
                 Spacer(Modifier.height(Spacing.s3))
 
                 RecentCard(
-                    title = "Pemasukan terbaru",
+                    title = t("Pemasukan terbaru"),
                     entries = recentIncome,
                     ui = ui,
                     emptyIcon = AppIcon.In,
-                    emptyTitle = "Belum ada pemasukan",
-                    emptySubtitle = "Pemasukan yang kamu catat akan tampil di sini.",
-                    emptyAction = "Catat pemasukan pertama",
+                    emptyTitle = t("Belum ada pemasukan"),
+                    emptySubtitle = t("Pemasukan yang kamu catat akan tampil di sini."),
+                    emptyAction = t("Catat pemasukan pertama"),
                     onEmptyAction = onOpenIncome,
                     onViewAll = { onViewAll(TYPE_INCOME) },
                     onEdit = onEditExpense,
@@ -188,13 +189,13 @@ private fun OverBudgetLine(wallet: WalletBudget, color: Color) {
     Text(
         text = buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(wallet.name) }
-            append(" sudah keluar jatah hari ini. ")
+            append(t(" sudah keluar jatah hari ini. "))
             if (wallet.remainingDays > 0) {
-                append("Sisa saldo cukup sekitar ")
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("${wallet.remainingDays} hari") }
-                append(" lagi.")
+                append(t("Sisa saldo cukup sekitar "))
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(t("{0} hari", wallet.remainingDays)) }
+                append(t(" lagi."))
             } else {
-                append(if (wallet.balance > 0) "Sisa saldo hanya cukup untuk hari ini." else "Saldonya sudah habis.")
+                append(if (wallet.balance > 0) t("Sisa saldo hanya cukup untuk hari ini.") else t("Saldonya sudah habis."))
             }
         },
         style = AppTheme.typography.foot,
@@ -218,7 +219,7 @@ private fun BalanceCard(
             .background(Color(0xFF26714E))
             .padding(Spacing.s5),
     ) {
-        Text("Total saldo", style = AppTheme.typography.sub, fontWeight = FontWeight.Medium, color = dim)
+        Text(t("Total saldo"), style = AppTheme.typography.sub, fontWeight = FontWeight.Medium, color = dim)
         Spacer(Modifier.height(Spacing.s1))
         Text(
             text = Money.rupiah(rememberCounted(totalBalance)),
@@ -229,11 +230,11 @@ private fun BalanceCard(
         Text(
             text = buildAnnotatedString {
                 if (remainingDays > 0) {
-                    append("Cukup sekitar ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Color.White)) { append("$remainingDays hari") }
-                    append(" lagi, sampai $expectedExhaustionDate")
+                    append(t("Cukup sekitar "))
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Color.White)) { append(t("{0} hari", remainingDays)) }
+                    append(t(" lagi, sampai {0}", expectedExhaustionDate))
                 } else {
-                    append(if (totalBalance > 0) "Hanya cukup untuk hari ini" else "Saldo sudah habis")
+                    append(if (totalBalance > 0) t("Hanya cukup untuk hari ini") else t("Saldo sudah habis"))
                 }
             },
             style = AppTheme.typography.sub,
@@ -290,11 +291,11 @@ private fun RecentCard(
             Row(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Lihat semua ${title.lowercase()}", onClick = onViewAll)
+                    .clickable(role = Role.Button, onClickLabel = t("Lihat semua {0}", title.lowercase()), onClick = onViewAll)
                     .padding(horizontal = Spacing.s1),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Lihat semua", style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.green)
+                Text(t("Lihat semua"), style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.green)
                 Icon(AppIcon.Arrow, size = 15.dp, color = colors.green, modifier = Modifier.padding(start = Spacing.s1))
             }
         }

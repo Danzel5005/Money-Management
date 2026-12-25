@@ -86,12 +86,12 @@ terakhir** di sana menjelaskan kenapa sebuah notifikasi dicatat atau dilewati.
 
 Dompet DEN tidak punya server dan tidak mengirim catatanmu ke mana pun. Sejak 2.2.0 aplikasi
 memakai internet untuk satu hal: memeriksa dan mengunduh pembaruan dari GitHub. Laporan PDF
-dan backup tersimpan di folder `Download/Dompet DEN`, dan semua catatan bisa dipulihkan dari file
-backup, misalnya saat ganti HP.
+dan cadangan tersimpan di folder `Download/Dompet DEN`, dan semua catatan bisa dipulihkan dari file
+cadangan, misalnya saat ganti HP.
 
 - Kalau pencadangan Google di HP-mu aktif, Android bisa ikut mencadangkan catatanmu.
   Data dari notifikasi dikecualikan.
-- Menghapus aplikasi juga menghapus catatannya. Simpan backup dulu.
+- Menghapus aplikasi juga menghapus catatannya. Simpan cadangan dulu.
 - Menghapus dompet menghapus saldo dan catatannya. Kamu harus mengetik nama dompetnya
   dulu, karena langkah ini tidak bisa dibatalkan.
 
@@ -118,7 +118,7 @@ Setelah selesai, izin di langkah 4 boleh dimatikan lagi.
 Mulai versi 2.2.0, aplikasi mengunduh versi baru sendiri saat dibuka. Kalau sudah siap,
 Beranda menampilkan kartu **Versi baru siap dipasang**.
 
-1. Simpan backup dulu: buka **Atur > Kelola backup > Simpan file backup**. Filenya masuk ke
+1. Simpan cadangan dulu: buka **Atur > Kelola cadangan > Simpan berkas cadangan**. Filenya masuk ke
    `Download/Dompet DEN`.
 2. Ketuk **Pasang** di Beranda. Pada pemasangan pertama, Android meminta izin: ketuk
    **Setelan**, nyalakan izin untuk Dompet DEN, lalu ketuk **Update**.
@@ -131,23 +131,23 @@ ketuk **Update**. Jangan hapus aplikasi yang lama. Catatanmu tetap ada.
 
 ### Pindah ke HP baru
 
-1. Di HP lama, simpan file backup seperti langkah di atas.
+1. Di HP lama, simpan berkas cadangan seperti langkah di atas.
 2. Kirim file `.json` itu ke HP baru, lalu pasang Dompet DEN di sana.
-3. Buka **Atur > Kelola backup > Pulihkan dari file** dan pilih file tadi. Semua catatan
-   yang sudah ada di HP baru diganti dengan isi backup.
+3. Buka **Atur > Kelola cadangan > Pulihkan dari berkas** dan pilih file tadi. Semua catatan
+   yang sudah ada di HP baru diganti dengan isi cadangan.
 
 ### Kalau ada kendala
 
 | Yang terjadi | Yang bisa dilakukan |
 | --- | --- |
 | Muncul peringatan Play Protect | Pastikan APK berasal dari halaman rilis di atas. Kamu yang memutuskan lanjut atau tidak. |
-| "Aplikasi tidak terinstal" saat memperbarui | Jangan hapus aplikasi lama. Simpan backup, lalu [laporkan](#melaporkan-bug). |
+| "Aplikasi tidak terinstal" saat memperbarui | Jangan hapus aplikasi lama. Simpan cadangan, lalu [laporkan](#melaporkan-bug). |
 | Notifikasi dipantau berstatus Terputus | Buka **Atur > Kelola notifikasi dipantau**, lalu ketuk **Hubungkan ulang**. |
 | Akses notifikasi tidak bisa dinyalakan di Android 13 ke atas | Buka info aplikasi Dompet DEN di Setelan Android, ketuk menu titik tiga, lalu pilih **Izinkan setelan terbatas**. |
 
 ## Melaporkan bug
 
-Di aplikasi, buka **Atur > Laporkan bug** dan tulis apa yang terjadi. Browser membuka
+Di aplikasi, buka **Atur > Laporkan masalah** dan tulis apa yang terjadi. Browser membuka
 issue GitHub yang sudah terisi dengan tulisanmu, versi aplikasi, versi Android, dan
 tipe HP. Data dompet tidak ikut. Kamu perlu akun GitHub untuk mengirimnya.
 

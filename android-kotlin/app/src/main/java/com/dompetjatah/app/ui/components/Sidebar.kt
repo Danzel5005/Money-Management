@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.components
 
+import com.dompetjatah.app.t
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -135,7 +136,7 @@ fun Sidebar(
             }
             .semantics {
                 customActions = listOf(
-                    CustomAccessibilityAction(if (collapsed) "Perluas menu" else "Ciutkan menu") {
+                    CustomAccessibilityAction(if (collapsed) t("Perluas menu") else t("Ciutkan menu")) {
                         onCollapse(!collapsed)
                         true
                     },
@@ -209,4 +210,4 @@ fun Sidebar(
 
 /** What a screen reader says for a tab, badge included. */
 fun navLabel(view: View, pendingCount: Int): String =
-    if (view == View.Inbox && pendingCount > 0) "${view.title}, $pendingCount menunggu" else view.title
+    if (view == View.Inbox && pendingCount > 0) t("{0}, {1} menunggu", view.title, pendingCount) else view.title

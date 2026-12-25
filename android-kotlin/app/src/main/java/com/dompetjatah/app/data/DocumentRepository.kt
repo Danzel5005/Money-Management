@@ -1,5 +1,6 @@
 package com.dompetjatah.app.data
 
+import com.dompetjatah.app.t
 import android.util.Log
 import com.dompetjatah.app.backup.Backup
 import com.dompetjatah.app.domain.AppState
@@ -113,7 +114,7 @@ class DocumentRepository(private val store: DocumentStore) {
     ): Boot {
         when (result) {
             is LegacyLocalStorage.Result.Unavailable -> {
-                val outcome = Boot.Failed("Data lama tidak dapat dibaca dari perangkat ini.")
+                val outcome = Boot.Failed(t("Data lama tidak dapat dibaca dari perangkat ini."))
                 _boot.value = outcome
                 return outcome
             }
@@ -123,7 +124,7 @@ class DocumentRepository(private val store: DocumentStore) {
                     if (legacyProfileExists) {
                         // The old app ran here and stored nothing we can read: treat it
                         // as a failed read rather than dropping the user into an empty app.
-                        val outcome = Boot.Failed("Data lama tidak ditemukan pada perangkat ini.")
+                        val outcome = Boot.Failed(t("Data lama tidak ditemukan pada perangkat ini."))
                         _boot.value = outcome
                         return outcome
                     }
@@ -150,7 +151,7 @@ class DocumentRepository(private val store: DocumentStore) {
         // Raw bytes first, before any parsing: the recovery screen exports this file.
         if (!store.writeLegacyRaw(raw)) {
             Log.e(TAG, "Legacy document could not be preserved on disk")
-            val result = Boot.Failed("Data lama tidak dapat disimpan.")
+            val result = Boot.Failed(t("Data lama tidak dapat disimpan."))
             _boot.value = result
             return result
         }
@@ -165,14 +166,14 @@ class DocumentRepository(private val store: DocumentStore) {
             }
         }
         if (!store.save(imported)) {
-            val result = Boot.Failed("Data lama tidak dapat disimpan ke perangkat.")
+            val result = Boot.Failed(t("Data lama tidak dapat disimpan ke perangkat."))
             _boot.value = result
             return result
         }
         val verifyRead = store.load()
         val verified = verifyRead is LoadResult.Loaded && store.verify(verifyRead.state, imported)
         if (!verified) {
-            val result = Boot.Failed("Data lama tidak dapat diverifikasi.")
+            val result = Boot.Failed(t("Data lama tidak dapat diverifikasi."))
             _boot.value = result
             return result
         }

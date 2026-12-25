@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.components
 
+import com.dompetjatah.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -90,7 +91,7 @@ fun DateField(
     val overlay = LocalOverlay.current
     val focus = LocalFocusManager.current
     var open by rememberSaveable { mutableStateOf(false) }
-    val shown = Dates.parseKey(value)?.let { Dates.long(it) } ?: "Pilih tanggal"
+    val shown = Dates.parseKey(value)?.let { Dates.long(it) } ?: t("Pilih tanggal")
     val choose by rememberUpdatedState(onValue)
     if (open) {
         DisposableEffect(value, min, max) {
@@ -114,7 +115,7 @@ fun DateField(
                 focus.clearFocus()
                 open = true
             }
-            .semantics { contentDescription = "$label, $shown, ketuk untuk mengubah" }
+            .semantics { contentDescription = t("{0}, {1}, ketuk untuk mengubah", label, shown) }
             .padding(horizontal = Spacing.s3),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -218,22 +219,22 @@ private fun DatePickerPanel(
     }
     val actions: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            OutlineButton("Hari ini", onClick = {
+            OutlineButton(t("Hari ini"), onClick = {
                 if (todayAllowed) {
                     picked = today
                     month = monthIndex(today)
                 }
             }, modifier = Modifier.graphicsLayer { alpha = if (todayAllowed) 1f else 0.4f })
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlineButton("Batal", onCancel, Modifier.weight(1f))
-                PrimaryButton("Pilih", { onPick(picked) }, Modifier.weight(1f))
+                OutlineButton(t("Batal"), onCancel, Modifier.weight(1f))
+                PrimaryButton(t("Pilih"), { onPick(picked) }, Modifier.weight(1f))
             }
         }
     }
     val grid: @Composable () -> Unit = {
         Column(Modifier.monthSwipe(onPrev = prev, onNext = next)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                MonthArrow(AppIcon.Left, "Bulan sebelumnya", canPrev, prev)
+                MonthArrow(AppIcon.Left, t("Bulan sebelumnya"), canPrev, prev)
                 Text(
                     Dates.monthLabel(Calendar.getInstance().apply { clear(); set(month / 12, month % 12, 1) }),
                     modifier = Modifier.weight(1f),
@@ -242,7 +243,7 @@ private fun DatePickerPanel(
                     color = colors.ink,
                     textAlign = TextAlign.Center,
                 )
-                MonthArrow(AppIcon.Right, "Bulan berikutnya", canNext, next)
+                MonthArrow(AppIcon.Right, t("Bulan berikutnya"), canNext, next)
             }
             MonthGrid(month / 12, month % 12, mondayFirst = true, rowGap = 0.dp) { day, key, year, shownMonth, cell ->
                 PickerDay(
@@ -314,7 +315,7 @@ private fun PickerDay(
             .then(if (today && !selected) Modifier.border(1.dp, colors.green, shape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
-                contentDescription = if (today) "$label, hari ini" else label
+                contentDescription = if (today) t("{0}, hari ini", label) else label
                 this.selected = selected
             },
         contentAlignment = Alignment.Center,

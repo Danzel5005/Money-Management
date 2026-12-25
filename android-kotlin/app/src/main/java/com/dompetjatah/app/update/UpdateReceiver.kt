@@ -1,5 +1,6 @@
 package com.dompetjatah.app.update
 
+import com.dompetjatah.app.t
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -32,10 +33,10 @@ class UpdateReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS -> Unit
             PackageInstaller.STATUS_FAILURE_ABORTED -> Updater.onWaiting()
             PackageInstaller.STATUS_FAILURE_STORAGE ->
-                Updater.fail("Ruang penyimpanan tidak cukup untuk memasang pembaruan.")
+                Updater.fail(t("Ruang penyimpanan tidak cukup untuk memasang pembaruan."))
             PackageInstaller.STATUS_FAILURE_BLOCKED ->
-                Updater.fail("Pemasangan diblokir oleh Android atau Play Protect.")
-            else -> Updater.fail("Android menolak pembaruan ini. Catatanmu tidak berubah.")
+                Updater.fail(t("Pemasangan diblokir oleh Android atau Play Protect."))
+            else -> Updater.fail(t("Android menolak pembaruan ini. Catatanmu tidak berubah."))
         }
     }
 
@@ -54,7 +55,7 @@ class UpdateReceiver : BroadcastReceiver() {
         if (!DailyAlarmReceiver.notificationsAllowed(context)) return
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Pembaruan aplikasi", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CHANNEL, t("Pembaruan aplikasi"), NotificationManager.IMPORTANCE_DEFAULT),
             )
         }
         val open = PendingIntent.getActivity(
@@ -68,8 +69,8 @@ class UpdateReceiver : BroadcastReceiver() {
         manager.notify(
             NOTIFICATION,
             builder.setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("Dompet DEN sudah versi ${BuildConfig.VERSION_NAME}")
-                .setContentText("Ketuk untuk membuka.")
+                .setContentTitle(t("Dompet DEN sudah versi {0}", BuildConfig.VERSION_NAME))
+                .setContentText(t("Ketuk untuk membuka."))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build(),

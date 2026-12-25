@@ -1,5 +1,6 @@
 package com.dompetjatah.app.native
 
+import com.dompetjatah.app.t
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -51,19 +52,19 @@ object PdfExporter {
         val writer = Writer(document)
         return try {
             writer.newPage()
-            writer.text("Laporan keuangan", 17f, true)
+            writer.text(t("Laporan keuangan"), 17f, true)
             writer.next(22)
             writer.text("${report.from} - ${report.to} | ${report.walletLabel}", 9f, false)
             writer.next(28)
 
-            writer.table("Pemasukan", report.rows.filter { it.type == "Pemasukan" })
-            writer.table("Pengeluaran", report.rows.filter { it.type != "Pemasukan" })
+            writer.table(t("Pemasukan"), report.rows.filter { it.type == t("Pemasukan") })
+            writer.table(t("Pengeluaran"), report.rows.filter { it.type != t("Pemasukan") })
             writer.ensureRoom(75)
-            writer.text("Total pemasukan: ${report.totalIncome}", 10f, true)
+            writer.text(t("Total pemasukan: {0}", report.totalIncome), 10f, true)
             writer.next(18)
-            writer.text("Total pengeluaran: ${report.totalExpense}", 10f, true)
+            writer.text(t("Total pengeluaran: {0}", report.totalExpense), 10f, true)
             writer.next(18)
-            writer.text("Selisih: ${report.difference}", 10f, true)
+            writer.text(t("Selisih: {0}", report.difference), 10f, true)
 
             val directory = File(context.cacheDir, "shared").apply { mkdirs() }
             val output = File(directory, "laporan-${report.from}-${report.to}.pdf")
@@ -163,7 +164,7 @@ object PdfExporter {
 
         private fun header() {
             ensureRoom(25)
-            val headers = arrayOf("Tanggal & jam", "Kategori", "Dompet", "Keterangan", "Nominal")
+            val headers = arrayOf(t("Tanggal & jam"), t("Kategori"), t("Dompet"), t("Keterangan"), t("Nominal"))
             val headerPaint = paint(8f, true)
             for (index in headers.indices) {
                 canvas?.drawText(headers[index], COLUMN_X[index].toFloat(), y.toFloat(), headerPaint)

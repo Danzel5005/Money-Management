@@ -1,5 +1,6 @@
 package com.dompetjatah.app.widget
 
+import com.dompetjatah.app.t
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -103,7 +104,7 @@ class WalletWidget : AppWidgetProvider() {
             val rows = ArrayList<Row>()
             if (prefs.showTotal) {
                 rows += Row(
-                    name = "Total semua",
+                    name = t("Total semua"),
                     balance = budget.totalBalance,
                     days = budget.remainingDays,
                     allowance = budget.remainingToday,
@@ -120,14 +121,14 @@ class WalletWidget : AppWidgetProvider() {
 
         /** Wide widgets get one line with the status; narrow ones two short lines. */
         private fun detail(row: Row, narrow: Boolean): String =
-            if (narrow) "Cukup ${row.days} hari\nJatah ${Money.rupiah(row.allowance)}"
-            else "Cukup ${row.days} hari \u00B7 sisa jatah ${Money.rupiah(row.allowance)} \u00B7 ${statusLabel(row.status)}"
+            if (narrow) t("Cukup {0} hari\nJatah {1}", row.days, Money.rupiah(row.allowance))
+            else t("Cukup {0} hari \u00B7 sisa jatah {1} \u00B7 {2}", row.days, Money.rupiah(row.allowance), statusLabel(row.status))
 
         private fun statusLabel(status: String) = when (status) {
-            STATUS_OVER -> "Keluar jatah"
-            STATUS_EMPTY -> "Habis"
-            STATUS_NEAR -> "Hampir habis"
-            else -> "Aman"
+            STATUS_OVER -> t("Keluar jatah")
+            STATUS_EMPTY -> t("Habis")
+            STATUS_NEAR -> t("Hampir habis")
+            else -> t("Aman")
         }
 
         private fun render(context: Context, rows: List<Row>, options: Bundle?): RemoteViews {
@@ -146,11 +147,13 @@ class WalletWidget : AppWidgetProvider() {
             val narrow = width < 240
             val fits = ((height - 56) / (if (narrow) 58 else 42)).coerceAtLeast(1)
 
+            views.setTextViewText(R.id.widget_empty, t("Buka aplikasi untuk membuat dompet."))
+            views.setContentDescription(R.id.widget_add, t("Catat transaksi"))
             views.removeAllViews(R.id.widget_rows)
             views.setViewVisibility(R.id.widget_empty, if (rows.isEmpty()) View.VISIBLE else View.GONE)
             for (row in rows.take(fits)) {
                 val line = RemoteViews(context.packageName, R.layout.widget_row)
-                line.setTextViewText(R.id.row_name, if (narrow && row.name == "Total semua") "Total" else row.name)
+                line.setTextViewText(R.id.row_name, if (narrow && row.name == t("Total semua")) "Total" else row.name)
                 line.setTextViewText(R.id.row_balance, Money.rupiah(row.balance))
                 line.setTextViewText(R.id.row_detail, detail(row, narrow))
                 val tone = when (row.status) {

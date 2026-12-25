@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.components
 
+import com.dompetjatah.app.t
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -224,10 +225,10 @@ fun StatusBadge(status: String, modifier: Modifier = Modifier) {
     val colors = AppTheme.colors
     val typography = AppTheme.typography
     val (label, symbol, ink, tint) = when (status) {
-        STATUS_OVER -> StatusLook("Keluar jatah", "\u2197", colors.inkOver, colors.tintRed)
-        STATUS_EMPTY -> StatusLook("Habis", "\u25C0", colors.inkEmpty, colors.bluePale)
-        STATUS_NEAR -> StatusLook("Hampir habis", "!", colors.inkNear, colors.warnPale)
-        else -> StatusLook("Aman", "\u2713", colors.inkSafe, colors.greenPale)
+        STATUS_OVER -> StatusLook(t("Keluar jatah"), "\u2197", colors.inkOver, colors.tintRed)
+        STATUS_EMPTY -> StatusLook(t("Habis"), "\u25C0", colors.inkEmpty, colors.bluePale)
+        STATUS_NEAR -> StatusLook(t("Hampir habis"), "!", colors.inkNear, colors.warnPale)
+        else -> StatusLook(t("Aman"), "\u2713", colors.inkSafe, colors.greenPale)
     }
     Row(
         modifier = modifier

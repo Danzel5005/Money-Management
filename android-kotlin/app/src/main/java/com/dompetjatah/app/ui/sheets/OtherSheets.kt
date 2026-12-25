@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.sheets
 
+import com.dompetjatah.app.t
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -116,7 +117,7 @@ fun ConfirmationSheet(sheet: Sheet.Confirmation, onDismiss: () -> Unit, onConfir
                 .clip(RoundedCornerShape(Radius.control))
                 .background(colors.surface2),
         ) {
-            ActionSheetButton(label = "Batal", ink = colors.ink, bold = false, onClick = {
+            ActionSheetButton(label = t("Batal"), ink = colors.ink, bold = false, onClick = {
                 haptic.performHapticFeedback(Haptic.tap)
                 onDismiss()
             })
@@ -168,24 +169,24 @@ fun GreetingSheet(
     var header by rememberSaveable { mutableStateOf(state.greeting.header) }
     var footer by rememberSaveable { mutableStateOf(state.greeting.footer) }
 
-    SheetScaffold("Teks sambutan", onDismiss = onDismiss) {
-        FieldLabel("Judul")
+    SheetScaffold(t("Teks sambutan"), onDismiss = onDismiss) {
+        FieldLabel(t("Judul"))
         Spacer(Modifier.height(Spacing.s1))
-        AppTextField(header, { header = it }, placeholder = DEFAULT_GREETING_HEADER, maxLength = 60, label = "Judul sambutan")
+        AppTextField(header, { header = it }, placeholder = DEFAULT_GREETING_HEADER, maxLength = 60, label = t("Judul sambutan"))
         Spacer(Modifier.height(Spacing.s3))
-        FieldLabel("Kalimat di bawahnya")
+        FieldLabel(t("Kalimat di bawahnya"))
         Spacer(Modifier.height(Spacing.s1))
-        AppTextField(footer, { footer = it }, placeholder = DEFAULT_GREETING_FOOTER, maxLength = 120, label = "Kalimat di bawah judul")
+        AppTextField(footer, { footer = it }, placeholder = DEFAULT_GREETING_FOOTER, maxLength = 120, label = t("Kalimat di bawah judul"))
         Spacer(Modifier.height(Spacing.s2))
         Text(
-            "Kosongkan untuk memakai teks default.",
+            t("Kosongkan untuk memakai teks bawaan."),
             style = AppTheme.typography.foot,
             color = AppTheme.colors.text4,
         )
         Spacer(Modifier.height(Spacing.s5))
         SheetActions {
-            OutlineButton("Pakai default", onReset, Modifier.weight(1f))
-            PrimaryButton("Simpan", { onSave(header, footer) }, Modifier.weight(1f))
+            OutlineButton(t("Pakai bawaan"), onReset, Modifier.weight(1f))
+            PrimaryButton(t("Simpan"), { onSave(header, footer) }, Modifier.weight(1f))
         }
     }
 }
@@ -212,10 +213,10 @@ fun BackupSheet(
         "${summary.firstDate} \u2013 ${summary.lastDate}"
     }
 
-    SheetScaffold("Backup catatan", onDismiss = onDismiss) {
-        SheetSection("Isi backup") {
+    SheetScaffold(t("Cadangan catatan"), onDismiss = onDismiss) {
+        SheetSection(t("Isi cadangan")) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Jumlah catatan", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text3)
+                Text(t("Jumlah catatan"), modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text3)
                 Text(
                     Money.group(total.toLong()),
                     style = AppTheme.typography.title.copy(fontFeatureSettings = "tnum"),
@@ -264,17 +265,17 @@ fun BackupSheet(
                 }
             }
             Spacer(Modifier.height(Spacing.s2))
-            BackupTypeRow("Pengeluaran", summary.expense, colors.text3)
-            BackupTypeRow("Pemasukan", summary.income, colors.green)
+            BackupTypeRow(t("Pengeluaran"), summary.expense, colors.text3)
+            BackupTypeRow(t("Pemasukan"), summary.income, colors.green)
             BackupTypeRow("Transfer", summary.transfer, colors.blue)
             Spacer(Modifier.height(Spacing.s2))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Rentang tanggal", style = AppTheme.typography.foot, color = colors.text3)
+                Text(t("Rentang tanggal"), style = AppTheme.typography.foot, color = colors.text3)
                 Spacer(Modifier.weight(1f))
                 Text(range, style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.text2)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Dompet", style = AppTheme.typography.foot, color = colors.text3)
+                Text(t("Dompet"), style = AppTheme.typography.foot, color = colors.text3)
                 Spacer(Modifier.weight(1f))
                 Text(
                     summary.walletCount.toString(),
@@ -285,8 +286,8 @@ fun BackupSheet(
             }
         }
 
-        SheetSection("Simpan dan pulihkan") {
-            PrimaryButton("Simpan file backup", onDownload)
+        SheetSection(t("Simpan dan pulihkan")) {
+            PrimaryButton(t("Simpan berkas cadangan"), onDownload)
             Spacer(Modifier.height(Spacing.s2))
             Row(
                 modifier = Modifier
@@ -306,16 +307,16 @@ fun BackupSheet(
                     Icon(AppIcon.Arrow, size = 18.dp, color = colors.green)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Pulihkan dari file", style = AppTheme.typography.sub, fontWeight = FontWeight.SemiBold, color = colors.ink)
+                    Text(t("Pulihkan dari berkas"), style = AppTheme.typography.sub, fontWeight = FontWeight.SemiBold, color = colors.ink)
                     Text(
-                        "Pilih file .json hasil backup sebelumnya.",
+                        t("Pilih berkas .json hasil cadangan sebelumnya."),
                         style = AppTheme.typography.foot,
                         color = colors.text3,
                     )
                 }
             }
-            SheetNote("Backup tersimpan di folder Download/${com.dompetjatah.app.native.Downloads.FOLDER} dan bisa dibuka dari File Manager.")
-            SheetNote("Memulihkan akan mengganti catatan yang ada sekarang.")
+            SheetNote(t("Cadangan tersimpan di folder Download/{0} dan bisa dibuka dari pengelola berkas HP.", com.dompetjatah.app.native.Downloads.FOLDER))
+            SheetNote(t("Memulihkan akan mengganti catatan yang ada sekarang."))
         }
     }
 }
@@ -378,8 +379,8 @@ fun TimePickerPanel(
         }
         Spacer(Modifier.height(Spacing.s2))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            TimeColumn("Jam", 24, hour, hours, onHour, Modifier.weight(1f))
-            TimeColumn("Menit", 60, minute, minutes, onMinute, Modifier.weight(1f))
+            TimeColumn(t("Jam"), 24, hour, hours, onHour, Modifier.weight(1f))
+            TimeColumn(t("Menit"), 60, minute, minutes, onMinute, Modifier.weight(1f))
         }
         Spacer(Modifier.height(Spacing.s2))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
@@ -404,8 +405,8 @@ fun TimePickerPanel(
         }
         Spacer(Modifier.height(Spacing.s2))
         SheetActions {
-            OutlineButton("Batal", onCancel, Modifier.weight(1f))
-            PrimaryButton("Pakai $time", onClick = {
+            OutlineButton(t("Batal"), onCancel, Modifier.weight(1f))
+            PrimaryButton(t("Pakai {0}", time), onClick = {
                 // A wheel may still be coasting: what is centred is what gets saved.
                 if (hours.isScrollInProgress) onHour(hours.centred(24))
                 if (minutes.isScrollInProgress) onMinute(minutes.centred(60))
@@ -533,89 +534,89 @@ fun AutoCaptureSettingsSheet(
     val currentOnOpened by rememberUpdatedState(onOpened)
     LaunchedEffect(Unit) { currentOnOpened() }
 
-    SheetScaffold("Notifikasi dipantau", onDismiss = onDismiss) {
-        SheetSection("Akses notifikasi") {
+    SheetScaffold(t("Notifikasi dipantau"), onDismiss = onDismiss) {
+        SheetSection(t("Akses notifikasi")) {
             ListenerStatusRow(auto.listener)
             Spacer(Modifier.height(Spacing.s2))
             when (auto.listener) {
                 ListenerHealth.Status.NO_PERMISSION -> {
-                    SheetNote("Dompet DEN perlu izin ini untuk membaca notifikasi transaksi.")
+                    SheetNote(t("Dompet DEN perlu izin ini untuk membaca notifikasi transaksi."))
                     Spacer(Modifier.height(Spacing.s2))
-                    SettingsActionButton("Buka pengaturan izin", onOpenPermission, Modifier.fillMaxWidth())
+                    SettingsActionButton(t("Buka pengaturan izin"), onOpenPermission, Modifier.fillMaxWidth())
                 }
                 ListenerHealth.Status.DISCONNECTED -> {
                     SheetNote(
-                        "Izin sudah aktif, tetapi Android belum menyambungkannya. Jika tetap terputus, " +
-                            "matikan lalu aktifkan lagi izinnya.",
+                        t("Izin sudah aktif, tetapi Android belum menyambungkannya. Jika tetap terputus, ") +
+                            t("matikan lalu aktifkan lagi izinnya."),
                     )
                     Spacer(Modifier.height(Spacing.s2))
                     SettingsActionButton(
-                        if (auto.reconnecting) "Menghubungkan..." else "Hubungkan ulang",
+                        if (auto.reconnecting) t("Menghubungkan...") else t("Hubungkan ulang"),
                         onReconnect,
                         Modifier.fillMaxWidth(),
                         enabled = !auto.reconnecting,
                     )
                     Spacer(Modifier.height(Spacing.s2))
-                    SettingsActionButton("Kelola akses notifikasi", onOpenPermission, Modifier.fillMaxWidth())
+                    SettingsActionButton(t("Kelola akses notifikasi"), onOpenPermission, Modifier.fillMaxWidth())
                 }
                 ListenerHealth.Status.CONNECTED ->
-                    SettingsActionButton("Kelola akses notifikasi", onOpenPermission, Modifier.fillMaxWidth())
+                    SettingsActionButton(t("Kelola akses notifikasi"), onOpenPermission, Modifier.fillMaxWidth())
             }
             // Android 12 added the choice of notification types to that screen.
             if (Build.VERSION.SDK_INT >= 31) {
                 Spacer(Modifier.height(Spacing.s2))
-                SheetNote("Di layar akses notifikasi Android, aktifkan jenis \"Senyap\" agar notifikasi tanpa suara ikut terbaca.")
+                SheetNote(t("Di layar akses notifikasi Android, aktifkan jenis \"Senyap\" agar notifikasi tanpa suara ikut terbaca."))
             }
             Spacer(Modifier.height(Spacing.s4))
-            SheetNote("${auto.pendingCount} transaksi menunggu konfirmasi.")
+            SheetNote(t("{0} transaksi menunggu konfirmasi.", auto.pendingCount))
             Spacer(Modifier.height(Spacing.s2))
-            SettingsActionButton("Buka Konfirmasi", onOpenInbox, Modifier.fillMaxWidth())
+            SettingsActionButton(t("Buka Konfirmasi"), onOpenInbox, Modifier.fillMaxWidth())
         }
 
-        SheetSection("Aplikasi dipantau") {
+        SheetSection(t("Aplikasi dipantau")) {
             for (app in auto.apps) {
                 val provider = CAPTURE_PROVIDERS.firstOrNull { it.packageName == app.packageName }
                 SwitchRow(provider?.label ?: app.label, app.enabled, { onToggleApp(app.packageName) })
             }
         }
 
-        SheetSection("Aktivitas terakhir") {
+        SheetSection(t("Aktivitas terakhir")) {
             if (auto.activity.isEmpty()) {
-                SheetNote("Belum ada notifikasi dari aplikasi yang dipantau.")
+                SheetNote(t("Belum ada notifikasi dari aplikasi yang dipantau."))
             } else {
                 val now = System.currentTimeMillis()
                 for (row in auto.activity) CaptureActivityLine(row, now)
             }
         }
 
-        SheetSection("Daya tahan baterai") {
+        SheetSection(t("Daya tahan baterai")) {
             SheetNote(
-                "Beberapa ponsel menghentikan aplikasi di latar belakang. Jika transaksi tidak " +
-                    "muncul, izinkan Dompet DEN berjalan tanpa batas baterai.",
+                t("Beberapa ponsel menghentikan aplikasi di latar belakang. Jika transaksi tidak ") +
+                    t("muncul, izinkan Dompet DEN berjalan tanpa batas baterai."),
             )
             Spacer(Modifier.height(Spacing.s2))
-            SettingsActionButton("Panduan baterai", onOpenBattery, Modifier.fillMaxWidth())
+            SettingsActionButton(t("Panduan baterai"), onOpenBattery, Modifier.fillMaxWidth())
         }
 
-        SheetSection("Privasi") {
-            SwitchRow("Simpan teks notifikasi mentah", auto.rawLogging, { onToggleRaw(!auto.rawLogging) })
+        SheetSection(t("Privasi")) {
+            SwitchRow(t("Simpan teks notifikasi mentah"), auto.rawLogging, { onToggleRaw(!auto.rawLogging) })
             SheetNote(
-                "Mati secara default. Jika dinyalakan, teks disimpan maksimal 30 hari untuk " +
-                    "membantu pemeriksaan.",
+                t("Mati sejak awal. Jika dinyalakan, teks disimpan maksimal 30 hari untuk ") +
+                    t("membantu pemeriksaan."),
             )
         }
 
         Spacer(Modifier.height(Spacing.s3))
         if (auto.pendingCount > 0) {
             DangerButton(
-                "Hapus semua yang menunggu",
+                t("Hapus semua yang menunggu"),
                 onDeletePending,
                 Modifier.fillMaxWidth(),
                 leading = { Icon(AppIcon.Trash, size = 17.dp, color = colors.red) },
             )
             Spacer(Modifier.height(Spacing.s2))
         }
-        OutlineButton("Kembali", onBack, Modifier.fillMaxWidth())
+        OutlineButton(t("Kembali"), onBack, Modifier.fillMaxWidth())
     }
 }
 
@@ -632,9 +633,9 @@ private fun ListenerStatusRow(status: ListenerHealth.Status) {
         Text("Status", modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
         Text(
             when (status) {
-                ListenerHealth.Status.CONNECTED -> "Terhubung"
-                ListenerHealth.Status.NO_PERMISSION -> "Izin belum diberikan"
-                ListenerHealth.Status.DISCONNECTED -> "Terputus"
+                ListenerHealth.Status.CONNECTED -> t("Terhubung")
+                ListenerHealth.Status.NO_PERMISSION -> t("Izin belum diberikan")
+                ListenerHealth.Status.DISCONNECTED -> t("Terputus")
             },
             style = AppTheme.typography.foot,
             fontWeight = FontWeight.SemiBold,

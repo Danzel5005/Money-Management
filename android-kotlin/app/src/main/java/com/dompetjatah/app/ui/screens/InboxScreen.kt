@@ -1,5 +1,7 @@
 package com.dompetjatah.app.ui.screens
 
+import com.dompetjatah.app.categoryLabel
+import com.dompetjatah.app.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -125,7 +127,7 @@ fun InboxScreen(
         if (auto.error.isNotEmpty()) {
             Card(contentPadding = Spacing.s3) {
                 Text(
-                    "Kotak konfirmasi tidak tersedia",
+                    t("Kotak konfirmasi tidak tersedia"),
                     style = AppTheme.typography.body,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.ink,
@@ -133,7 +135,7 @@ fun InboxScreen(
                 Spacer(Modifier.height(Spacing.s2))
                 Text(auto.error, style = AppTheme.typography.foot, color = colors.muted)
                 Spacer(Modifier.height(Spacing.s3))
-                PrimaryButton("Coba lagi", onRetry)
+                PrimaryButton(t("Coba lagi"), onRetry)
             }
             return
         }
@@ -191,7 +193,7 @@ fun InboxScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Catat transaksi manual",
+                t("Catat transaksi sendiri"),
                 style = AppTheme.typography.foot,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.green,
@@ -207,25 +209,25 @@ private fun InboxHeader(auto: AutoCaptureUi, onAcceptAll: () -> Unit) {
     val eligible = InboxRules.eligibleForBulk(auto.transactions)
     val heldBack = InboxRules.heldBack(auto.transactions)
     PageHeading(
-        "Perlu dikonfirmasi",
-        if (count > 0) "$count transaksi menunggu keputusanmu." else "Tidak ada yang menunggu.",
+        t("Perlu dikonfirmasi"),
+        if (count > 0) t("{0} transaksi menunggu keputusanmu.", count) else t("Tidak ada yang menunggu."),
     )
     if (count == 0) return
     Card(contentPadding = Spacing.s4) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-            TotalBlock("Masuk", incoming, colors.green, Modifier.weight(1f))
-            TotalBlock("Keluar", outgoing, colors.ink, Modifier.weight(1f))
+            TotalBlock(t("Masuk"), incoming, colors.green, Modifier.weight(1f))
+            TotalBlock(t("Keluar"), outgoing, colors.ink, Modifier.weight(1f))
         }
         Spacer(Modifier.height(Spacing.s3))
         if (heldBack.isNotEmpty()) {
             Text(
-                "${heldBack.size} perlu kamu cek sendiri karena belum pasti atau mungkin duplikat.",
+                t("Cek sendiri {0} transaksi yang belum pasti atau mungkin tercatat dua kali.", heldBack.size),
                 style = AppTheme.typography.foot,
                 color = colors.text3,
             )
             Spacer(Modifier.height(Spacing.s3))
         }
-        if (eligible.isNotEmpty()) PrimaryButton("Terima ${eligible.size} transaksi", onAcceptAll)
+        if (eligible.isNotEmpty()) PrimaryButton(t("Terima {0} transaksi", eligible.size), onAcceptAll)
     }
 }
 
@@ -276,7 +278,7 @@ private fun SwipeableCaptureCard(
             horizontalArrangement = if (accepting) Arrangement.Start else Arrangement.End,
         ) {
             Text(
-                if (accepting) "Konfirmasi" else "Abaikan",
+                if (accepting) t("Konfirmasi") else t("Abaikan"),
                 style = AppTheme.typography.foot,
                 fontWeight = if (armed) FontWeight.Bold else FontWeight.Medium,
                 color = ink,
@@ -385,13 +387,13 @@ private fun CaptureCard(
                 Spacer(Modifier.height(Spacing.s1))
                 val time = Dates.timeLabel(posted.get(java.util.Calendar.HOUR_OF_DAY), posted.get(java.util.Calendar.MINUTE))
                 Text(
-                    "${provider.label} \u00B7 $time \u00B7 ${row.suggestedCategory ?: "Lainnya"}",
+                    "${provider.label} \u00B7 $time \u00B7 ${categoryLabel(row.suggestedCategory ?: "Lainnya")}",
                     style = AppTheme.typography.foot,
                     color = colors.text3,
                 )
                 // Only what asks for a second look; a sure one needs no label.
                 val warning = when {
-                    row.possibleDuplicate -> "Mungkin duplikat"
+                    row.possibleDuplicate -> t("Mungkin tercatat dua kali")
                     row.confidence < 60 -> row.confidenceLabel()
                     else -> null
                 }
@@ -411,9 +413,9 @@ private fun CaptureCard(
         }
         Spacer(Modifier.height(Spacing.s3))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            ActionButton("Konfirmasi", colors.green, colors.greenPale, colors.greenLine, Modifier.weight(1.3f), onAccept)
-            ActionButton("Edit", colors.text2, colors.field, colors.fieldLine, Modifier.weight(1f), onEdit)
-            ActionButton("Abaikan", colors.red, colors.field, colors.fieldLine, Modifier.weight(1f), onIgnore)
+            ActionButton(t("Konfirmasi"), colors.green, colors.greenPale, colors.greenLine, Modifier.weight(1.3f), onAccept)
+            ActionButton(t("Ubah"), colors.text2, colors.field, colors.fieldLine, Modifier.weight(1f), onEdit)
+            ActionButton(t("Abaikan"), colors.red, colors.field, colors.fieldLine, Modifier.weight(1f), onIgnore)
         }
     }
 }
@@ -472,7 +474,7 @@ private fun Skeleton() {
     val blockAlpha = if (reduce) 1f else pulse
     Column {
         Text(
-            "Memuat transaksi menunggu konfirmasi.",
+            t("Memuat transaksi menunggu konfirmasi."),
             style = AppTheme.typography.foot,
             color = colors.muted,
         )
@@ -508,20 +510,20 @@ private fun EmptyInbox(onOpenSettings: () -> Unit) {
             }
             Spacer(Modifier.height(Spacing.s3))
             Text(
-                "Semua sudah beres",
+                t("Semua sudah beres"),
                 style = AppTheme.typography.body,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.ink,
             )
             Spacer(Modifier.height(Spacing.s2))
             Text(
-                "Transaksi dari notifikasi yang kamu aktifkan akan muncul di sini untuk dikonfirmasi.",
+                t("Transaksi dari notifikasi yang kamu aktifkan akan muncul di sini untuk dikonfirmasi."),
                 style = AppTheme.typography.foot,
                 color = colors.muted,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(Spacing.s3))
-            PrimaryButton("Atur aplikasi yang dipantau", onOpenSettings)
+            PrimaryButton(t("Atur aplikasi yang dipantau"), onOpenSettings)
         }
     }
 }
@@ -538,24 +540,24 @@ private fun Onboarding(
     Column(modifier) {
         Card(contentPadding = Spacing.s5) {
             Text(
-                "Catat dari notifikasi, tetap kamu yang putuskan",
+                t("Catat dari notifikasi, tetap kamu yang putuskan"),
                 modifier = Modifier.semantics { heading() },
                 style = AppTheme.typography.title,
                 color = colors.ink,
             )
             Spacer(Modifier.height(Spacing.s2))
             Text(
-                "Dompet DEN bisa membaca notifikasi transaksi dari aplikasi bank dan e-wallet " +
-                    "yang kamu pilih, lalu menaruhnya di kotak masuk untuk dikonfirmasi.",
+                t("Dompet DEN bisa membaca notifikasi transaksi dari aplikasi bank dan dompet digital ") +
+                    t("yang kamu pilih, lalu menaruhnya di halaman Konfirmasi."),
                 style = AppTheme.typography.foot,
                 color = colors.muted,
             )
             Spacer(Modifier.height(Spacing.s3))
             for ((title, body) in listOf(
-                "Tidak pernah otomatis tercatat." to " Setiap transaksi harus kamu terima, ubah, atau abaikan.",
-                "Diproses di perangkatmu." to " Isi notifikasi tidak dikirim ke server mana pun.",
-                "Hanya dari aplikasi pilihanmu." to " Aplikasi lain diabaikan.",
-                "Bisa dicabut kapan saja" to " lewat pengaturan akses notifikasi Android.",
+                t("Tidak pernah otomatis tercatat.") to t(" Setiap transaksi harus kamu terima, ubah, atau abaikan."),
+                t("Diproses di perangkatmu.") to t(" Isi notifikasi tidak dikirim ke server mana pun."),
+                t("Hanya dari aplikasi pilihanmu.") to t(" Aplikasi lain diabaikan."),
+                t("Bisa dicabut kapan saja") to t(" lewat pengaturan akses notifikasi Android."),
             )) {
                 Text(
                     buildAnnotatedString {
@@ -578,16 +580,16 @@ private fun Onboarding(
             ) {
                 Column {
                     Text(
-                        "Yang penting diketahui",
+                        t("Yang penting diketahui"),
                         style = AppTheme.typography.foot,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.ink,
                     )
                     Spacer(Modifier.height(Spacing.s1))
                     Text(
-                        "Akses notifikasi diberikan Android untuk seluruh notifikasi perangkat, bukan hanya " +
-                            "aplikasi yang kamu pilih. Dompet DEN menyaring sendiri dan hanya memproses " +
-                            "notifikasi dari aplikasi yang kamu aktifkan.",
+                        t("Akses notifikasi diberikan Android untuk seluruh notifikasi perangkat, bukan hanya ") +
+                            t("aplikasi yang kamu pilih. Dompet DEN menyaring sendiri dan hanya memproses ") +
+                            t("notifikasi dari aplikasi yang kamu aktifkan."),
                         style = AppTheme.typography.foot,
                         color = colors.muted,
                     )
@@ -595,14 +597,14 @@ private fun Onboarding(
             }
             Spacer(Modifier.height(Spacing.s3))
             if (auto.permissionGranted) {
-                OutlineButton("Kelola akses notifikasi", onOpenPermission)
+                OutlineButton(t("Kelola akses notifikasi"), onOpenPermission)
             } else {
-                PrimaryButton("Buka akses notifikasi", onOpenPermission)
+                PrimaryButton(t("Buka akses notifikasi"), onOpenPermission)
             }
             Spacer(Modifier.height(Spacing.s2))
             Text(
-                if (auto.permissionGranted) "Akses sudah aktif. Pilih aplikasi yang dipantau di bawah ini."
-                else "Aplikasi yang dipantau bisa diubah kapan saja di Atur.",
+                if (auto.permissionGranted) t("Akses sudah aktif. Pilih aplikasi yang dipantau di bawah ini.")
+                else t("Aplikasi yang dipantau bisa diubah kapan saja di Atur."),
                 modifier = Modifier.fillMaxWidth(),
                 style = AppTheme.typography.foot,
                 color = colors.muted,
@@ -612,13 +614,13 @@ private fun Onboarding(
         Spacer(Modifier.height(Spacing.s3))
         Card(contentPadding = Spacing.s5) {
             Text(
-                "Aplikasi yang dipantau",
+                t("Aplikasi yang dipantau"),
                 style = AppTheme.typography.body,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.ink,
             )
             Spacer(Modifier.height(Spacing.s1))
-            Text("Pilih aplikasi yang notifikasinya ingin dibaca.", style = AppTheme.typography.foot, color = colors.muted)
+            Text(t("Pilih aplikasi yang notifikasinya ingin dibaca."), style = AppTheme.typography.foot, color = colors.muted)
             Spacer(Modifier.height(Spacing.s2))
             AppList(auto.apps.map { com.dompetjatah.app.ui.MonitoredAppRow(it.packageName, it.label, it.enabled) }, onToggleApp)
         }

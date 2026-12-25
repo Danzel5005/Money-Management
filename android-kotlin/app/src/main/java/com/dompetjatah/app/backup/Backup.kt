@@ -1,5 +1,6 @@
 package com.dompetjatah.app.backup
 
+import com.dompetjatah.app.t
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Bill
 import com.dompetjatah.app.domain.Categories
@@ -86,22 +87,22 @@ object Backup {
         val data = try {
             JSONObject(text)
         } catch (error: Exception) {
-            return ParseResult.Error("File backup tidak dapat dibaca. Pilih file .json hasil backup.")
+            return ParseResult.Error(t("Berkas cadangan tidak dapat dibaca. Pilih berkas .json hasil cadangan."))
         }
         if (data.optString("app") != BACKUP_APP) {
-            return ParseResult.Error("File ini bukan backup Dompet DEN.")
+            return ParseResult.Error(t("Berkas ini bukan cadangan Dompet DEN."))
         }
         val version = data.opt("version")
         if (version is Number && version.toInt() > BACKUP_VERSION) {
-            return ParseResult.Error("File backup dari versi aplikasi yang lebih baru.")
+            return ParseResult.Error(t("Berkas cadangan dari versi aplikasi yang lebih baru."))
         }
         val walletsArray = data.optJSONArray("wallets")
         val expensesArray = data.optJSONArray("expenses")
         if (walletsArray == null || expensesArray == null) {
-            return ParseResult.Error("File backup tidak memuat daftar dompet dan catatan.")
+            return ParseResult.Error(t("Berkas cadangan tidak memuat daftar dompet dan catatan."))
         }
         if (!allObjects(walletsArray) || !allObjects(expensesArray)) {
-            return ParseResult.Error("File backup berisi catatan yang tidak dikenali.")
+            return ParseResult.Error(t("Berkas cadangan berisi catatan yang tidak dikenali."))
         }
         val categoriesJson = data.optJSONObject("categories")
         val expenseCategories = categoriesJson?.optJSONArray("expense")?.toStringListSafe()

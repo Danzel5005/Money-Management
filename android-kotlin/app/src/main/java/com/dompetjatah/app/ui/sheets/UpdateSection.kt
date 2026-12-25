@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.sheets
 
+import com.dompetjatah.app.t
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -35,14 +36,14 @@ import com.dompetjatah.app.update.Updater
 import java.util.Date
 
 fun updateStatusText(state: UpdateState): String = when (state.status) {
-    UpdateStatus.Idle -> "Pembaruan diperiksa otomatis saat aplikasi dibuka."
-    UpdateStatus.Disabled -> "Pembaruan otomatis hanya aktif di APK rilis."
-    UpdateStatus.Checking -> "Memeriksa pembaruan..."
-    UpdateStatus.Downloading -> "Mengunduh versi ${state.version}: ${state.percent}%"
-    UpdateStatus.Ready -> "Versi ${state.version} siap dipasang."
-    UpdateStatus.Installing -> "Memasang versi ${state.version}. Aplikasi akan tertutup."
-    UpdateStatus.UpToDate -> "Aplikasi sudah versi terbaru."
-    UpdateStatus.NotPublished -> "Belum ada pembaruan otomatis di GitHub."
+    UpdateStatus.Idle -> t("Pembaruan diperiksa otomatis saat aplikasi dibuka.")
+    UpdateStatus.Disabled -> t("Pembaruan otomatis hanya aktif di APK rilis.")
+    UpdateStatus.Checking -> t("Memeriksa pembaruan...")
+    UpdateStatus.Downloading -> t("Mengunduh versi {0}: {1}%", state.version, state.percent)
+    UpdateStatus.Ready -> t("Versi {0} siap dipasang.", state.version)
+    UpdateStatus.Installing -> t("Memasang versi {0}. Aplikasi akan tertutup.", state.version)
+    UpdateStatus.UpToDate -> t("Aplikasi sudah versi terbaru.")
+    UpdateStatus.NotPublished -> t("Belum ada pembaruan otomatis di GitHub.")
     UpdateStatus.Error -> state.error.orEmpty()
 }
 
@@ -52,9 +53,9 @@ fun UpdateSection() {
     val context = LocalContext.current
     val colors = AppTheme.colors
     val state by Updater.state.collectAsStateWithLifecycle()
-    SheetSection("Pembaruan aplikasi") {
+    SheetSection(t("Pembaruan aplikasi")) {
         Row {
-            Text("Versi saat ini", Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
+            Text(t("Versi saat ini"), Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
             Text(BuildConfig.VERSION_NAME, style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.ink)
         }
         Spacer(Modifier.height(Spacing.s2))
@@ -70,17 +71,17 @@ fun UpdateSection() {
             Spacer(Modifier.height(Spacing.s2))
             LinearProgressIndicator(
                 progress = { state.percent / 100f },
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Progres unduhan" },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = t("Kemajuan unduhan") },
                 color = colors.green,
                 trackColor = colors.surface3,
             )
         }
         Spacer(Modifier.height(Spacing.s2))
         if (state.status == UpdateStatus.Ready) {
-            PrimaryButton("Pasang pembaruan", { Updater.install(context) })
+            PrimaryButton(t("Pasang pembaruan"), { Updater.install(context) })
         } else {
             SettingsActionButton(
-                "Cek pembaruan",
+                t("Cek pembaruan"),
                 { Updater.check(context) },
                 Modifier.fillMaxWidth(),
                 enabled = !state.busy && state.status != UpdateStatus.Disabled,
@@ -88,9 +89,9 @@ fun UpdateSection() {
         }
         Spacer(Modifier.height(Spacing.s1))
         SheetNote(
-            if (state.checkedAt == 0L) "Diunduh dari GitHub. Catatanmu tidak berubah."
-            else "Terakhir diperiksa ${DateFormat.getTimeFormat(context).format(Date(state.checkedAt))}. " +
-                "Diunduh dari GitHub. Catatanmu tidak berubah.",
+            if (state.checkedAt == 0L) t("Diunduh dari GitHub. Catatanmu tidak berubah.")
+            else t("Terakhir diperiksa {0}. ", DateFormat.getTimeFormat(context).format(Date(state.checkedAt))) +
+                t("Diunduh dari GitHub. Catatanmu tidak berubah."),
         )
     }
 }
@@ -103,21 +104,21 @@ fun UpdateBanner(onInstall: () -> Unit) {
     if (state.status != UpdateStatus.Ready || dismissed == state.version) return
     Card(Modifier.padding(bottom = Spacing.s4)) {
         Text(
-            "Versi ${state.version} siap dipasang",
+            t("Versi {0} siap dipasang", state.version),
             style = AppTheme.typography.body,
             fontWeight = FontWeight.SemiBold,
             color = AppTheme.colors.ink,
         )
         Spacer(Modifier.height(Spacing.s1))
         Text(
-            "Aplikasi tertutup sebentar saat dipasang. Catatanmu tidak berubah.",
+            t("Aplikasi tertutup sebentar saat dipasang. Catatanmu tidak berubah."),
             style = AppTheme.typography.foot,
             color = AppTheme.colors.text2,
         )
         Spacer(Modifier.height(Spacing.s3))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            OutlineButton("Nanti", { dismissed = state.version }, Modifier.weight(1f))
-            PrimaryButton("Pasang", onInstall, Modifier.weight(1f))
+            OutlineButton(t("Nanti"), { dismissed = state.version }, Modifier.weight(1f))
+            PrimaryButton(t("Pasang"), onInstall, Modifier.weight(1f))
         }
     }
 }

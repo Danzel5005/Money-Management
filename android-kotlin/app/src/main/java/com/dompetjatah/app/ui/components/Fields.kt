@@ -1,5 +1,7 @@
 package com.dompetjatah.app.ui.components
 
+import com.dompetjatah.app.categoryLabel
+import com.dompetjatah.app.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -95,7 +97,7 @@ fun SelectField(
                 .padding(horizontal = Spacing.s3)
                 .semantics {
                     if (ariaLabel.isNotEmpty()) contentDescription = "$ariaLabel, ${current?.label ?: ""}"
-                    stateDescription = if (open) "Terbuka" else "Tertutup"
+                    stateDescription = if (open) t("Terbuka") else t("Tertutup")
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -201,7 +203,7 @@ fun CategoryChips(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         verticalArrangement = Arrangement.spacedBy(Spacing.s2),
     ) {
-        for (option in options) ChoiceChip(option, option == selected) { onSelect(option) }
+        for (option in options) ChoiceChip(categoryLabel(option), option == selected) { onSelect(option) }
     }
 }
 

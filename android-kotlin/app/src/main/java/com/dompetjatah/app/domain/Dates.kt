@@ -1,5 +1,6 @@
 package com.dompetjatah.app.domain
 
+import com.dompetjatah.app.t
 import java.util.Calendar
 import java.util.Locale
 
@@ -11,13 +12,13 @@ import java.util.Locale
  * no screen changes wording when it moves to Compose.
  */
 object Dates {
-    val MONTHS_SHORT = arrayOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
-    val MONTHS_LONG = arrayOf(
-        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-        "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+    val MONTHS_SHORT get() = arrayOf(t("Jan"), t("Feb"), t("Mar"), t("Apr"), t("Mei"), t("Jun"), t("Jul"), t("Agu"), t("Sep"), t("Okt"), t("Nov"), t("Des"))
+    val MONTHS_LONG get() = arrayOf(
+        t("Januari"), t("Februari"), t("Maret"), t("April"), t("Mei"), t("Juni"),
+        t("Juli"), t("Agustus"), t("September"), t("Oktober"), t("November"), t("Desember"),
     )
-    val DAYS_SHORT = arrayOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab")
-    val DAYS_LONG = arrayOf("Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu")
+    val DAYS_SHORT get() = arrayOf(t("Min"), t("Sen"), t("Sel"), t("Rab"), t("Kam"), t("Jum"), t("Sab"))
+    val DAYS_LONG get() = arrayOf(t("Minggu"), t("Senin"), t("Selasa"), t("Rabu"), t("Kamis"), t("Jumat"), t("Sabtu"))
 
     fun now(): Calendar = Calendar.getInstance()
 

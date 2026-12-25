@@ -8,6 +8,7 @@
       INTERNET is only for update/Updater.kt, which reads GitHub Releases.
     -->
     <application
+        android:name=".DompetApp"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"

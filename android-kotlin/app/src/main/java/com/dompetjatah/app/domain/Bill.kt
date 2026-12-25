@@ -1,5 +1,6 @@
 package com.dompetjatah.app.domain
 
+import com.dompetjatah.app.t
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -45,7 +46,7 @@ data class Bill(
     fun shownDue(): String = nextDue() ?: due(total - 1) ?: dueDate
 
     /** "Cicilan 3 dari 12"; null when there is nothing to count. */
-    fun progress(due: String): String? = if (total > 1) "Cicilan ${indexOf(due) + 1} dari $total" else null
+    fun progress(due: String): String? = if (total > 1) t("Cicilan {0} dari {1}", indexOf(due) + 1, total) else null
 
     fun withPaid(due: String, isPaid: Boolean): Bill {
         val month = due.take(7)
@@ -94,9 +95,9 @@ fun daysUntil(due: String, today: String): Int {
 }
 
 fun dueLabel(due: String, today: String): String = when (val days = daysUntil(due, today)) {
-    0 -> "jatuh tempo hari ini"
-    1 -> "jatuh tempo besok"
-    else -> if (days < 0) "lewat ${-days} hari" else "$days hari lagi"
+    0 -> t("jatuh tempo hari ini")
+    1 -> t("jatuh tempo besok")
+    else -> if (days < 0) t("lewat {0} hari", -days) else t("{0} hari lagi", days)
 }
 
 data class BillNotice(val title: String, val text: String)
@@ -112,7 +113,7 @@ fun billNotice(bills: List<Bill>, today: String): BillNotice? {
         return BillNotice("${bill.name}: ${dueLabel(day, today)}", listOfNotNull(Money.rupiah(bill.amount), bill.progress(day)).joinToString(" \u00B7 "))
     }
     return BillNotice(
-        "${due.size} tagihan belum dibayar",
+        t("{0} tagihan belum dibayar", due.size),
         due.joinToString("\n") { (bill, day) -> "${bill.name} ${Money.rupiah(bill.amount)}, ${dueLabel(day, today)}" },
     )
 }

@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.components
 
+import com.dompetjatah.app.t
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -29,10 +30,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Which glass the app draws: set in Atur, read by every glass surface. */
-enum class GlassMode(val key: String, val label: String) {
+enum class GlassMode(val key: String, private val text: String) {
     Liquid("liquid", "Liquid Glass"),
     Hyper("hyper", "Hyperglass"),
     Off("off", "Mati");
+
+    val label: String get() = t(text)
 
     companion object {
         fun of(key: String?): GlassMode = entries.firstOrNull { it.key == key } ?: Liquid

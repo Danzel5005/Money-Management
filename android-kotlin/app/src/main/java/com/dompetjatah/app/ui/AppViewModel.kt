@@ -1,5 +1,8 @@
 package com.dompetjatah.app.ui
 
+import com.dompetjatah.app.Language
+import com.dompetjatah.app.categoryLabel
+import com.dompetjatah.app.t
 import com.dompetjatah.app.ui.components.DELETED_WALLET
 import com.dompetjatah.app.widget.WalletWidget
 import com.dompetjatah.app.widget.WidgetPrefs
@@ -173,10 +176,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             ?: store.readRaw()
         val file = raw?.let { PdfExporter.writeBackup(context, "dompet-den-data-mentah.json", it) }
         if (file == null) {
-            toast("Data mentah tidak dapat disimpan.")
+            toast(t("Data mentah tidak dapat disimpan."))
             return
         }
-        saveToDownloads(file, "application/json", "Data mentah tidak dapat disimpan.")
+        saveToDownloads(file, "application/json", t("Data mentah tidak dapat disimpan."))
     }
 
     // -----------------------------------------------------------------------
@@ -291,9 +294,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Back on Beranda with nothing open asks before leaving. */
     fun confirmExit() = confirm(
-        title = "Keluar dari aplikasi?",
-        message = "Semua catatanmu sudah tersimpan otomatis.",
-        confirmLabel = "Keluar",
+        title = t("Keluar dari aplikasi?"),
+        message = t("Semua catatanmu sudah tersimpan otomatis."),
+        confirmLabel = t("Ya, keluar"),
         danger = false,
         action = ConfirmAction.ExitApp,
     )
@@ -442,7 +445,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun createFirstWallet(name: String, amount: Long, dailyAllowance: Long?): Boolean {
         val created = repository.addWallet(name, amount, dailyAllowance)
         if (!created) {
-            toast("Penyimpanan gagal. Periksa ruang perangkat.")
+            toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
             return false
         }
         publishReady()
@@ -457,14 +460,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             repository.updateWallet(editingId, name, amount, dailyAllowance)
         }
         if (!saved) {
-            toast("Penyimpanan gagal. Periksa ruang perangkat.")
+            toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
             return false
         }
         _ui.update {
             it.copy(state = repository.current(), budget = budgetOf(repository.current())).withTopClosed()
         }
         syncNotifications()
-        toast(if (editingId == null) "Dompet ditambahkan." else "Dompet diperbarui.")
+        toast(if (editingId == null) t("Dompet ditambahkan.") else t("Dompet diperbarui."))
         return true
     }
 
@@ -484,7 +487,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         publishWidget()
         syncNotifications()
-        toast("Dompet ${name ?: ""} dihapus.")
+        toast(t("Dompet {0} dihapus.", name ?: ""))
         return true
     }
 
@@ -515,12 +518,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun saveExpense(input: ExpenseInput): String? {
         val state = _ui.value.state
         val wallet = state.wallets.firstOrNull { it.id == input.walletId }
-            ?: return "Periksa nominal, dompet, dan kategori transaksi."
+            ?: return t("Periksa nominal, dompet, dan kategori transaksi.")
         if (!Money.isSafe(input.amount) || input.amount <= 0) {
-            return "Periksa nominal, dompet, dan kategori transaksi."
+            return t("Periksa nominal, dompet, dan kategori transaksi.")
         }
         if (!state.categories.forType(input.entryType).contains(input.category)) {
-            return "Periksa nominal, dompet, dan kategori transaksi."
+            return t("Periksa nominal, dompet, dan kategori transaksi.")
         }
         if (input.entryType == TYPE_EXPENSE) {
             val available = getWalletBalance(
@@ -528,8 +531,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 state.expenses.filter { it.id != input.editingId },
             )
             if (input.amount > available) {
-                return "Nominal melebihi saldo tersedia ${Money.formatRupiah(available)} di ${wallet.name}. " +
-                    "Kurangi nominal atau pilih dompet lain."
+                return t("Nominal melebihi saldo tersedia {0} di {1}. ", Money.formatRupiah(available), wallet.name) +
+                    t("Kurangi nominal atau pilih dompet lain.")
             }
         }
         val previous = input.editingId?.let { id -> state.expenses.firstOrNull { it.id == id } }
@@ -556,8 +559,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             else -> repository.addExpense(entry)
         }
         if (!written) {
-            toast("Penyimpanan gagal. Periksa ruang perangkat.")
-            return "Penyimpanan gagal. Periksa ruang perangkat."
+            toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
+            return t("Penyimpanan gagal. Periksa ruang perangkat.")
         }
         _ui.update {
             it.copy(
@@ -576,9 +579,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             toast(
                 when {
-                    input.bill != null -> "Tagihan lunas dan pengeluaran tersimpan."
-                    input.entryType == TYPE_INCOME -> "Pemasukan tersimpan dan menambah saldo."
-                    else -> "Pengeluaran tersimpan."
+                    input.bill != null -> t("Tagihan lunas dan pengeluaran tersimpan.")
+                    input.entryType == TYPE_INCOME -> t("Pemasukan tersimpan dan menambah saldo.")
+                    else -> t("Pengeluaran tersimpan.")
                 },
             )
         }
@@ -606,7 +609,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val balances = getTransferBalances(
             state.wallets, effectEntries, input.fromWalletId, input.toWalletId, input.amount, input.fee,
         )
-        if (!balances.sufficient) return "Saldo asal atau tujuan tidak boleh minus setelah transfer."
+        if (!balances.sufficient) return t("Saldo asal atau tujuan tidak boleh minus setelah transfer.")
 
         val previous = input.editingId?.let { id -> state.expenses.firstOrNull { it.id == id } }
         val recordedAt = Calendar.getInstance()
@@ -630,8 +633,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             createdAt = previous?.createdAt ?: Backup.isoInstant(Calendar.getInstance()),
         )
         if (!repository.saveTransfer(transfer, input.editingId)) {
-            toast("Penyimpanan gagal. Periksa ruang perangkat.")
-            return "Penyimpanan gagal. Periksa ruang perangkat."
+            toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
+            return t("Penyimpanan gagal. Periksa ruang perangkat.")
         }
         _ui.update {
             it.copy(
@@ -640,7 +643,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             ).withTopClosed()
         }
         syncNotifications()
-        toast("Transfer tersimpan", UndoAction.Transfer(transfer.id))
+        toast(t("Transfer tersimpan"), UndoAction.Transfer(transfer.id))
         return null
     }
 
@@ -648,7 +651,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repository.deleteTransfer(transferId)
         _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
         syncNotifications()
-        toast("Transfer dibatalkan.")
+        toast(t("Transfer dibatalkan."))
     }
 
     fun runConfirmation(action: ConfirmAction) {
@@ -656,22 +659,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             is ConfirmAction.DeleteExpense -> {
                 repository.deleteExpense(action.id)
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
-                toast("Transaksi dihapus.")
+                toast(t("Transaksi dihapus."))
             }
             is ConfirmAction.DeleteTransfer -> {
                 repository.deleteTransfer(action.id)
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
-                toast("Transfer dan biaya admin dihapus.")
+                toast(t("Transfer dan biaya admin dihapus."))
             }
             is ConfirmAction.DeleteBill -> {
                 val deleted = repository.deleteBill(action.id)
                 _ui.update { it.copy(state = repository.current()) }
-                toast(if (deleted) "Tagihan dihapus." else "Penyimpanan gagal. Periksa ruang perangkat.")
+                toast(if (deleted) t("Tagihan dihapus.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
             }
             is ConfirmAction.DeleteCategory -> {
                 val deleted = repository.deleteCategory(action.type, action.name)
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
-                if (deleted) toast("Kategori dihapus.") else toast("Kategori Lainnya tidak dapat dihapus.")
+                if (deleted) toast(t("Kategori dihapus.")) else toast(t("Kategori Lainnya tidak dapat dihapus."))
             }
             is ConfirmAction.DeletePendingCaptures -> deleteAllPendingCaptures()
             is ConfirmAction.RestoreBackup -> restoreBackup(action.raw)
@@ -687,19 +690,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Returns an error message, or null when the bill was written. */
     fun saveBill(bill: Bill): String? {
-        if (bill.name.isEmpty()) return "Isi nama tagihan."
-        if (!Money.isSafe(bill.amount) || bill.amount <= 0) return "Isi nominal tagihan."
-        if (!repository.saveBill(bill)) return "Penyimpanan gagal. Periksa ruang perangkat."
-        billsChanged("Tagihan tersimpan.")
+        if (bill.name.isEmpty()) return t("Isi nama tagihan.")
+        if (!Money.isSafe(bill.amount) || bill.amount <= 0) return t("Isi nominal tagihan.")
+        if (!repository.saveBill(bill)) return t("Penyimpanan gagal. Periksa ruang perangkat.")
+        billsChanged(t("Tagihan tersimpan."))
         return null
     }
 
     fun markBill(id: String, due: String, paid: Boolean) {
         if (!repository.setBillPaid(id, due, paid)) {
-            toast("Penyimpanan gagal. Periksa ruang perangkat.")
+            toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
             return
         }
-        billsChanged(if (paid) "Tagihan ditandai lunas." else "Tanda lunas dibatalkan.")
+        billsChanged(if (paid) t("Tagihan ditandai lunas.") else t("Tanda lunas dibatalkan."))
     }
 
     private fun billsChanged(message: String) {
@@ -714,19 +717,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveCategory(type: String, editingName: String?, name: String, special: Boolean): String? {
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return "Nama kategori wajib diisi dan tidak boleh sama."
+        if (trimmed.isEmpty()) return t("Nama kategori wajib diisi dan tidak boleh sama.")
         val existing = _ui.value.state.categories.forType(type)
         if (existing.any { it.equals(trimmed, ignoreCase = true) && it != editingName }) {
-            return "Nama kategori wajib diisi dan tidak boleh sama."
+            return t("Nama kategori wajib diisi dan tidak boleh sama.")
         }
         val saved = if (editingName == null) {
             repository.addCategory(type, trimmed, special)
         } else {
             repository.updateCategory(type, editingName, trimmed, special)
         }
-        if (!saved) return "Nama kategori wajib diisi dan tidak boleh sama."
+        if (!saved) return t("Nama kategori wajib diisi dan tidak boleh sama.")
         _ui.update { it.copy(state = repository.current()) }
-        toast(if (editingName == null) "Kategori ditambahkan." else "Kategori diperbarui.")
+        toast(if (editingName == null) t("Kategori ditambahkan.") else t("Kategori diperbarui."))
         return null
     }
 
@@ -742,13 +745,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             footer = if (trimmedFooter == com.dompetjatah.app.domain.DEFAULT_GREETING_FOOTER) "" else trimmedFooter,
         )
         _ui.update { it.copy(state = repository.current(), sheet = null, sheetVisible = false) }
-        toast("Teks sambutan disimpan.")
+        toast(t("Teks sambutan disimpan."))
     }
 
     fun resetGreeting() {
         repository.setGreeting("", "")
         _ui.update { it.copy(state = repository.current(), sheet = null, sheetVisible = false) }
-        toast("Teks sambutan kembali ke default.")
+        toast(t("Teks sambutan kembali ke bawaan."))
     }
 
     // -----------------------------------------------------------------------
@@ -772,9 +775,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         refreshNotificationPermission()
         toast(
             when {
-                !permission.notificationsAllowed -> "Aktifkan izin notifikasi di pengaturan sistem."
-                !permission.exactAlarmAllowed -> "Notifikasi aktif. Aktifkan alarm tepat pada pengaturan Android."
-                else -> "Izin notifikasi dan alarm aktif."
+                !permission.notificationsAllowed -> t("Aktifkan izin notifikasi di pengaturan sistem.")
+                !permission.exactAlarmAllowed -> t("Notifikasi aktif. Aktifkan alarm tepat pada pengaturan Android.")
+                else -> t("Izin notifikasi dan alarm aktif.")
             },
         )
     }
@@ -783,7 +786,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val context = getApplication<Application>()
         refreshNotificationPermission()
         if (granted) Reminders.openExactAlarmSettings(context)
-        toast(if (granted) "Izin notifikasi aktif." else "Izin notifikasi belum diberikan.")
+        toast(if (granted) t("Izin notifikasi aktif.") else t("Izin notifikasi belum diberikan."))
     }
 
     fun openSystemNotificationSettings() {
@@ -804,12 +807,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repository.setNotifications(state.notifications.copy(times = times))
         _ui.update { it.copy(state = repository.current()) }
         syncNotifications()
-        toast("Jam pengingat diperbarui.")
+        toast(t("Jam pengingat diperbarui."))
     }
 
     fun addNotificationTime(time: String) {
         if (Dates.parseTime(time) == null) {
-            toast("Pilih jam pengingat terlebih dahulu.")
+            toast(t("Pilih jam pengingat terlebih dahulu."))
             return
         }
         val state = _ui.value.state
@@ -817,14 +820,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repository.setNotifications(state.notifications.copy(times = times))
         _ui.update { it.copy(state = repository.current()) }
         syncNotifications()
-        toast("Pengingat $time ditambahkan.")
+        toast(t("Pengingat {0} ditambahkan.", time))
     }
 
     fun removeNotificationTime(time: String) {
         val state = _ui.value.state
         val times = state.notifications.times.filterNot { it == time }
         if (times.isEmpty()) {
-            toast("Sisakan minimal satu jam, atau matikan jadwal pengingat.")
+            toast(t("Sisakan minimal satu jam, atau matikan jadwal pengingat."))
             return
         }
         repository.setNotifications(state.notifications.copy(times = times))
@@ -837,7 +840,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repository.setNotifications(NotificationSettings(true, DEFAULT_NOTIFICATION_TIMES))
         _ui.update { it.copy(state = repository.current()) }
         syncNotifications()
-        toast("Jadwal notifikasi kembali ke default.")
+        toast(t("Jadwal notifikasi kembali ke bawaan."))
     }
 
     fun createCalendarReminder() {
@@ -849,17 +852,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         start.set(Calendar.SECOND, 0)
         start.set(Calendar.MILLISECOND, 0)
         val reminderDate = Dates.short(start)
-        val description = "Saldo saat ini: ${Money.rupiah(budget.totalBalance)}\n" +
-            "Jatah harian: ${Money.rupiah(budget.dailyAllowance)}\n" +
-            "Perkiraan habis: $reminderDate\n" +
-            "Kurangi pengeluaran harian atau tambah pemasukan sebelum tanggal ini."
+        val description = t("Saldo saat ini: {0}\n", Money.rupiah(budget.totalBalance)) +
+            t("Jatah harian: {0}\n", Money.rupiah(budget.dailyAllowance)) +
+            t("Perkiraan habis: {0}\n", reminderDate) +
+            t("Kurangi pengeluaran harian atau tambah pemasukan sebelum tanggal ini.")
         when (val result = com.dompetjatah.app.native.CalendarReminder.upsert(context, Dates.key(start), description)) {
             is com.dompetjatah.app.native.CalendarReminder.Result.Updated ->
-                toast(if (result.created) "Pengingat kalender dibuat." else "Pengingat kalender diperbarui.")
+                toast(if (result.created) t("Pengingat kalender dibuat.") else t("Pengingat kalender diperbarui."))
             com.dompetjatah.app.native.CalendarReminder.Result.PermissionDenied ->
-                toast("Izin kalender belum diberikan.")
+                toast(t("Izin kalender belum diberikan."))
             com.dompetjatah.app.native.CalendarReminder.Result.Failed ->
-                toast("Kalender tidak dapat dibuka.")
+                toast(t("Kalender tidak dapat dibuka."))
         }
     }
 
@@ -893,27 +896,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val json = Backup.serialize(state)
         val file = PdfExporter.writeBackup(context, Backup.filename(), json)
         if (file == null) {
-            toast("Backup tidak dapat disimpan.")
+            toast(t("Cadangan tidak dapat disimpan."))
             return
         }
-        saveToDownloads(file, "application/json", "Backup tidak dapat disimpan. Periksa ruang perangkat.")
+        saveToDownloads(file, "application/json", t("Cadangan tidak dapat disimpan. Periksa ruang perangkat."))
     }
 
     private fun saveToDownloads(file: java.io.File, mime: String, failed: String) {
         val name = Downloads.save(getApplication(), file, mime)
-        toast(if (name != null) "Tersimpan di Download/${Downloads.FOLDER}: $name" else failed, long = true)
+        toast(if (name != null) t("Tersimpan di Download/{0}: {1}", Downloads.FOLDER, name) else failed, long = true)
     }
 
-    fun storageRefused() = toast("Izinkan akses penyimpanan supaya file bisa disimpan.")
+    fun storageRefused() = toast(t("Izinkan akses penyimpanan supaya berkas bisa disimpan."))
 
     /** Validates the file, then asks for confirmation. Restore only writes on confirm. */
     fun chooseBackup(raw: String) {
         when (val parsed = Backup.parse(raw)) {
             is Backup.ParseResult.Error -> toast(parsed.message)
             is Backup.ParseResult.Ok -> confirm(
-                title = "Pulihkan backup?",
-                message = "Semua catatan, dompet, dan pengaturan yang ada sekarang akan diganti dengan isi file backup.",
-                confirmLabel = "Pulihkan",
+                title = t("Pulihkan cadangan?"),
+                message = t("Semua catatan, dompet, dan pengaturan yang ada sekarang akan diganti dengan isi berkas cadangan."),
+                confirmLabel = t("Pulihkan"),
                 danger = true,
                 action = ConfirmAction.RestoreBackup(raw),
             )
@@ -923,7 +926,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun restoreBackup(raw: String) {
         val parsed = Backup.parse(raw) as? Backup.ParseResult.Ok ?: return
         if (!repository.restore(parsed.document)) {
-            toast("Backup tidak dapat disimpan. Periksa ruang perangkat.")
+            toast(t("Cadangan tidak dapat disimpan. Periksa ruang perangkat."))
             return
         }
         val state = repository.current()
@@ -939,7 +942,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         syncNotifications()
-        toast("Backup dipulihkan.")
+        toast(t("Cadangan dipulihkan."))
     }
 
     fun exportPdf() {
@@ -962,17 +965,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val dateLabel = parsed?.let { Dates.shortTwoDigit(it) } ?: entry.date
             PdfExporter.Row(
                 type = when (entry.type) {
-                    TYPE_INCOME -> "Pemasukan"
+                    TYPE_INCOME -> t("Pemasukan")
                     TYPE_TRANSFER -> "Transfer"
-                    else -> "Pengeluaran"
+                    else -> t("Pengeluaran")
                 },
                 date = "$dateLabel ${entry.time ?: ""}".trim(),
-                category = if (entry.type == TYPE_TRANSFER) "Transfer" else entry.category.orEmpty(),
+                category = if (entry.type == TYPE_TRANSFER) "Transfer" else categoryLabel(entry.category.orEmpty()),
                 wallet = if (entry.type == TYPE_TRANSFER) {
                     "${ui.wallets.firstOrNull { it.id == entry.fromWalletId }?.name ?: DELETED_WALLET} \u2192 " +
                         (ui.wallets.firstOrNull { it.id == entry.toWalletId }?.name ?: DELETED_WALLET)
                 } else {
-                    ui.wallets.firstOrNull { it.id == entry.walletId }?.name ?: "Dompet"
+                    ui.wallets.firstOrNull { it.id == entry.walletId }?.name ?: t("Dompet")
                 },
                 note = entry.note?.takeIf { it.isNotBlank() } ?: "-",
                 amount = Money.rupiah(entry.amount),
@@ -984,17 +987,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             rows = rows,
             from = range.first,
             to = range.second,
-            walletLabel = ui.wallets.firstOrNull { it.id == ui.state.reportWalletId }?.name ?: "Semua Dompet",
+            walletLabel = ui.wallets.firstOrNull { it.id == ui.state.reportWalletId }?.name ?: t("Semua Dompet"),
             totalIncome = Money.rupiah(income),
             totalExpense = Money.rupiah(expense),
             difference = Money.rupiah(income - expense),
         )
         val file = PdfExporter.write(context, report)
         if (file == null) {
-            toast("Laporan PDF tidak dapat dibuat.")
+            toast(t("Laporan PDF tidak dapat dibuat."))
             return
         }
-        saveToDownloads(file, "application/pdf", "Laporan PDF tidak dapat disimpan. Periksa ruang perangkat.")
+        saveToDownloads(file, "application/pdf", t("Laporan PDF tidak dapat disimpan. Periksa ruang perangkat."))
     }
 
     fun reportRangeKeys(ui: UiState = _ui.value): Pair<String, String> = when (ui.reportRange) {
@@ -1050,16 +1053,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         } catch (_: android.content.ActivityNotFoundException) {
             val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             clipboard.setPrimaryClip(
-                android.content.ClipData.newPlainText("Laporan bug", BugReport.body(description, bugReportDevice)),
+                android.content.ClipData.newPlainText(t("Laporan masalah"), BugReport.body(description, bugReportDevice)),
             )
-            toast("Tidak ada browser di HP ini. Laporannya sudah disalin.")
+            toast(t("Tidak ada peramban di HP ini. Laporannya sudah disalin."))
         }
         closeSheet()
     }
 
     fun addWidgetToHome() {
         if (!WalletWidget.requestPin(getApplication())) {
-            toast("Tahan layar utama, pilih Widget, lalu cari Dompet DEN.")
+            toast(t("Tahan layar utama, pilih Widget, lalu cari Dompet DEN."))
         }
     }
 
@@ -1072,6 +1075,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         WalletWidget.refresh(getApplication())
+    }
+
+    fun setLanguage(language: String) {
+        appearance.language = language
+        Language.english = appearance.language == "en"
+        publishWidget()
+        syncNotifications()
     }
 
     fun setGlass(mode: String) {
@@ -1088,7 +1098,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) { navIcons.save(view.iconKey, source) }
             if (saved) refreshNavIcons()
-            toast(if (saved) "Ikon ${view.title} diperbarui." else "Gambar tidak dapat dibaca. Pilih gambar lain.")
+            toast(if (saved) t("Ikon {0} diperbarui.", view.title) else t("Gambar tidak dapat dibaca. Pilih gambar lain."))
         }
     }
 
