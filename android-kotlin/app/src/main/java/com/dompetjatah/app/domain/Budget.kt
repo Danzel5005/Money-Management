@@ -213,13 +213,13 @@ data class WalletDisplay(
 )
 
 fun getWalletDisplay(wallet: WalletBudget): WalletDisplay {
-    val status = getWalletStatus(wallet.balance, wallet.remainingToday, wallet.spentToday, wallet.dailyAllowance)
+    val status = getWalletStatus(wallet.free, wallet.remainingToday, wallet.spentToday, wallet.dailyAllowance)
     val limited = status == STATUS_EMPTY
     return WalletDisplay(
         status = status,
         isBalanceLimited = limited,
-        amount = if (limited) wallet.balance else wallet.remainingToday,
-        label = if (limited) t("Saldo") else if (wallet.remainingToday >= 0) t("Sisa") else t("Lebih"),
+        amount = if (limited) wallet.free else wallet.remainingToday,
+        label = if (limited) (if (wallet.setAside > 0) t("Saldo bebas") else t("Saldo")) else if (wallet.remainingToday >= 0) t("Sisa") else t("Lebih"),
     )
 }
 
@@ -237,7 +237,10 @@ data class WalletBudget(
     val status: String,
     /** Unspent allowance of earlier days, added to today only. */
     val extraToday: Long = 0L,
+    /** Savings inside this wallet: part of [balance], not of the days it lasts. */
+    val setAside: Long = 0L,
 ) {
+    val free: Long get() = freeBalance(balance, setAside)
     val id: String get() = wallet.id
     val name: String get() = wallet.name
 }
@@ -258,7 +261,7 @@ data class WalletsBudget(
 
 /** The one budget Beranda, Kalender, Laporan, the widget and the reminders all show. */
 fun AppState.budget(date: Calendar): WalletsBudget =
-    calculateWalletsBudget(wallets, expenses, date, categories.specialExpense, bills)
+    calculateWalletsBudget(wallets, expenses, date, categories.specialExpense, bills, goals)
 
 fun calculateWalletsBudget(
     wallets: List<Wallet>,
@@ -266,6 +269,7 @@ fun calculateWalletsBudget(
     date: Calendar,
     specialExpenseCategories: List<String> = emptyList(),
     bills: List<Bill> = emptyList(),
+    goals: List<Goal> = emptyList(),
 ): WalletsBudget {
     val todayKey = Dates.key(date)
     val walletBudgets = wallets.map { wallet ->
@@ -289,7 +293,9 @@ fun calculateWalletsBudget(
             .sumOf { it.amount }
         val remainingToday = dailyAllowance - spentToday
         val owed = bills.filter { it.walletId == wallet.id }.sumOf { it.owedBy(todayKey) }
-        val remainingDays = calculateRemainingDays(balance - owed, normalAllowance, remainingToday)
+        val setAside = setAside(goals, wallet.id)
+        val free = freeBalance(balance, setAside)
+        val remainingDays = calculateRemainingDays(free - owed, normalAllowance, remainingToday)
         val expectedExhaustionDate = Dates.addDays(date, remainingDays)
         WalletBudget(
             wallet = wallet,
@@ -301,8 +307,9 @@ fun calculateWalletsBudget(
             remainingToday = remainingToday,
             remainingDays = remainingDays,
             expectedExhaustionDate = expectedExhaustionDate,
-            status = getWalletStatus(balance, remainingToday, spentToday, dailyAllowance),
+            status = getWalletStatus(free, remainingToday, spentToday, dailyAllowance),
             extraToday = extraToday,
+            setAside = setAside,
         )
     }
     val dailyAllowance = walletBudgets.sumOf { it.dailyAllowance }
@@ -366,7 +373,7 @@ fun buildNotificationSnapshot(walletBudgets: List<WalletBudget>, dateKey: String
     NotificationSnapshot(
         dateKey = dateKey,
         wallets = walletBudgets.map {
-            NotificationWalletSnapshot(it.name, it.balance, it.spentToday, it.dailyAllowance - it.extraToday, it.extraToday)
+            NotificationWalletSnapshot(it.name, it.free, it.spentToday, it.dailyAllowance - it.extraToday, it.extraToday)
         },
     )
 

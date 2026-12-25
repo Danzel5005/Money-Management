@@ -108,6 +108,9 @@ import com.dompetjatah.app.ui.sheets.BugReportSheet
 import com.dompetjatah.app.ui.sheets.DeleteWalletSheet
 import com.dompetjatah.app.ui.sheets.GreetingSheet
 import com.dompetjatah.app.ui.sheets.SettingsSheet
+import com.dompetjatah.app.ui.sheets.GoalDetailSheet
+import com.dompetjatah.app.ui.sheets.GoalFormSheet
+import com.dompetjatah.app.ui.sheets.GoalsSheet
 import com.dompetjatah.app.ui.sheets.TransactionChoiceSheet
 import com.dompetjatah.app.ui.sheets.TransactionEntrySheet
 import com.dompetjatah.app.ui.sheets.ReconcileSheet
@@ -783,6 +786,7 @@ private fun SheetContent(
             onExpense = { viewModel.openExpense() },
             onIncome = viewModel::openIncome,
             onTransfer = { viewModel.openTransfer() },
+            onGoals = { viewModel.openSheet(Sheet.Goals) },
         )
         is Sheet.TransactionEntry -> TransactionEntrySheet(
             ui = ui,
@@ -806,6 +810,27 @@ private fun SheetContent(
             onDelete = { id ->
                 viewModel.confirmDelete(id)
             },
+        )
+        is Sheet.Goals -> GoalsSheet(
+            ui = ui,
+            onDismiss = viewModel::closeSheet,
+            onOpen = { viewModel.openSheet(Sheet.GoalDetail(it)) },
+            onAdd = { viewModel.openSheet(Sheet.GoalForm()) },
+        )
+        is Sheet.GoalDetail -> GoalDetailSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = { viewModel.openSheet(Sheet.Goals) },
+            onMove = { goal, delta -> viewModel.saveGoal(goal.copy(saved = goal.saved + delta)) },
+            onTransfer = { viewModel.openSheet(Sheet.Transfer(toWalletId = it)) },
+            onEdit = { viewModel.openSheet(Sheet.GoalForm(sheet.id)) },
+        )
+        is Sheet.GoalForm -> GoalFormSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = { viewModel.openSheet(sheet.editingId?.let { Sheet.GoalDetail(it) } ?: Sheet.Goals) },
+            onSave = { goal -> viewModel.saveGoal(goal).also { if (it == null) viewModel.openSheet(Sheet.GoalDetail(goal.id)) } },
+            onDelete = viewModel::confirmDeleteGoal,
         )
         is Sheet.BillForm -> BillFormSheet(
             ui = ui,

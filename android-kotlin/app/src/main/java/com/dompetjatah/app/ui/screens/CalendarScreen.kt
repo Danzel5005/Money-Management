@@ -32,6 +32,8 @@ import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
 import com.dompetjatah.app.domain.addedAllowance
+import com.dompetjatah.app.domain.freeBalance
+import com.dompetjatah.app.domain.setAside
 import com.dompetjatah.app.domain.getWalletDailyAllowance
 import com.dompetjatah.app.domain.getWalletStatus
 import com.dompetjatah.app.domain.getWorstStatus
@@ -130,7 +132,9 @@ fun CalendarScreen(
             val quotaSpent = entries
                 .filter { it.walletId == wallet.id && it.usesAllowance(special) }
                 .sumOf { it.amount }
-            getWalletStatus(balanceAt(wallet.id, wallet.amount, key), allowance - quotaSpent, quotaSpent, allowance)
+            // How much was set aside back then is not known, so savings only count from today on.
+            val balance = balanceAt(wallet.id, wallet.amount, key).let { if (key < todayKey) it else freeBalance(it, setAside(state.goals, wallet.id)) }
+            getWalletStatus(balance, allowance - quotaSpent, quotaSpent, allowance)
         },
     )
 

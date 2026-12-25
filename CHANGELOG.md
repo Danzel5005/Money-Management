@@ -35,6 +35,10 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 - Cadangan bisa **dikunci dengan kata sandi**. Kata sandi yang lupa tidak bisa dipulihkan,
   dan berkasnya tidak bisa dibuka di versi 2.2.0.
 
+- **Target tabungan** lewat tombol +. Uangnya bisa disisihkan di dalam dompet atau di
+  dompet terpisah. Yang disisihkan tidak ikut dihitung di perkiraan sisa hari. Kalau ada
+  tenggat, aplikasi menyarankan setoran per bulan.
+
 ### Berubah
 
 - Pengingat jatah harian punya kalimat baru yang lebih santai, dengan angkanya di bawah.

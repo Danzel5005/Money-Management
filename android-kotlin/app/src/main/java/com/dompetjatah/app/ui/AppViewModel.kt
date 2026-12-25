@@ -38,7 +38,9 @@ import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.buildNotificationSnapshot
 import com.dompetjatah.app.domain.budget
 import com.dompetjatah.app.domain.BalanceChange
+import com.dompetjatah.app.domain.Goal
 import com.dompetjatah.app.domain.KIND_ADJUSTMENT
+import com.dompetjatah.app.domain.goalProblem
 import com.dompetjatah.app.domain.KIND_BILL
 import com.dompetjatah.app.domain.TRASH_DAYS
 import com.dompetjatah.app.domain.adjustment
@@ -922,6 +924,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
                 toast(if (deleted) t("Tagihan dihapus.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
             }
+            is ConfirmAction.DeleteGoal -> {
+                val deleted = repository.deleteGoal(action.id)
+                publishState()
+                toast(if (deleted) t("Target dihapus.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+            }
             is ConfirmAction.DeleteCategory -> {
                 val deleted = repository.deleteCategory(action.type, action.name)
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
@@ -934,6 +941,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.withTopClosed() }
         syncNotifications()
     }
+
+    // -----------------------------------------------------------------------
+    // Savings goals
+    // -----------------------------------------------------------------------
+
+    /** Returns an error message, or null when it was written. */
+    fun saveGoal(goal: Goal): String? {
+        goalProblem(repository.current(), goal)?.let { return it }
+        if (!repository.saveGoal(goal)) return t("Penyimpanan gagal. Periksa ruang perangkat.")
+        publishState()
+        syncNotifications()
+        return null
+    }
+
+    fun confirmDeleteGoal(goal: Goal) = confirm(
+        title = t("Hapus target {0}?", goal.name),
+        message = if (goal.separate) t("Dompet dan saldonya tetap ada.") else t("Uang yang disisihkan kembali bebas dipakai. Saldo dompet tidak berubah."),
+        confirmLabel = t("Hapus"),
+        danger = true,
+        action = ConfirmAction.DeleteGoal(goal.id),
+    )
 
     // -----------------------------------------------------------------------
     // Bills

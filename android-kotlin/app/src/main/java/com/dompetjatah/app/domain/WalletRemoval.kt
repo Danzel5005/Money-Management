@@ -10,6 +10,8 @@ data class WalletRemoval(
     /** Money left across every other wallet once this one is gone. */
     val totalAfter: Long,
     val isLast: Boolean,
+    /** Savings goals that live in this wallet and go with it. */
+    val goals: List<String> = emptyList(),
 )
 
 fun walletRemoval(state: AppState, walletId: String): WalletRemoval? {
@@ -23,6 +25,7 @@ fun walletRemoval(state: AppState, walletId: String): WalletRemoval? {
         keptTransfers = state.expenses.count { it.type == TYPE_TRANSFER && it.touches(walletId) && it.touchesAny(others) },
         totalAfter = others.sumOf { getWalletBalance(it, state.expenses) },
         isLast = others.isEmpty(),
+        goals = state.goals.filter { it.walletId == walletId }.map { it.name },
     )
 }
 
@@ -42,6 +45,7 @@ fun removeWallet(state: AppState, walletId: String): AppState {
             else entry.walletId != walletId
         },
         bills = state.bills.map { if (it.walletId == walletId) it.copy(walletId = null) else it },
+        goals = state.goals.filter { it.walletId != walletId },
         homeWalletId = if (state.homeWalletId == walletId) "all" else state.homeWalletId,
         reportWalletId = if (state.reportWalletId == walletId) "all" else state.reportWalletId,
     )

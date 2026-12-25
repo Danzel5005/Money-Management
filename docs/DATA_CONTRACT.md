@@ -32,6 +32,7 @@ reads and what makes "read failed" distinguishable from "fresh install".
   "expenses": [ Entry ],
   "bills": [ Bill ],           // Kotlin 2.2.0 and later; absent means none
   "trash": [ TrashItem ],      // 2.3.0 and later; absent means empty
+  "goals": [ Goal ],           // 2.3.0 and later; absent means empty
   "categories": { "expense": [String], "income": [String], "specialExpense": [String] },
   "notifications": { "enabled": Boolean, "times": ["HH:mm"] },
   "greeting": { "header": String, "footer": String },
@@ -116,6 +117,19 @@ drops it: a backup exported there has no bills.
 
 2.2.0 and 2.1.0 keep `trash` untouched but cannot show it.
 
+### Goal
+
+2.3.0 and later, in the root list `goals`. 2.2.0 keeps it untouched but does not count it.
+
+| Field | Type | Rule |
+|---|---|---|
+| `id`, `name` | String | |
+| `target` | Integer | What to collect. |
+| `walletId` | String | Where the money is. Deleting the wallet deletes the goal. |
+| `separate` | Boolean | `true`: the wallet's whole balance is the savings. One goal per such wallet. |
+| `saved` | Integer | Set aside inside the wallet. It stays in the balance and is taken off only for the days left and the "Habis" status. |
+| `deadline` | String? (`YYYY-MM-DD`) | Optional. |
+
 ### Categories
 
 `expense` and `income` keep their order; the chip row renders that order.
@@ -183,6 +197,7 @@ raw bytes are never overwritten by the failure path.
   "expenses": [ … ],
   "bills": [ … ],
   "trash": [ … ],
+  "goals": [ … ],
   "categories": { … },
   "notifications": { … },
   "greeting": { … },

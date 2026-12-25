@@ -8,6 +8,7 @@ import com.dompetjatah.app.domain.DEFAULT_CATEGORIES
 import com.dompetjatah.app.domain.DEFAULT_INCOME_CATEGORIES_LIST
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
+import com.dompetjatah.app.domain.Goal
 import com.dompetjatah.app.domain.Greeting
 import com.dompetjatah.app.domain.NotificationSettings
 import com.dompetjatah.app.domain.TrashItem
@@ -36,6 +37,7 @@ object Backup {
         val expenses: List<Entry>,
         val bills: List<Bill>,
         val trash: List<TrashItem>,
+        val goals: List<Goal>,
         val categories: Categories,
         val notifications: NotificationSettings,
         val greeting: Greeting,
@@ -50,6 +52,7 @@ object Backup {
             expenses = expenses,
             bills = bills,
             trash = trash,
+            goals = goals,
             categories = categories,
             notifications = notifications,
             greeting = greeting,
@@ -74,6 +77,7 @@ object Backup {
         json.put("expenses", JSONArray(state.expenses.map { it.toJson() }))
         json.put("bills", JSONArray(state.bills.map { it.toJson() }))
         json.put("trash", JSONArray(state.trash.map { it.toJson() }))
+        json.put("goals", JSONArray(state.goals.map { it.toJson() }))
         json.put("categories", state.categories.toJson())
         json.put("notifications", state.notifications.toJson())
         json.put("greeting", state.greeting.toJson())
@@ -119,6 +123,7 @@ object Backup {
             expenses = expensesArray.toObjectListSafe().map { Entry.fromJson(it) },
             bills = Bill.listFrom(data),
             trash = TrashItem.listFrom(data),
+            goals = Goal.listFrom(data),
             categories = Categories(
                 expense = if (!expenseCategories.isNullOrEmpty()) expenseCategories else DEFAULT_CATEGORIES,
                 income = if (!incomeCategories.isNullOrEmpty()) incomeCategories else DEFAULT_INCOME_CATEGORIES_LIST,
@@ -184,7 +189,7 @@ object Backup {
     }
 
     private val KNOWN_KEYS = setOf(
-        "app", "version", "createdAt", "wallets", "expenses", "bills", "trash", "categories",
+        "app", "version", "createdAt", "wallets", "expenses", "bills", "trash", "goals", "categories",
         "notifications", "greeting", "homeWalletId", "reportWalletId", "sidebarCollapsed",
     )
 

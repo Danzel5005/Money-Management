@@ -77,6 +77,7 @@ fun DeleteWalletSheet(
             LossRow(t("Saldo"), Money.rupiah(removal.balance), strong = true)
             LossRow(t("Pengeluaran"), t("{0} catatan", removal.expenses))
             LossRow(t("Pemasukan"), t("{0} catatan", removal.incomes))
+            if (removal.goals.isNotEmpty()) LossRow(t("Target tabungan"), removal.goals.joinToString())
         }
         if (removal.keptTransfers > 0) {
             Spacer(Modifier.height(Spacing.s2))

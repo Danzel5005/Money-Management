@@ -43,7 +43,10 @@ sealed class Sheet {
         val bill: BillDetail? = null,
     ) : Sheet()
 
-    data class Transfer(val editingId: String? = null) : Sheet()
+    data class Transfer(val editingId: String? = null, val toWalletId: String? = null) : Sheet()
+    data object Goals : Sheet()
+    data class GoalDetail(val id: String) : Sheet()
+    data class GoalForm(val editingId: String? = null) : Sheet()
     data class BillForm(val editingId: String? = null, val date: String) : Sheet()
 
     /** One due date of one bill. */
@@ -92,6 +95,7 @@ sealed class ConfirmAction {
     /** The other answer to a difference: record what was forgotten. */
     data class RecordMissing(val walletId: String, val delta: Long) : ConfirmAction()
     data class DeleteBill(val id: String) : ConfirmAction()
+    data class DeleteGoal(val id: String) : ConfirmAction()
     data class DeleteCategory(val type: String, val name: String) : ConfirmAction()
     data object DeletePendingCaptures : ConfirmAction()
     data class RestoreBackup(val raw: String) : ConfirmAction()

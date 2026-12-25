@@ -30,6 +30,7 @@ import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
 import com.dompetjatah.app.domain.getWalletBalance
+import com.dompetjatah.app.domain.savingsUsed
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.Sheet
@@ -58,6 +59,7 @@ fun TransactionChoiceSheet(
     onExpense: () -> Unit,
     onIncome: () -> Unit,
     onTransfer: () -> Unit,
+    onGoals: () -> Unit,
 ) {
     val colors = AppTheme.colors
     SheetScaffold(
@@ -89,6 +91,15 @@ fun TransactionChoiceSheet(
             ink = colors.blue,
             tint = colors.bluePale,
             onClick = onTransfer,
+        )
+        Spacer(Modifier.height(Spacing.s2))
+        ChoiceRow(
+            icon = AppIcon.Wallet,
+            title = t("Target tabungan"),
+            subtitle = t("Kumpulkan uang untuk satu tujuan"),
+            ink = colors.warnInk,
+            tint = colors.warnPale,
+            onClick = onGoals,
         )
     }
 }
@@ -209,6 +220,8 @@ fun TransactionEntrySheet(
             style = AppTheme.typography.foot,
             color = colors.text2,
         )
+        val used = if (entryType == TYPE_EXPENSE) savingsUsed(state, wallet?.id, available, parsedAmount) else 0L
+        if (used > 0) Text(t("Ini memakai {0} dari tabunganmu.", Money.rupiah(used)), style = AppTheme.typography.foot, color = colors.warnInk)
         Spacer(Modifier.height(Spacing.s3))
 
         if (ui.pickDate) {

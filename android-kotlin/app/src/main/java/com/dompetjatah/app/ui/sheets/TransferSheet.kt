@@ -40,6 +40,7 @@ import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.entriesExcludingTransfer
 import com.dompetjatah.app.domain.getTransferBalances
 import com.dompetjatah.app.domain.getWalletBalance
+import com.dompetjatah.app.domain.savingsUsed
 import com.dompetjatah.app.domain.transferValidation
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
@@ -99,9 +100,9 @@ fun TransferSheet(
         return
     }
 
-    var fromId by rememberSaveable(sheet) { mutableStateOf(editing?.fromWalletId ?: state.wallets[0].id) }
+    var fromId by rememberSaveable(sheet) { mutableStateOf(editing?.fromWalletId ?: state.wallets.first { it.id != sheet.toWalletId }.id) }
     var toId by rememberSaveable(sheet) {
-        mutableStateOf(editing?.toWalletId ?: state.wallets.firstOrNull { it.id != state.wallets[0].id }?.id ?: "")
+        mutableStateOf(editing?.toWalletId ?: sheet.toWalletId ?: state.wallets.firstOrNull { it.id != state.wallets[0].id }?.id ?: "")
     }
     var amount by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(editing?.amount ?: 0L)) }
     var fee by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(editing?.fee ?: 0L)) }
@@ -256,6 +257,8 @@ fun TransferSheet(
                     fontWeight = FontWeight.SemiBold,
                     color = colors.ink,
                 )
+                val used = savingsUsed(state, fromId, balances.fromBalance, parsedAmount + parsedFee)
+                if (used > 0) Text(t("Ini memakai {0} dari tabunganmu.", Money.rupiah(used)), style = AppTheme.typography.foot, color = colors.warnInk)
                 Text(
                     "${to?.name ?: t("Dompet tujuan")}: ${Money.rupiah(balances.toBalance)} \u2192 ${Money.rupiah(balances.toAfter)}",
                     style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),

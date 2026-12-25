@@ -9,6 +9,7 @@ import com.dompetjatah.app.domain.Categories
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Greeting
+import com.dompetjatah.app.domain.Goal
 import com.dompetjatah.app.domain.Leftover
 import com.dompetjatah.app.domain.LoadResult
 import com.dompetjatah.app.domain.Normalise
@@ -361,6 +362,15 @@ class DocumentRepository(private val store: DocumentStore) {
             expenses = state.expenses + listOfNotNull(payment),
         )
     }
+
+    fun saveGoal(goal: Goal): Boolean = mutate { state ->
+        state.copy(
+            goals = if (state.goals.any { it.id == goal.id }) state.goals.map { if (it.id == goal.id) goal else it }
+            else state.goals + goal,
+        )
+    }
+
+    fun deleteGoal(id: String): Boolean = mutate { state -> state.copy(goals = state.goals.filterNot { it.id == id }) }
 
     // -----------------------------------------------------------------------
     // Categories

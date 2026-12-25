@@ -283,6 +283,9 @@ private fun WalletCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (wallet.setAside > 0) {
+                    Text(t("{0} disisihkan", Money.rupiah(wallet.setAside)), style = AppTheme.typography.foot, color = CardLabel)
+                }
             }
             Column(
                 Modifier.fillMaxWidth().padding(top = Spacing.s3),
@@ -407,6 +410,7 @@ private fun walletCardLabel(wallet: WalletBudget, display: WalletDisplay): Strin
     }
     return t("{0}, {1}, saldo {2}, ", wallet.name, status, Money.rupiah(wallet.balance)) +
         "${coverage(wallet)}, " +
+        (if (wallet.setAside > 0) t("{0} disisihkan", Money.rupiah(wallet.setAside)) + ", " else "") +
         "${allowanceLabel(display)} ${Money.rupiah(abs(display.amount))}, " +
         t("pengeluaran {0}, ", Money.rupiah(wallet.totalSpent)) +
         t("pemasukan {0}", Money.rupiah(wallet.totalIncome))
