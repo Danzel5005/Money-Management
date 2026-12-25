@@ -2,6 +2,13 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
+## Belum dirilis
+
+### Diperbaiki
+
+- "Cukup N hari lagi" tidak lagi turun sehari kalau belanjamu masih sesuai jatah. Yang
+  disisihkan sekarang hanya sisa jatah hari ini, bukan jatah penuh.
+
 ## 2.2.0 (24 Desember 2026)
 
 Versi ini perlu diunduh dan dipasang manual sekali lagi, karena 2.1.0 belum bisa

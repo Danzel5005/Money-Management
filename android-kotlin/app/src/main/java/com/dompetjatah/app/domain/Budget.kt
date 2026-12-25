@@ -91,9 +91,10 @@ fun getWalletStatus(balance: Long, remainingToday: Long, spentToday: Long, daily
 fun getWorstStatus(statuses: List<String>): String =
     STATUS_PRIORITY.firstOrNull { statuses.contains(it) } ?: STATUS_SAFE
 
-fun calculateRemainingDays(balance: Long, dailyAllowance: Long): Int {
-    if (dailyAllowance <= 0 || balance <= dailyAllowance) return 0
-    return floorDiv(max(balance - dailyAllowance, 0L), dailyAllowance).toInt()
+/** [reserved] is what is left of today's allowance; money already spent today is not set aside twice. */
+fun calculateRemainingDays(balance: Long, dailyAllowance: Long, reserved: Long = dailyAllowance): Int {
+    if (dailyAllowance <= 0) return 0
+    return floorDiv(max(balance - max(reserved, 0L), 0L), dailyAllowance).toInt()
 }
 
 fun getWalletBalance(wallet: Wallet, expenses: List<Entry>): Long =
@@ -275,9 +276,9 @@ fun calculateWalletsBudget(
         val spentToday = outgoings
             .filter { it.date == todayKey && !specialExpenseCategories.contains(it.category) }
             .sumOf { it.amount }
-        val remainingDays = calculateRemainingDays(balance, dailyAllowance)
-        val expectedExhaustionDate = Dates.addDays(date, remainingDays)
         val remainingToday = dailyAllowance - spentToday
+        val remainingDays = calculateRemainingDays(balance, dailyAllowance, remainingToday)
+        val expectedExhaustionDate = Dates.addDays(date, remainingDays)
         WalletBudget(
             wallet = wallet,
             balance = balance,

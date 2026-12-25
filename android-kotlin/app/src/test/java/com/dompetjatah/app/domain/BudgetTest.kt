@@ -90,8 +90,22 @@ class BudgetTest {
     }
 
     @Test
-    fun `remaining days assumes today's allowance is already spent`() {
+    fun `remaining days sets a full allowance aside while nothing is spent`() {
         assertEquals(9, calculateRemainingDays(100_000, 10_000))
+    }
+
+    @Test
+    fun `spending within today's allowance does not cost a day`() {
+        val wallets = listOf(wallet("w", 750_000, dailyAllowance = 75_000))
+        val now = date(2026, 11, 7)
+        fun days(amount: Long, category: String = "Makanan") = calculateWalletsBudget(
+            wallets, listOf(entry("a", walletId = "w", amount = amount, category = category, date = "2026-11-07")), now, listOf("Khusus"),
+        ).remainingDays
+        assertEquals(9, calculateWalletsBudget(wallets, emptyList(), now).remainingDays)
+        assertEquals(9, days(75_000))
+        assertEquals(8, days(150_000))
+        // A special category leaves today's allowance untouched, so all of it is still set aside.
+        assertEquals(8, days(75_000, "Khusus"))
     }
 
     @Test
@@ -139,8 +153,10 @@ class BudgetTest {
 
         assertEquals(20_000L, result.dailyAllowance)
         assertEquals(90_000L, result.totalBalance)
-        assertEquals(6, result.remainingDays)
-        assertEqualsDate(date(2026, 11, 13), result.expectedExhaustionDate)
+        // cash is past its allowance, so nothing is set aside: 45_000 / 10_000 = 4.
+        // bank has spent nothing: (45_000 - 10_000) / 10_000 = 3.
+        assertEquals(7, result.remainingDays)
+        assertEqualsDate(date(2026, 11, 14), result.expectedExhaustionDate)
     }
 
     @Test
