@@ -37,6 +37,11 @@ private val CATEGORIES = mapOf(
 )
 
 internal val ENGLISH = mapOf(
+    "Dibandingkan dengan {0} \u2013 {1}" to "Compared with {0} \u2013 {1}",
+    "Belum ada data pembanding" to "Nothing to compare with yet",
+    "Sama seperti sebelumnya" to "Same as before",
+    "Naik {0} ({1}%)" to "Up {0} ({1}%)",
+    "Turun {0} ({1}%)" to "Down {0} ({1}%)",
     "Target tabungan" to "Savings goals",
     "Belum ada target" to "No goals yet",
     "Kumpulkan uang untuk satu tujuan, misalnya HP baru atau liburan." to "Save up for one thing, such as a new phone or a holiday.",

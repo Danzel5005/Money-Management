@@ -36,6 +36,8 @@ import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
 import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.TYPE_TRANSFER
+import com.dompetjatah.app.domain.comparisonRange
+import com.dompetjatah.app.domain.comparisonText
 import com.dompetjatah.app.domain.getWalletDisplay
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.UiState
@@ -114,6 +116,9 @@ fun ReportsScreen(
     val periodExpenses = expenseEntries.filter(inPeriod)
     val periodIncome = incomeEntries.filter(inPeriod)
 
+    val (beforeFrom, beforeTo) = comparisonRange(ui.reportPeriod, today)
+    fun before(entries: List<Entry>) = entries.filter { it.date in beforeFrom..beforeTo }.sumOf { it.amount }
+
     val categories = state.categories.expense.map { category ->
         category to periodExpenses.filter { it.category == category }.sumOf { it.amount }
     }.filter { it.second > 0 }.sortedByDescending { it.second }
@@ -190,9 +195,19 @@ fun ReportsScreen(
             gap = Spacing.s3,
             first = {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                    StatCard(t("Pengeluaran \u00B7 {0}", periodLabel), periodExpenses.sumOf { it.amount }, Modifier.weight(1f))
-                    StatCard(t("Pemasukan \u00B7 {0}", periodLabel), periodIncome.sumOf { it.amount }, Modifier.weight(1f))
+                    StatCard(t("Pengeluaran \u00B7 {0}", periodLabel), periodExpenses.sumOf { it.amount }, before(expenseEntries), Modifier.weight(1f))
+                    StatCard(t("Pemasukan \u00B7 {0}", periodLabel), periodIncome.sumOf { it.amount }, before(incomeEntries), Modifier.weight(1f))
                 }
+                Spacer(Modifier.height(Spacing.s2))
+                Text(
+                    t(
+                        "Dibandingkan dengan {0} \u2013 {1}",
+                        Dates.parseKey(beforeFrom)?.let { Dates.short(it) } ?: beforeFrom,
+                        Dates.parseKey(beforeTo)?.let { Dates.short(it) } ?: beforeTo,
+                    ),
+                    style = AppTheme.typography.foot,
+                    color = colors.text3,
+                )
                 Spacer(Modifier.height(Spacing.s3))
 
                 ChartCard(
@@ -241,7 +256,7 @@ fun ReportsScreen(
 }
 
 @Composable
-private fun StatCard(label: String, amount: Long, modifier: Modifier = Modifier) {
+private fun StatCard(label: String, amount: Long, before: Long, modifier: Modifier = Modifier) {
     val colors = AppTheme.colors
     Card(modifier = modifier, contentPadding = Spacing.s3) {
         Text(label, style = AppTheme.typography.foot, color = colors.text3, maxLines = 2)
@@ -254,6 +269,12 @@ private fun StatCard(label: String, amount: Long, modifier: Modifier = Modifier)
             ),
             fontWeight = FontWeight.Bold,
             color = colors.ink,
+        )
+        Spacer(Modifier.height(Spacing.s1))
+        Text(
+            comparisonText(amount, before),
+            style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
+            color = colors.text2,
         )
     }
 }

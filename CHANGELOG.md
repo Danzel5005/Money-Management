@@ -39,6 +39,9 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
   dompet terpisah. Yang disisihkan tidak ikut dihitung di perkiraan sisa hari. Kalau ada
   tenggat, aplikasi menyarankan setoran per bulan.
 
+- Laporan **membandingkan dengan periode sebelumnya** untuk jumlah hari yang sama, misalnya
+  1–26 Desember dengan 1–26 November.
+
 ### Berubah
 
 - Pengingat jatah harian punya kalimat baru yang lebih santai, dengan angkanya di bawah.
