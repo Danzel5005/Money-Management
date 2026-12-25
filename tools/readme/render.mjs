@@ -13,7 +13,7 @@ const chrome = process.env.CHROME || "C:/Program Files/Google/Chrome/Application
 const page = pathToFileURL(path.join(import.meta.dirname, "gambar.html")).href;
 const outDir = path.resolve(import.meta.dirname, "../../docs/readme");
 const profile = mkdtempSync(path.join(tmpdir(), "readme-"));
-const heights = { "sampul-terang": 700, "sampul-gelap": 700, "jatah-terang": 390, "jatah-gelap": 390, pantau: 680, konfirmasi: 560 };
+const heights = { "sampul-terang": 700, "sampul-gelap": 700, "jatah-terang": 390, "jatah-gelap": 390, pantau: 680, rencana: 560, kartu: 680, konfirmasi: 560 };
 
 const started = Date.now();
 for (const [name, height] of Object.entries(heights)) {

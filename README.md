@@ -10,7 +10,7 @@
 Kamu isi saldo dan jatah harian tiap dompet, lalu catat uang yang masuk dan keluar.
 Dompet DEN menghitung sisa jatah hari ini dan sampai tanggal berapa uangmu cukup.
 
-Aplikasi Android ini berbahasa Indonesia dan tidak butuh akun. Internet hanya dipakai untuk
+Aplikasi Android ini berbahasa Indonesia dan Inggris, dan tidak butuh akun. Internet hanya dipakai untuk
 memeriksa dan mengunduh pembaruan aplikasi.
 
 **[Unduh APK versi terbaru](https://github.com/Danzel5005/Money-Management/releases/latest)**
@@ -51,17 +51,47 @@ Saldonya tetap berkurang, tetapi jatah harianmu tidak ikut terpakai.
 
 Kalender mewarnai tiap tanggal menurut status jatahnya dan menandai sampai kapan saldomu
 bertahan. Laporan merangkum 7 hari, bulan ini, atau tahun ini, lengkap dengan kategori
-terbanyak.
+terbanyak, lalu membandingkannya dengan periode sebelumnya untuk jumlah hari yang sama.
+
+Semua transaksi bisa dicari dan disaring menurut jenis, dompet, tanggal, dan kategori. Untuk
+diolah sendiri, ekspor laporannya ke PDF atau seluruh transaksinya ke CSV yang bisa dibuka di
+Excel dan Google Sheets.
 
 Tagihan dan cicilan ditandai di kalender pada tanggal jatuh temponya. Tambahkan lewat
 **Tambah tagihan** di halaman Kalender, untuk sekali bayar atau tiap bulan. Saat membayar,
 pengeluarannya bisa langsung dicatat. Pengingatnya datang sehari sebelum, pada harinya, dan
-sehari sesudah kalau belum kamu tandai lunas.
+sehari sesudah kalau belum kamu tandai lunas. Kalau kamu memilih dompet untuk membayarnya,
+tagihan bulan ini ikut dihitung di perkiraan berapa hari uangmu cukup.
 
 Uang bisa dipisah ke beberapa dompet, masing-masing dengan saldo dan jatah sendiri. Transfer
 antar dompet dicatat bersama biaya adminnya, dan kategori bisa kamu buat sendiri. Widget di
 layar utama menampilkan saldo tanpa membuka aplikasi, dan pengingat sisa jatah datang pada
 jam yang kamu tentukan. Tampilannya bisa terang atau gelap.
+
+## Tabungan, utang, dan piutang
+
+<p><img src="docs/readme/rencana.png" alt="Target tabungan Liburan yang sudah terkumpul sebagian dengan saran setoran per bulan, dan daftar utang-piutang dengan sisa dan jatuh temponya" width="100%"></p>
+
+Ketuk tombol **+**, lalu pilih **Target tabungan**. Uangnya bisa disisihkan di dalam dompet atau
+disimpan di dompet terpisah. Uang yang disisihkan tetap terlihat di saldo, tetapi tidak dihitung
+di perkiraan sisa hari. Kalau ada tenggat, aplikasi menyarankan setoran per bulan.
+
+**Utang-piutang** mencatat uang yang kamu pinjam atau pinjamkan, dibayar bebas atau dicicil tetap
+tiap bulan. Catatannya tidak masuk Laporan dan tidak memotong jatah harian. Yang punya jatuh tempo
+ikut tampil di Kalender dan diingatkan.
+
+## Atur sesukamu
+
+<p><img src="docs/readme/kartu.png" alt="Beranda dengan kartu dompet biru berlogo bank, dan halaman Ubah dompet berisi pilihan warna dan logo kartu" width="100%"></p>
+
+- **Kartu dompet** bisa diberi warna dan logo sendiri, juga gambar dari galeri.
+- **Sisa jatah kemarin** muncul di kartu dompet. Simpan saja, atau tambahkan ke jatah hari ini.
+- **Salah catat?** Saat menghapus, pilih saldonya dikembalikan atau tetap. Catatan yang dihapus
+  bisa dipulihkan dari **Tempat sampah** selama 30 hari.
+- **Cocokkan saldo** menyamakan saldo aplikasi dengan saldo sebenarnya tanpa menambah pengeluaran.
+- **Kunci aplikasi** memakai PIN 6 angka, dan sidik jari di Android 9 ke atas. Nyalakan di
+  **Atur > Kunci aplikasi**.
+- **Bahasa** bisa diganti ke Inggris di **Atur > Tampilan**.
 
 ## Catat dari notifikasi
 
@@ -85,10 +115,13 @@ terakhir** di sana menjelaskan kenapa sebuah notifikasi dicatat atau dilewati.
 ## Datamu tetap di HP
 
 Dompet DEN tidak punya server dan tidak mengirim catatanmu ke mana pun. Sejak 2.2.0 aplikasi
-memakai internet untuk satu hal: memeriksa dan mengunduh pembaruan dari GitHub. Laporan PDF
-dan cadangan tersimpan di folder `Download/Dompet DEN`, dan semua catatan bisa dipulihkan dari file
+memakai internet untuk satu hal: memeriksa dan mengunduh pembaruan dari GitHub. Laporan dan
+cadangan tersimpan di folder `Download/Dompet DEN`, dan semua catatan bisa dipulihkan dari file
 cadangan, misalnya saat ganti HP.
 
+- Cadangan dibuat otomatis tiap hari, dan tujuh berkas terbaru disimpan. Ubah jadwalnya di
+  **Atur > Kelola cadangan**.
+- Cadangan bisa dikunci dengan kata sandi. Kata sandi yang lupa tidak bisa dipulihkan.
 - Kalau pencadangan Google di HP-mu aktif, Android bisa ikut mencadangkan catatanmu.
   Data dari notifikasi dikecualikan.
 - Menghapus aplikasi juga menghapus catatannya. Simpan cadangan dulu.
