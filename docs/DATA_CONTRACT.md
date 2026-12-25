@@ -33,6 +33,7 @@ reads and what makes "read failed" distinguishable from "fresh install".
   "bills": [ Bill ],           // Kotlin 2.2.0 and later; absent means none
   "trash": [ TrashItem ],      // 2.3.0 and later; absent means empty
   "goals": [ Goal ],           // 2.3.0 and later; absent means empty
+  "debts": [ Debt ],           // 2.3.0 and later; absent means empty
   "categories": { "expense": [String], "income": [String], "specialExpense": [String] },
   "notifications": { "enabled": Boolean, "times": ["HH:mm"] },
   "greeting": { "header": String, "footer": String },
@@ -80,7 +81,8 @@ and `startDate` — the same fields the web build wrote.
 | `timestamp` | String (`YYYY-MM-DDTHH:mm:00`) | all | Sort key; never parsed for display. |
 | `linkedTransferId` | String? | the auto-created fee | Ties the fee to its transfer. |
 | `createdAt` | String? (ISO instant) | transfer | |
-| `kind` | String? | expense, income | 2.3.0. Absent on an ordinary record. `"bill"`: paid through **Bayar**; it changes the balance and the reports but not the daily allowance. `"adjustment"`: a balance correction; it changes only the balance. |
+| `kind` | String? | expense, income | 2.3.0. Absent on an ordinary record. `"bill"`: paid through **Bayar**; it changes the balance and the reports but not the daily allowance. `"adjustment"`: a balance correction; it changes only the balance. `"debt"`: money borrowed, lent or paid back; it changes only the balance. |
+| `debtId` | String? | null | 2.3.0. The debt a `"debt"` entry belongs to. |
 
 `kind` never replaces `type`: an unknown `type` reads as an expense, so a new one
 would turn income into spending in an older build. 2.2.0 keeps `kind` as an unknown
@@ -129,6 +131,23 @@ drops it: a backup exported there has no bills.
 | `separate` | Boolean | `true`: the wallet's whole balance is the savings. One goal per such wallet. |
 | `saved` | Integer | Set aside inside the wallet. It stays in the balance and is taken off only for the days left and the "Habis" status. |
 | `deadline` | String? (`YYYY-MM-DD`) | Optional. |
+
+### Debt
+
+2.3.0 and later, in the root list `debts`. 2.2.0 keeps it untouched but cannot show it.
+
+| Field | Type | Rule |
+|---|---|---|
+| `id`, `name` | String | `name` is the other person. |
+| `owed` | Boolean | `true`: borrowed. `false`: lent. |
+| `amount`, `date` | Integer, String | The whole debt and the day it began. |
+| `dueDate` | String? (`YYYY-MM-DD`) | Optional; the first instalment when `times` is not 0. |
+| `times` | Integer | Monthly instalments. 0: paid back freely. |
+| `payments` | [{ `id`, `amount`, `date` }] | What is left is `amount` minus these. |
+
+An entry with the same `id` as the debt, or as a payment, moves the wallet's balance. There is
+none when no wallet was chosen or the wallet was deleted. A deleted debt is kept whole in the
+`debt` field of its trash item.
 
 ### Categories
 
@@ -198,6 +217,7 @@ raw bytes are never overwritten by the failure path.
   "bills": [ … ],
   "trash": [ … ],
   "goals": [ … ],
+  "debts": [ … ],
   "categories": { … },
   "notifications": { … },
   "greeting": { … },

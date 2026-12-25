@@ -60,6 +60,7 @@ fun TransactionChoiceSheet(
     onIncome: () -> Unit,
     onTransfer: () -> Unit,
     onGoals: () -> Unit,
+    onDebts: () -> Unit,
 ) {
     val colors = AppTheme.colors
     SheetScaffold(
@@ -100,6 +101,15 @@ fun TransactionChoiceSheet(
             ink = colors.warnInk,
             tint = colors.warnPale,
             onClick = onGoals,
+        )
+        Spacer(Modifier.height(Spacing.s2))
+        ChoiceRow(
+            icon = AppIcon.Clock,
+            title = t("Utang-piutang"),
+            subtitle = t("Uang yang dipinjam atau dipinjamkan"),
+            ink = colors.text2,
+            tint = colors.tintNeutral,
+            onClick = onDebts,
         )
     }
 }

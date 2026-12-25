@@ -34,6 +34,9 @@ const val KIND_BILL = "bill"
 /** A balance correction; not spending and not earning. */
 const val KIND_ADJUSTMENT = "adjustment"
 
+/** Money borrowed, lent or paid back; [Entry.debtId] says which debt. */
+const val KIND_DEBT = "debt"
+
 fun newId(): String = UUID.randomUUID().toString()
 
 data class Wallet(
@@ -107,13 +110,14 @@ data class Entry(
     val createdAt: String? = null,
     /** One of the KIND_ values; null for an ordinary record. */
     val kind: String? = null,
+    val debtId: String? = null,
     val extra: Map<String, Any?> = emptyMap(),
 ) {
     val isTransfer: Boolean get() = type == TYPE_TRANSFER
     val isIncome: Boolean get() = type == TYPE_INCOME
 
     /** Whether it counts as spending or earning in totals, charts and reports. */
-    val isReported: Boolean get() = kind != KIND_ADJUSTMENT
+    val isReported: Boolean get() = kind != KIND_ADJUSTMENT && kind != KIND_DEBT
 
     /** Whether it eats into the daily allowance. */
     fun usesAllowance(specialCategories: List<String>): Boolean =
@@ -144,13 +148,14 @@ data class Entry(
         if (linkedTransferId != null) json.put("linkedTransferId", linkedTransferId) else json.remove("linkedTransferId")
         if (createdAt != null) json.put("createdAt", createdAt) else json.remove("createdAt")
         if (kind != null) json.put("kind", kind) else json.remove("kind")
+        if (debtId != null) json.put("debtId", debtId)
         return json
     }
 
     companion object {
         private val KNOWN = setOf(
             "id", "type", "walletId", "amount", "category", "note", "date", "time", "timestamp",
-            "fee", "fromWalletId", "toWalletId", "linkedTransferId", "createdAt", "kind",
+            "fee", "fromWalletId", "toWalletId", "linkedTransferId", "createdAt", "kind", "debtId",
         )
 
         fun fromJson(json: JSONObject): Entry {
@@ -171,6 +176,7 @@ data class Entry(
                 linkedTransferId = json.optStringOrNull("linkedTransferId"),
                 createdAt = json.optStringOrNull("createdAt"),
                 kind = json.optStringOrNull("kind"),
+                debtId = json.optStringOrNull("debtId"),
                 extra = extras(json, KNOWN),
             )
         }
@@ -269,6 +275,7 @@ data class AppState(
     val bills: List<Bill> = emptyList(),
     val trash: List<TrashItem> = emptyList(),
     val goals: List<Goal> = emptyList(),
+    val debts: List<Debt> = emptyList(),
     val categories: Categories = Categories(),
     val notifications: NotificationSettings = NotificationSettings(),
     val greeting: Greeting = Greeting(),
@@ -288,6 +295,7 @@ data class AppState(
         json.put("bills", JSONArray(bills.map { it.toJson() }))
         json.put("trash", JSONArray(trash.map { it.toJson() }))
         json.put("goals", JSONArray(goals.map { it.toJson() }))
+        json.put("debts", JSONArray(debts.map { it.toJson() }))
         json.put("categories", categories.toJson())
         json.put("notifications", notifications.toJson())
         json.put("greeting", greeting.toJson())
@@ -300,7 +308,7 @@ data class AppState(
 
     companion object {
         private val KNOWN = setOf(
-            "wallets", "expenses", "bills", "trash", "goals", "categories", "notifications", "greeting",
+            "wallets", "expenses", "bills", "trash", "goals", "debts", "categories", "notifications", "greeting",
             "homeWalletId", "reportWalletId", "sidebarCollapsed", "selectedDate",
         )
 
@@ -311,6 +319,7 @@ data class AppState(
             bills = Bill.listFrom(json),
             trash = TrashItem.listFrom(json),
             goals = Goal.listFrom(json),
+            debts = Debt.listFrom(json),
             categories = json.optJSONObject("categories")?.let { Categories.fromJson(it) } ?: Categories(),
             notifications = json.optJSONObject("notifications")?.let { NotificationSettings.fromJson(it) }
                 ?: NotificationSettings(),

@@ -38,7 +38,15 @@ import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.buildNotificationSnapshot
 import com.dompetjatah.app.domain.budget
 import com.dompetjatah.app.domain.BalanceChange
+import com.dompetjatah.app.domain.Debt
+import com.dompetjatah.app.domain.DebtPayment
 import com.dompetjatah.app.domain.Goal
+import com.dompetjatah.app.domain.KIND_DEBT
+import com.dompetjatah.app.domain.debtProblem
+import com.dompetjatah.app.domain.dues
+import com.dompetjatah.app.domain.paymentProblem
+import com.dompetjatah.app.domain.removePayment
+import com.dompetjatah.app.domain.trashDebt
 import com.dompetjatah.app.domain.KIND_ADJUSTMENT
 import com.dompetjatah.app.domain.goalProblem
 import com.dompetjatah.app.domain.KIND_BILL
@@ -100,6 +108,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             font = appearance.font,
             glass = appearance.glass,
             pickDate = appearance.pickDate,
+            debtInstalments = appearance.debtInstalments,
             widgetWallets = widgetPrefs.walletIds,
             widgetTotal = widgetPrefs.showTotal,
             widgetBackground = widgetPrefs.background,
@@ -506,7 +515,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Every row on every page edits through here; a transfer has its own form. */
     fun openEditEntry(id: String) {
         val entry = _ui.value.expenses.firstOrNull { it.id == id } ?: return
-        if (entry.kind == KIND_ADJUSTMENT) confirmDelete(id) else openOnTop(editSheet(entry))
+        // A debt's record changes on the debt's page; without that debt it can only go.
+        val orphan = entry.kind == KIND_DEBT && _ui.value.state.debts.none { it.id == entry.debtId }
+        if (entry.kind == KIND_ADJUSTMENT || orphan) confirmDelete(id) else openOnTop(editSheet(entry))
     }
 
     fun openTransfer(editingId: String? = null) = openSheet(Sheet.Transfer(editingId))
@@ -924,6 +935,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
                 toast(if (deleted) t("Tagihan dihapus.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
             }
+            is ConfirmAction.DeleteDebt -> {
+                if (repository.trashDebt(action.id)) toast(t("Utang-piutang dihapus."), UndoAction.Delete(action.id))
+                else toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
+                publishState()
+            }
+            is ConfirmAction.RemovePayment -> {
+                val removed = repository.removePayment(action.debtId, action.paymentId)
+                toast(if (removed) t("Pembayaran dihapus.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+                publishState()
+            }
             is ConfirmAction.DeleteGoal -> {
                 val deleted = repository.deleteGoal(action.id)
                 publishState()
@@ -940,6 +961,61 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         _ui.update { it.withTopClosed() }
         syncNotifications()
+    }
+
+    // -----------------------------------------------------------------------
+    // Debts
+    // -----------------------------------------------------------------------
+
+    /** Returns an error message, or null when it was written. */
+    fun saveDebt(debt: Debt, walletId: String?): String? {
+        debtProblem(repository.current(), debt, walletId)?.let { return it }
+        return debtWritten(repository.saveDebt(debt, walletId, Dates.currentTimeKey()))
+    }
+
+    fun payDebt(debt: Debt, payment: DebtPayment, walletId: String?): String? {
+        paymentProblem(repository.current(), debt, payment, walletId)?.let { return it }
+        return debtWritten(repository.payDebt(debt.id, payment, walletId, Dates.currentTimeKey()))
+    }
+
+    private fun debtWritten(written: Boolean): String? {
+        if (!written) return t("Penyimpanan gagal. Periksa ruang perangkat.")
+        publishState()
+        syncNotifications()
+        return null
+    }
+
+    fun confirmDeleteDebt(debt: Debt) {
+        val state = _ui.value.state
+        val changes = balanceChanges(state, trashDebt(state, debt.id, _ui.value.todayKey) ?: return)
+        confirm(
+            title = t("Hapus utang-piutang dengan {0}?", debt.name),
+            message = listOfNotNull(
+                if (changes.isEmpty()) t("Saldo tidak berubah.") else t("Saldo sesudahnya: {0}.", describe(changes)),
+                minusWarning(changes),
+                t("Semua pembayarannya ikut terhapus. Bisa dipulihkan dari Tempat sampah selama {0} hari.", TRASH_DAYS),
+            ).joinToString("\n\n"),
+            confirmLabel = t("Hapus"),
+            danger = true,
+            action = ConfirmAction.DeleteDebt(debt.id),
+        )
+    }
+
+    fun confirmRemovePayment(debt: Debt, payment: DebtPayment) {
+        val state = _ui.value.state
+        val changes = balanceChanges(state, removePayment(state, debt.id, payment.id))
+        confirm(
+            title = t("Hapus pembayaran {0}?", Money.rupiah(payment.amount)),
+            message = listOfNotNull(
+                t("Sisanya menjadi {0}.", Money.rupiah(debt.left + payment.amount)),
+                if (changes.isEmpty()) t("Saldo tidak berubah.") else t("Saldo sesudahnya: {0}.", describe(changes)),
+                minusWarning(changes),
+                t("Tidak bisa dibatalkan setelah dihapus."),
+            ).joinToString("\n\n"),
+            confirmLabel = t("Hapus"),
+            danger = true,
+            action = ConfirmAction.RemovePayment(debt.id, payment.id),
+        )
     }
 
     // -----------------------------------------------------------------------
@@ -1150,7 +1226,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // Every save that changes money ends here, so the widget redraws with it.
         WalletWidget.refresh(context)
         val state = repository.current()
-        runCatching { BillReminder.sync(context, state.bills) }
+        runCatching { BillReminder.sync(context, state.dues) }
         runCatching { RecordReminder.sync(context, state) }
         if (state.wallets.isEmpty()) return
         val budget = budgetOf(state)
@@ -1447,6 +1523,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         Language.english = appearance.language == "en"
         publishWidget()
         syncNotifications()
+    }
+
+    fun setDebtInstalments(on: Boolean) {
+        appearance.debtInstalments = on
+        _ui.update { it.copy(debtInstalments = on) }
     }
 
     fun togglePickDate() {

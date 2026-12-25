@@ -108,6 +108,10 @@ import com.dompetjatah.app.ui.sheets.BugReportSheet
 import com.dompetjatah.app.ui.sheets.DeleteWalletSheet
 import com.dompetjatah.app.ui.sheets.GreetingSheet
 import com.dompetjatah.app.ui.sheets.SettingsSheet
+import com.dompetjatah.app.ui.sheets.DebtDetailSheet
+import com.dompetjatah.app.ui.sheets.DebtFormSheet
+import com.dompetjatah.app.ui.sheets.DebtPaymentSheet
+import com.dompetjatah.app.ui.sheets.DebtsSheet
 import com.dompetjatah.app.ui.sheets.GoalDetailSheet
 import com.dompetjatah.app.ui.sheets.GoalFormSheet
 import com.dompetjatah.app.ui.sheets.GoalsSheet
@@ -507,7 +511,9 @@ private fun PageHost(
                     onSelectDate = viewModel::selectDate,
                     onAddTransaction = { viewModel.openExpense() },
                     onEditExpense = viewModel::openEditEntry,
-                    onOpenBill = { id, due -> viewModel.openSheet(Sheet.BillDetail(id, due)) },
+                    onOpenBill = { id, due ->
+                        viewModel.openSheet(if (ui.state.debts.any { it.id == id }) Sheet.DebtDetail(id) else Sheet.BillDetail(id, due))
+                    },
                     onAddBill = { viewModel.openBillForm() },
                 )
                 View.Reports -> ReportsScreen(
@@ -787,6 +793,7 @@ private fun SheetContent(
             onIncome = viewModel::openIncome,
             onTransfer = { viewModel.openTransfer() },
             onGoals = { viewModel.openSheet(Sheet.Goals) },
+            onDebts = { viewModel.openSheet(Sheet.Debts) },
         )
         is Sheet.TransactionEntry -> TransactionEntrySheet(
             ui = ui,
@@ -809,6 +816,37 @@ private fun SheetContent(
             },
             onDelete = { id ->
                 viewModel.confirmDelete(id)
+            },
+        )
+        is Sheet.Debts -> DebtsSheet(
+            ui = ui,
+            onDismiss = viewModel::closeSheet,
+            onOpen = { viewModel.openSheet(Sheet.DebtDetail(it)) },
+            onAdd = { viewModel.openSheet(Sheet.DebtForm()) },
+        )
+        is Sheet.DebtDetail -> DebtDetailSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = viewModel::closeSheet,
+            onPay = { viewModel.openSheet(Sheet.DebtPay(sheet.id)) },
+            onEdit = { viewModel.openSheet(Sheet.DebtForm(sheet.id)) },
+            onDelete = viewModel::confirmDeleteDebt,
+            onRemovePayment = viewModel::confirmRemovePayment,
+        )
+        is Sheet.DebtForm -> DebtFormSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = { viewModel.openSheet(sheet.editingId?.let { Sheet.DebtDetail(it) } ?: Sheet.Debts) },
+            onSave = { debt, walletId ->
+                viewModel.saveDebt(debt, walletId).also { if (it == null) viewModel.openSheet(Sheet.DebtDetail(debt.id)) }
+            },
+        )
+        is Sheet.DebtPay -> DebtPaymentSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = { viewModel.openSheet(Sheet.DebtDetail(sheet.id)) },
+            onSave = { debt, payment, walletId ->
+                viewModel.payDebt(debt, payment, walletId).also { if (it == null) viewModel.openSheet(Sheet.DebtDetail(debt.id)) }
             },
         )
         is Sheet.Goals -> GoalsSheet(
@@ -900,6 +938,7 @@ private fun SheetContent(
             onLanguage = viewModel::setLanguage,
             onGlass = viewModel::setGlass,
             onPickDate = viewModel::togglePickDate,
+            onDebtInstalments = viewModel::setDebtInstalments,
             onPin = viewModel::startPin,
             onFingerprint = viewModel::toggleFingerprint,
             onLockMinutes = viewModel::setLockMinutes,

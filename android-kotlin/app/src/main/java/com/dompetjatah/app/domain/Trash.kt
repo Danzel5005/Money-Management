@@ -15,9 +15,11 @@ data class TrashItem(
     val entries: List<Entry>,
     /** Adjustments left behind by "saldo tetap"; restoring takes them back out. */
     val adjustments: List<String> = emptyList(),
+    /** Set when a whole debt was deleted; [entries] may then be empty. */
+    val debt: Debt? = null,
     val extra: Map<String, Any?> = emptyMap(),
 ) {
-    val main: Entry get() = entries.first()
+    val main: Entry get() = entries.firstOrNull() ?: debt!!.opening(null, null)
 
     /** Days until it is gone for good. */
     fun daysLeft(today: String): Int = (TRASH_DAYS + daysUntil(deletedAt, today)).coerceIn(0, TRASH_DAYS)
@@ -29,20 +31,23 @@ data class TrashItem(
         json.put("deletedAt", deletedAt)
         json.put("entries", JSONArray(entries.map { it.toJson() }))
         json.put("adjustments", JSONArray(adjustments))
+        if (debt != null) json.put("debt", debt.toJson())
         return json
     }
 
     companion object {
-        private val KNOWN = setOf("id", "deletedAt", "entries", "adjustments")
+        private val KNOWN = setOf("id", "deletedAt", "entries", "adjustments", "debt")
 
         fun listFrom(json: JSONObject): List<TrashItem> = json.optJSONArray("trash").toObjectList().mapNotNull { raw ->
             val entries = raw.optJSONArray("entries").toObjectList().map { Entry.fromJson(it) }
-            if (entries.isEmpty()) return@mapNotNull null
+            val debt = raw.optJSONObject("debt")?.let { Debt.fromJson(it) }
+            if (entries.isEmpty() && debt == null) return@mapNotNull null
             TrashItem(
                 id = raw.optString("id").ifEmpty { newId() },
                 deletedAt = raw.optString("deletedAt"),
                 entries = entries,
                 adjustments = raw.optJSONArray("adjustments").toStringList(),
+                debt = debt,
                 extra = extras(raw, KNOWN),
             )
         }
@@ -79,18 +84,19 @@ fun trashEntry(state: AppState, id: String, keepBalance: Boolean, today: String)
     )
 }
 
-/** Null when no wallet it belongs to is left. */
+/** Null when no wallet it belongs to is left; a debt can do without. */
 fun restoreEntry(state: AppState, trashId: String): AppState? {
     val item = state.trash.firstOrNull { it.id == trashId } ?: return null
     val ids = state.wallets.map { it.id }.toSet()
     val back = item.entries.filter { it.walletId in ids || it.fromWalletId in ids || it.toWalletId in ids }
-    if (item.main !in back) return null
+    if (item.debt == null && item.main !in back) return null
     return state.copy(
         expenses = state.expenses.filterNot { it.id in item.adjustments } + back.map { entry ->
             // A category deleted in the meantime moved its other records to Lainnya too.
             val known = entry.isTransfer || entry.linkedTransferId != null || entry.category in state.categories.forType(entry.type)
             if (known) entry else entry.copy(category = "Lainnya")
         },
+        debts = state.debts + listOfNotNull(item.debt),
         trash = state.trash - item,
     )
 }

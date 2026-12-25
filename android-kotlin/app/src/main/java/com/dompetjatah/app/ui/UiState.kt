@@ -25,7 +25,8 @@ enum class View(private val label: String, val icon: AppIcon) {
 
 /** The form a saved entry is edited in. The expense form has no second wallet or fee, so a transfer never opens there. */
 fun editSheet(entry: Entry): Sheet =
-    if (entry.type == TYPE_TRANSFER) Sheet.Transfer(editingId = entry.id)
+    if (entry.debtId != null) Sheet.DebtDetail(entry.debtId)
+    else if (entry.type == TYPE_TRANSFER) Sheet.Transfer(editingId = entry.id)
     else Sheet.TransactionEntry(editingId = entry.id, entryType = entry.type)
 
 /** Which sheet is open. Mirrors `ui.modalType` in the web app. */
@@ -44,6 +45,10 @@ sealed class Sheet {
     ) : Sheet()
 
     data class Transfer(val editingId: String? = null, val toWalletId: String? = null) : Sheet()
+    data object Debts : Sheet()
+    data class DebtDetail(val id: String) : Sheet()
+    data class DebtForm(val editingId: String? = null) : Sheet()
+    data class DebtPay(val id: String) : Sheet()
     data object Goals : Sheet()
     data class GoalDetail(val id: String) : Sheet()
     data class GoalForm(val editingId: String? = null) : Sheet()
@@ -96,6 +101,8 @@ sealed class ConfirmAction {
     data class RecordMissing(val walletId: String, val delta: Long) : ConfirmAction()
     data class DeleteBill(val id: String) : ConfirmAction()
     data class DeleteGoal(val id: String) : ConfirmAction()
+    data class DeleteDebt(val id: String) : ConfirmAction()
+    data class RemovePayment(val debtId: String, val paymentId: String) : ConfirmAction()
     data class DeleteCategory(val type: String, val name: String) : ConfirmAction()
     data object DeletePendingCaptures : ConfirmAction()
     data class RestoreBackup(val raw: String) : ConfirmAction()
@@ -137,6 +144,7 @@ data class UiState(
     val theme: String = "system",
     val font: String = "md",
     val pickDate: Boolean = true,
+    val debtInstalments: Boolean = false,
     val addTimeDraft: String = "12:00",
     val timePicker: Sheet.TimePicker? = null,
     val migrationFailed: String? = null,

@@ -17,6 +17,7 @@ import com.dompetjatah.app.domain.Bill
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.LoadResult
 import com.dompetjatah.app.domain.billNotice
+import com.dompetjatah.app.domain.dues
 import java.util.Calendar
 
 /**
@@ -27,7 +28,7 @@ import java.util.Calendar
 class BillReminder : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val bills = (DocumentStore(context).load() as? LoadResult.Loaded)?.state?.bills.orEmpty()
+        val bills = (DocumentStore(context).load() as? LoadResult.Loaded)?.state?.dues.orEmpty()
         // Only our own alarm has no action. A phone started after nine missed that alarm.
         val missed = intent.action == Intent.ACTION_BOOT_COMPLETED && Dates.now().get(Calendar.HOUR_OF_DAY) >= HOUR
         if (intent.action == null || missed) notify(context, bills)

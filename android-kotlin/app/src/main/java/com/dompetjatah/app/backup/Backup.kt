@@ -7,6 +7,7 @@ import com.dompetjatah.app.domain.Categories
 import com.dompetjatah.app.domain.DEFAULT_CATEGORIES
 import com.dompetjatah.app.domain.DEFAULT_INCOME_CATEGORIES_LIST
 import com.dompetjatah.app.domain.Dates
+import com.dompetjatah.app.domain.Debt
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Goal
 import com.dompetjatah.app.domain.Greeting
@@ -38,6 +39,7 @@ object Backup {
         val bills: List<Bill>,
         val trash: List<TrashItem>,
         val goals: List<Goal>,
+        val debts: List<Debt>,
         val categories: Categories,
         val notifications: NotificationSettings,
         val greeting: Greeting,
@@ -53,6 +55,7 @@ object Backup {
             bills = bills,
             trash = trash,
             goals = goals,
+            debts = debts,
             categories = categories,
             notifications = notifications,
             greeting = greeting,
@@ -78,6 +81,7 @@ object Backup {
         json.put("bills", JSONArray(state.bills.map { it.toJson() }))
         json.put("trash", JSONArray(state.trash.map { it.toJson() }))
         json.put("goals", JSONArray(state.goals.map { it.toJson() }))
+        json.put("debts", JSONArray(state.debts.map { it.toJson() }))
         json.put("categories", state.categories.toJson())
         json.put("notifications", state.notifications.toJson())
         json.put("greeting", state.greeting.toJson())
@@ -124,6 +128,7 @@ object Backup {
             bills = Bill.listFrom(data),
             trash = TrashItem.listFrom(data),
             goals = Goal.listFrom(data),
+            debts = Debt.listFrom(data),
             categories = Categories(
                 expense = if (!expenseCategories.isNullOrEmpty()) expenseCategories else DEFAULT_CATEGORIES,
                 income = if (!incomeCategories.isNullOrEmpty()) incomeCategories else DEFAULT_INCOME_CATEGORIES_LIST,
@@ -189,7 +194,7 @@ object Backup {
     }
 
     private val KNOWN_KEYS = setOf(
-        "app", "version", "createdAt", "wallets", "expenses", "bills", "trash", "goals", "categories",
+        "app", "version", "createdAt", "wallets", "expenses", "bills", "trash", "goals", "debts", "categories",
         "notifications", "greeting", "homeWalletId", "reportWalletId", "sidebarCollapsed",
     )
 

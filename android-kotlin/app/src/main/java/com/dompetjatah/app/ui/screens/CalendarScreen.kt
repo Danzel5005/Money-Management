@@ -31,7 +31,9 @@ import androidx.compose.ui.unit.dp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
+import com.dompetjatah.app.Language
 import com.dompetjatah.app.domain.addedAllowance
+import com.dompetjatah.app.domain.dues
 import com.dompetjatah.app.domain.freeBalance
 import com.dompetjatah.app.domain.setAside
 import com.dompetjatah.app.domain.getWalletDailyAllowance
@@ -143,7 +145,8 @@ fun CalendarScreen(
     }
 
     val selectedExpenses = (byDate[selectedKey] ?: emptyList()).sortedByDescending { it.timestamp ?: it.date }
-    val selectedBills = state.bills.filter { it.isDueOn(selectedKey) }
+    val dues = remember(state.bills, state.debts, Language.english) { state.dues }
+    val selectedBills = dues.filter { it.isDueOn(selectedKey) }
     val selectedCalendar = Dates.parseKey(selectedKey)
 
     Column(modifier.fillMaxWidth()) {
@@ -178,7 +181,7 @@ fun CalendarScreen(
                                 set(shownYear, shownMonth, day)
                             }
                             val status = statusOn(key, dayCalendar, entries)
-                            val bills = state.bills.filter { it.isDueOn(key) }
+                            val bills = dues.filter { it.isDueOn(key) }
                             val unpaid = bills.filterNot { it.isPaid(key) }
                             val inBalancePeriod = budget.remainingToday > 0 && key >= todayKey && key <= expectedEndKey
                             val description = when {
@@ -220,7 +223,7 @@ fun CalendarScreen(
                             LegendItem(t("Keluar jatah"), colors.inkOver)
                             LegendItem(t("Habis"), colors.inkEmpty)
                             LegendItem(t("Periode saldo bertahan"), Color(0xFF8AB698), outlined = true)
-                            if (state.bills.isNotEmpty()) {
+                            if (dues.isNotEmpty()) {
                                 LegendItem(t("Tagihan"), colors.ink)
                                 LegendItem(t("Tagihan lunas"), colors.ink, outlined = true)
                             }

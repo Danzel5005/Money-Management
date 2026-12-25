@@ -7,7 +7,13 @@ import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Bill
 import com.dompetjatah.app.domain.Categories
 import com.dompetjatah.app.domain.Dates
+import com.dompetjatah.app.domain.Debt
+import com.dompetjatah.app.domain.DebtPayment
 import com.dompetjatah.app.domain.Entry
+import com.dompetjatah.app.domain.payDebt
+import com.dompetjatah.app.domain.removePayment
+import com.dompetjatah.app.domain.saveDebt
+import com.dompetjatah.app.domain.trashDebt
 import com.dompetjatah.app.domain.Greeting
 import com.dompetjatah.app.domain.Goal
 import com.dompetjatah.app.domain.Leftover
@@ -369,6 +375,15 @@ class DocumentRepository(private val store: DocumentStore) {
             else state.goals + goal,
         )
     }
+
+    fun saveDebt(debt: Debt, walletId: String?, time: String): Boolean = mutate { saveDebt(it, debt, walletId, time) }
+
+    fun payDebt(debtId: String, payment: DebtPayment, walletId: String?, time: String): Boolean =
+        mutate { payDebt(it, debtId, payment, walletId, time) }
+
+    fun removePayment(debtId: String, paymentId: String): Boolean = mutate { removePayment(it, debtId, paymentId) }
+
+    fun trashDebt(id: String): Boolean = mutate { trashDebt(it, id, Dates.key(today())) }
 
     fun deleteGoal(id: String): Boolean = mutate { state -> state.copy(goals = state.goals.filterNot { it.id == id }) }
 

@@ -42,6 +42,10 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 - Laporan **membandingkan dengan periode sebelumnya** untuk jumlah hari yang sama, misalnya
   1–26 Desember dengan 1–26 November.
 
+- **Utang-piutang** lewat tombol +. Bisa dibayar bebas atau dicicil tetap (pilih di Atur),
+  dengan atau tanpa dompet. Tidak masuk Laporan dan tidak memotong jatah. Jatuh temponya
+  tampil di Kalender dan diingatkan.
+
 ### Berubah
 
 - Pengingat jatah harian punya kalimat baru yang lebih santai, dengan angkanya di bawah.

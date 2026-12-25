@@ -100,6 +100,7 @@ fun SettingsSheet(
     onLanguage: (String) -> Unit,
     onGlass: (String) -> Unit = {},
     onPickDate: () -> Unit = {},
+    onDebtInstalments: (Boolean) -> Unit = {},
     onPin: (PinTask) -> Unit = {},
     onFingerprint: () -> Unit = {},
     onLockMinutes: (Int) -> Unit = {},
@@ -260,6 +261,16 @@ fun SettingsSheet(
         SheetSection(t("Pencatatan")) {
             SwitchRow(t("Pilih tanggal transaksi"), ui.pickDate, onPickDate)
             SheetNote(t("Kalau mati, transaksi baru selalu tercatat di hari ini."))
+            Spacer(Modifier.height(Spacing.s3))
+            FieldLabel(t("Cara bayar utang baru"))
+            Spacer(Modifier.height(Spacing.s1))
+            SegmentedChoice(
+                options = listOf(SelectOption("free", t("Bebas")), SelectOption("fixed", t("Cicilan tetap"))),
+                selected = if (ui.debtInstalments) "fixed" else "free",
+                onSelect = { onDebtInstalments(it == "fixed") },
+            )
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote(t("Utang yang sudah dicatat tetap memakai cara lamanya."))
         }
 
         SheetSection(t("Kunci aplikasi")) {

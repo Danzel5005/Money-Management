@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.KIND_ADJUSTMENT
+import com.dompetjatah.app.domain.KIND_DEBT
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.TYPE_TRANSFER
@@ -148,12 +149,12 @@ fun ExpenseRow(
                 append(dateLabel)
                 if (timeLabel.isNotEmpty()) append(" \u00B7 $timeLabel")
                 append(" \u00B7 ${walletLabel(entry, wallets)}")
-                if (note != null && entry.isReported) append(" \u00B7 $note")
+                if (note != null && entry.kind != KIND_ADJUSTMENT) append(" \u00B7 $note")
             }
             Text(meta, style = typography.foot, color = colors.text3, maxLines = META_LINES, overflow = TextOverflow.Ellipsis)
         }
         if (!stacked) amount()
-        EditAffordance(if (entry.isReported) t("Ubah transaksi") else t("Hapus penyesuaian saldo")) { onEdit(entry.id) }
+        EditAffordance(if (entry.kind != KIND_ADJUSTMENT) t("Ubah transaksi") else t("Hapus penyesuaian saldo")) { onEdit(entry.id) }
     }
     }
 }
@@ -166,13 +167,14 @@ private const val META_LINES = 3
 fun entryTitle(entry: Entry): String = when {
     entry.isTransfer -> "Transfer"
     entry.kind == KIND_ADJUSTMENT -> t("Penyesuaian saldo")
+    entry.kind == KIND_DEBT -> t("Utang-piutang")
     else -> categoryLabel(entry.category ?: "Lainnya")
 }
 
 /** The wallet of a record, or both sides of a transfer. */
 fun walletLabel(entry: Entry, wallets: List<Wallet>): String {
     fun name(id: String?) = wallets.firstOrNull { it.id == id }?.name ?: DELETED_WALLET
-    return if (entry.isTransfer) "${name(entry.fromWalletId)} \u2192 ${name(entry.toWalletId)}" else name(entry.walletId)
+    return if (entry.isTransfer) "${name(entry.fromWalletId)} \u2192 ${name(entry.toWalletId)}" else if (entry.walletId == null) t("Tanpa dompet") else name(entry.walletId)
 }
 
 val DELETED_WALLET get() = t("Dompet dihapus")
