@@ -31,6 +31,7 @@ reads and what makes "read failed" distinguishable from "fresh install".
   "wallets": [ Wallet ],
   "expenses": [ Entry ],
   "bills": [ Bill ],           // Kotlin 2.2.0 and later; absent means none
+  "trash": [ TrashItem ],      // 2.3.0 and later; absent means empty
   "categories": { "expense": [String], "income": [String], "specialExpense": [String] },
   "notifications": { "enabled": Boolean, "times": ["HH:mm"] },
   "greeting": { "header": String, "footer": String },
@@ -76,7 +77,7 @@ and `startDate` — the same fields the web build wrote.
 | `timestamp` | String (`YYYY-MM-DDTHH:mm:00`) | all | Sort key; never parsed for display. |
 | `linkedTransferId` | String? | the auto-created fee | Ties the fee to its transfer. |
 | `createdAt` | String? (ISO instant) | transfer | |
-| `kind` | String? | expense, income | 2.3.0. Absent on an ordinary record. `"bill"`: paid through **Bayar**; it changes the balance and the reports but not the daily allowance. |
+| `kind` | String? | expense, income | 2.3.0. Absent on an ordinary record. `"bill"`: paid through **Bayar**; it changes the balance and the reports but not the daily allowance. `"adjustment"`: a balance correction; it changes only the balance. |
 
 `kind` never replaces `type`: an unknown `type` reads as an expense, so a new one
 would turn income into spending in an older build. 2.2.0 keeps `kind` as an unknown
@@ -101,6 +102,17 @@ deleting that Entry leaves the bill paid, and the other way round.
 
 The Kotlin 2.1.0 build does not know `bills` but keeps the key. The Capacitor build
 drops it: a backup exported there has no bills.
+
+### TrashItem
+
+| Field | Type | Rule |
+|---|---|---|
+| `id` | String | Id of the deleted entry. |
+| `deletedAt` | String (`YYYY-MM-DD`) | Gone for good 30 days later, checked when the app opens. |
+| `entries` | [Entry] | The entry; for a transfer also its admin fee. Never counted anywhere. |
+| `adjustments` | [String] | Ids of the adjustment entries left in its place by "saldo tetap". Restoring removes them. |
+
+2.2.0 and 2.1.0 keep `trash` untouched but cannot show it.
 
 ### Categories
 
@@ -168,6 +180,7 @@ raw bytes are never overwritten by the failure path.
   "wallets": [ … ],
   "expenses": [ … ],
   "bills": [ … ],
+  "trash": [ … ],
   "categories": { … },
   "notifications": { … },
   "greeting": { … },

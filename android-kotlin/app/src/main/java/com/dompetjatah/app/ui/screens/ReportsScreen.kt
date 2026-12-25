@@ -95,8 +95,8 @@ fun ReportsScreen(
             ids.contains(entry.walletId)
         }
     }
-    val expenseEntries = allEntries.filter { it.type == TYPE_EXPENSE }
-    val incomeEntries = allEntries.filter { it.type == TYPE_INCOME }
+    val expenseEntries = allEntries.filter { it.type == TYPE_EXPENSE && it.isReported }
+    val incomeEntries = allEntries.filter { it.type == TYPE_INCOME && it.isReported }
 
     val periodStart = Calendar.getInstance().apply {
         clear()
@@ -156,8 +156,8 @@ fun ReportsScreen(
 
     val visible = allEntries.filter { entry ->
         ui.reportType == "all" ||
-            (ui.reportType == "income" && entry.type == TYPE_INCOME) ||
-            (ui.reportType == "expense" && entry.type == TYPE_EXPENSE) ||
+            (ui.reportType == "income" && entry.type == TYPE_INCOME && entry.isReported) ||
+            (ui.reportType == "expense" && entry.type == TYPE_EXPENSE && entry.isReported) ||
             (ui.reportType == "transfer" && entry.type == TYPE_TRANSFER)
     }.sortedByDescending { it.timestamp ?: it.date }
     val shown = visible.take(ui.listLimit)

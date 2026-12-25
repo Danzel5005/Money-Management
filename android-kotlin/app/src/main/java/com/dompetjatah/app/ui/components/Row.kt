@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
+import com.dompetjatah.app.domain.KIND_ADJUSTMENT
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.TYPE_TRANSFER
@@ -93,8 +94,6 @@ fun ExpenseRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
     ) {
         if (entry.type == TYPE_TRANSFER) {
-            val from = wallets.firstOrNull { it.id == entry.fromWalletId }?.name ?: DELETED_WALLET
-            val to = wallets.firstOrNull { it.id == entry.toWalletId }?.name ?: DELETED_WALLET
             MarkCell(
                 label = null,
                 icon = AppIcon.Swap,
@@ -104,7 +103,7 @@ fun ExpenseRow(
             )
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "$from \u2192 $to",
+                    text = walletLabel(entry, wallets),
                     style = typography.body,
                     fontWeight = FontWeight.Medium,
                     color = colors.ink,
@@ -126,10 +125,9 @@ fun ExpenseRow(
             return@Row
         }
 
-        val walletName = wallets.firstOrNull { it.id == entry.walletId }?.name ?: t("Dompet")
         val category = entry.category ?: "Lainnya"
         MarkCell(
-            label = categoryLabel(category).take(1).uppercase(),
+            label = entryTitle(entry).take(1).uppercase(),
             icon = null,
             ink = categoryInk(category),
             background = categoryTint(category),
@@ -137,7 +135,7 @@ fun ExpenseRow(
         )
         Column(Modifier.weight(1f)) {
             Text(
-                text = categoryLabel(category),
+                text = entryTitle(entry),
                 style = typography.body,
                 fontWeight = FontWeight.Medium,
                 color = colors.ink,
@@ -149,13 +147,13 @@ fun ExpenseRow(
             val meta = buildString {
                 append(dateLabel)
                 if (timeLabel.isNotEmpty()) append(" \u00B7 $timeLabel")
-                append(" \u00B7 $walletName")
-                if (note != null) append(" \u00B7 $note")
+                append(" \u00B7 ${walletLabel(entry, wallets)}")
+                if (note != null && entry.isReported) append(" \u00B7 $note")
             }
             Text(meta, style = typography.foot, color = colors.text3, maxLines = META_LINES, overflow = TextOverflow.Ellipsis)
         }
         if (!stacked) amount()
-        EditAffordance(t("Ubah transaksi")) { onEdit(entry.id) }
+        EditAffordance(if (entry.isReported) t("Ubah transaksi") else t("Hapus penyesuaian saldo")) { onEdit(entry.id) }
     }
     }
 }
@@ -164,6 +162,19 @@ fun ExpenseRow(
 private const val META_LINES = 3
 
 /** The other side of a transfer whose wallet is gone; the transfer itself is kept. */
+/** What a record is called in a list. */
+fun entryTitle(entry: Entry): String = when {
+    entry.isTransfer -> "Transfer"
+    entry.kind == KIND_ADJUSTMENT -> t("Penyesuaian saldo")
+    else -> categoryLabel(entry.category ?: "Lainnya")
+}
+
+/** The wallet of a record, or both sides of a transfer. */
+fun walletLabel(entry: Entry, wallets: List<Wallet>): String {
+    fun name(id: String?) = wallets.firstOrNull { it.id == id }?.name ?: DELETED_WALLET
+    return if (entry.isTransfer) "${name(entry.fromWalletId)} \u2192 ${name(entry.toWalletId)}" else name(entry.walletId)
+}
+
 val DELETED_WALLET get() = t("Dompet dihapus")
 
 /** Below this row width (at 1x font) the amount gets its own line. */

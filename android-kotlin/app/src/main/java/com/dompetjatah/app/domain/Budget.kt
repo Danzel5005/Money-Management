@@ -275,8 +275,8 @@ fun calculateWalletsBudget(
         }
         val incomes = transactions.filter { it.type == TYPE_INCOME }
         val outgoings = transactions.filter { it.type == TYPE_EXPENSE }
-        val totalIncome = incomes.sumOf { it.amount }
-        val totalSpent = outgoings.sumOf { it.amount }
+        val totalIncome = incomes.filter { it.isReported }.sumOf { it.amount }
+        val totalSpent = outgoings.filter { it.isReported }.sumOf { it.amount }
         val balance = getWalletBalance(wallet, expenses)
         val dailyAllowance = getWalletDailyAllowance(wallet, date)
         val spentToday = outgoings
@@ -304,8 +304,8 @@ fun calculateWalletsBudget(
     val spentToday = expenses
         .filter { it.date == todayKey && it.usesAllowance(specialExpenseCategories) }
         .sumOf { it.amount }
-    val totalSpent = expenses.filter { it.type == TYPE_EXPENSE }.sumOf { it.amount }
-    val totalIncome = expenses.filter { it.type == TYPE_INCOME }.sumOf { it.amount }
+    val totalSpent = expenses.filter { it.type == TYPE_EXPENSE && it.isReported }.sumOf { it.amount }
+    val totalIncome = expenses.filter { it.type == TYPE_INCOME && it.isReported }.sumOf { it.amount }
     // Gabungan = sisa hari Dompet 1 + Dompet 2 + ... (bukan saldo total dibagi jatah total),
     // supaya angkanya sama dengan yang tampil di kartu tiap dompet.
     val remainingDays = walletBudgets.sumOf { it.remainingDays }

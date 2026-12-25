@@ -130,7 +130,7 @@ fun CalendarScreen(
     )
 
     val byDate = remember(state.expenses) {
-        state.expenses.filter { it.type == TYPE_EXPENSE }.groupBy { it.date }
+        state.expenses.filter { it.type == TYPE_EXPENSE && it.isReported }.groupBy { it.date }
     }
 
     val selectedExpenses = (byDate[selectedKey] ?: emptyList()).sortedByDescending { it.timestamp ?: it.date }

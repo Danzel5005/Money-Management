@@ -87,6 +87,7 @@ fun SettingsSheet(
     onResetTimes: () -> Unit,
     onRequestNotifications: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenTrash: () -> Unit,
     onReportBug: () -> Unit,
     onCalendarReminder: () -> Unit,
     onOpenAutoCaptureSettings: () -> Unit,
@@ -344,6 +345,12 @@ fun SettingsSheet(
             )
         }
 
+        SheetSection(t("Tempat sampah")) {
+            SettingsActionButton(t("Buka tempat sampah"), onOpenTrash, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote(t("{0} transaksi bisa dipulihkan.", state.trash.size))
+        }
+
         // --- Calendar -----------------------------------------------------
         SheetSection(t("Kalender")) {
             SettingsActionButton(
@@ -431,6 +438,7 @@ fun WalletFormSheet(
     sheet: Sheet.WalletForm,
     onDismiss: () -> Unit,
     onSave: (name: String, amount: Long, dailyAllowance: Long?) -> Boolean,
+    onReconcile: (String) -> Unit,
 ) {
     val colors = AppTheme.colors
     val wallet = sheet.editingId?.let { id -> ui.wallets.firstOrNull { it.id == id } }
@@ -454,6 +462,12 @@ fun WalletFormSheet(
         FieldLabel(t("Jatah harian"), optional = t("(opsional)"))
         Spacer(Modifier.height(Spacing.s1))
         MoneyField(allowance, { allowance = Money.formatInput(it); error = "" }, placeholder = "100.000", label = t("Jatah harian, opsional"))
+        if (wallet != null) {
+            Spacer(Modifier.height(Spacing.s3))
+            SettingsActionButton(t("Cocokkan saldo"), { onReconcile(wallet.id) }, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote(t("Pakai ini kalau saldo di aplikasi berbeda dengan saldo sebenarnya. Saldo awal tidak perlu diubah."))
+        }
         Spacer(Modifier.height(Spacing.s2))
         FormError(error)
         Spacer(Modifier.height(Spacing.s3))

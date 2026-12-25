@@ -38,6 +38,7 @@ object Normalise {
                 wallets = wallets,
                 expenses = expenses,
                 bills = Bill.listFrom(saved),
+                trash = TrashItem.listFrom(saved),
                 categories = migrateCategories(saved, fallbackFromArray = true),
                 notifications = saved.optJSONObject("notifications")?.let { NotificationSettings.fromJson(it) }
                     ?: NotificationSettings(),
@@ -136,7 +137,7 @@ object Normalise {
     }
 
     private val KNOWN_STATE_KEYS = setOf(
-        "wallets", "expenses", "bills", "categories", "notifications", "greeting",
+        "wallets", "expenses", "bills", "trash", "categories", "notifications", "greeting",
         "homeWalletId", "reportWalletId", "sidebarCollapsed", "selectedDate",
     )
 }

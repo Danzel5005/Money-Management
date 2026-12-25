@@ -10,6 +10,7 @@ import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Greeting
 import com.dompetjatah.app.domain.NotificationSettings
+import com.dompetjatah.app.domain.TrashItem
 import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.extras
 import com.dompetjatah.app.domain.newId
@@ -34,6 +35,7 @@ object Backup {
         val wallets: List<Wallet>,
         val expenses: List<Entry>,
         val bills: List<Bill>,
+        val trash: List<TrashItem>,
         val categories: Categories,
         val notifications: NotificationSettings,
         val greeting: Greeting,
@@ -47,6 +49,7 @@ object Backup {
             wallets = wallets,
             expenses = expenses,
             bills = bills,
+            trash = trash,
             categories = categories,
             notifications = notifications,
             greeting = greeting,
@@ -70,6 +73,7 @@ object Backup {
         json.put("wallets", JSONArray(state.wallets.map { it.toJson() }))
         json.put("expenses", JSONArray(state.expenses.map { it.toJson() }))
         json.put("bills", JSONArray(state.bills.map { it.toJson() }))
+        json.put("trash", JSONArray(state.trash.map { it.toJson() }))
         json.put("categories", state.categories.toJson())
         json.put("notifications", state.notifications.toJson())
         json.put("greeting", state.greeting.toJson())
@@ -114,6 +118,7 @@ object Backup {
             wallets = walletsArray.toObjectListSafe().map { Wallet.fromJson(it) },
             expenses = expensesArray.toObjectListSafe().map { Entry.fromJson(it) },
             bills = Bill.listFrom(data),
+            trash = TrashItem.listFrom(data),
             categories = Categories(
                 expense = if (!expenseCategories.isNullOrEmpty()) expenseCategories else DEFAULT_CATEGORIES,
                 income = if (!incomeCategories.isNullOrEmpty()) incomeCategories else DEFAULT_INCOME_CATEGORIES_LIST,
@@ -179,7 +184,7 @@ object Backup {
     }
 
     private val KNOWN_KEYS = setOf(
-        "app", "version", "createdAt", "wallets", "expenses", "bills", "categories",
+        "app", "version", "createdAt", "wallets", "expenses", "bills", "trash", "categories",
         "notifications", "greeting", "homeWalletId", "reportWalletId", "sidebarCollapsed",
     )
 

@@ -9,6 +9,14 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 - Bahasa Inggris. Pilih di **Atur > Tampilan > Bahasa**. Pengingat, widget, dan PDF ikut
   berganti. Bawaannya tetap Indonesia, dan catatanmu tidak berubah.
 
+- Menghapus transaksi sekarang punya dua pilihan: **kembalikan saldo** atau **saldo tetap**.
+  "Saldo tetap" meninggalkan baris Penyesuaian saldo yang tidak masuk Laporan. Berguna
+  untuk membuang catatan koreksi yang membuat pengeluaranmu terlihat terlalu besar.
+- **Tempat sampah** di Atur. Transaksi yang dihapus bisa dibatalkan langsung, atau
+  dipulihkan sampai 30 hari.
+- **Cocokkan saldo** di Ubah dompet, untuk menyamakan saldo aplikasi dengan saldo
+  sebenarnya tanpa menambah pengeluaran.
+
 ### Berubah
 
 - Tagihan punya isian **Dibayar dari**. Kalau diisi, tagihan bulan ini yang belum lunas
@@ -21,6 +29,7 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
 ### Diperbaiki
 
+- Tombol **Urungkan** setelah mengubah transfer lama tidak lagi menghapus transfer itu.
 - "Cukup N hari lagi" tidak lagi turun sehari kalau belanjamu masih sesuai jatah. Yang
   disisihkan sekarang hanya sisa jatah hari ini, bukan jatah penuh.
 

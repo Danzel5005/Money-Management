@@ -71,11 +71,11 @@ fun HomeScreen(
     val budget = ui.budget ?: return
     val allWallets = budget.wallets
     val recentExpenses = state.expenses
-        .filter { it.type == TYPE_EXPENSE }
+        .filter { it.type == TYPE_EXPENSE && it.isReported }
         .sortedByDescending { it.timestamp ?: it.date }
         .take(4)
     val recentIncome = state.expenses
-        .filter { it.type == TYPE_INCOME }
+        .filter { it.type == TYPE_INCOME && it.isReported }
         .sortedByDescending { it.timestamp ?: it.date }
         .take(4)
     // Of everything that ever came in, the part that has not been spent.

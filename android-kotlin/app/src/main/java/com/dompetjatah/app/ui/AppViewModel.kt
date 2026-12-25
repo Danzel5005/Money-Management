@@ -37,7 +37,14 @@ import com.dompetjatah.app.domain.TYPE_TRANSFER
 import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.buildNotificationSnapshot
 import com.dompetjatah.app.domain.budget
+import com.dompetjatah.app.domain.BalanceChange
+import com.dompetjatah.app.domain.KIND_ADJUSTMENT
 import com.dompetjatah.app.domain.KIND_BILL
+import com.dompetjatah.app.domain.TRASH_DAYS
+import com.dompetjatah.app.domain.adjustment
+import com.dompetjatah.app.domain.balanceChanges
+import com.dompetjatah.app.domain.restoreEntry
+import com.dompetjatah.app.domain.trashEntry
 import com.dompetjatah.app.domain.getTransferBalances
 import com.dompetjatah.app.domain.getWalletBalance
 import com.dompetjatah.app.domain.newId
@@ -135,6 +142,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun publishReady() {
+        repository.purgeTrash()
         val state = repository.current()
         _ui.update {
             it.copy(
@@ -252,10 +260,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val key = Dates.key(Dates.now())
         if (key == lastDayKey && _ui.value.todayKey == key) return
         lastDayKey = key
+        repository.purgeTrash()
         _ui.update {
             it.copy(
+                state = repository.current(),
                 todayKey = key,
-                budget = budgetOf(it.state),
+                budget = budgetOf(repository.current()),
                 calendarYear = Dates.now().get(Calendar.YEAR),
                 calendarMonth = Dates.now().get(Calendar.MONTH),
             )
@@ -388,7 +398,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Every row on every page edits through here; a transfer has its own form. */
     fun openEditEntry(id: String) {
         val entry = _ui.value.expenses.firstOrNull { it.id == id } ?: return
-        openOnTop(editSheet(entry))
+        if (entry.kind == KIND_ADJUSTMENT) confirmDelete(id) else openOnTop(editSheet(entry))
     }
 
     fun openTransfer(editingId: String? = null) = openSheet(Sheet.Transfer(editingId))
@@ -404,9 +414,94 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         confirmLabel: String,
         danger: Boolean,
         action: ConfirmAction,
+        otherLabel: String? = null,
+        otherAction: ConfirmAction? = null,
+        onTop: Boolean = false,
     ) {
-        openSheet(Sheet.Confirmation(title, message, confirmLabel, danger, action))
+        val sheet = Sheet.Confirmation(title, message, confirmLabel, danger, action, otherLabel, otherAction)
+        if (onTop) openOnTop(sheet) else openSheet(sheet)
     }
+
+    // -----------------------------------------------------------------------
+    // Deleting, the trash and balance corrections
+    // -----------------------------------------------------------------------
+
+    /** Shows what both answers do to the balance before anything goes. */
+    fun confirmDelete(id: String) {
+        val state = _ui.value.state
+        val entry = state.expenses.firstOrNull { it.id == id } ?: return
+        val after = trashEntry(state, id, keepBalance = false, _ui.value.todayKey) ?: return
+        val changes = balanceChanges(state, after)
+        val correction = entry.kind == KIND_ADJUSTMENT
+        confirm(
+            title = when {
+                correction -> t("Hapus penyesuaian saldo?")
+                entry.isTransfer -> t("Hapus transfer?")
+                else -> t("Hapus transaksi?")
+            },
+            message = listOfNotNull(
+                t("Saldo dikembalikan: {0}.", describe(changes)),
+                t("Saldo tetap: angkanya tidak berubah, dan ada baris Penyesuaian saldo yang tidak masuk Laporan.").takeUnless { correction },
+                minusWarning(changes),
+                t("Bisa dipulihkan dari Tempat sampah selama {0} hari.", TRASH_DAYS),
+            ).joinToString("\n\n"),
+            confirmLabel = t("Hapus, kembalikan saldo"),
+            danger = true,
+            action = ConfirmAction.DeleteEntry(id, keepBalance = false),
+            otherLabel = if (correction) null else t("Hapus, saldo tetap"),
+            otherAction = ConfirmAction.DeleteEntry(id, keepBalance = true),
+        )
+    }
+
+    fun confirmRestore(id: String) {
+        val state = _ui.value.state
+        val after = restoreEntry(state, id)
+        if (after == null) {
+            toast(t("Tidak bisa dipulihkan karena dompetnya sudah dihapus."))
+            return
+        }
+        val changes = balanceChanges(state, after)
+        confirm(
+            title = t("Pulihkan transaksi?"),
+            message = listOfNotNull(
+                if (changes.isEmpty()) t("Saldo tidak berubah.") else t("Saldo sesudahnya: {0}.", describe(changes)),
+                minusWarning(changes),
+            ).joinToString("\n\n"),
+            confirmLabel = t("Pulihkan"),
+            danger = false,
+            action = ConfirmAction.RestoreEntry(id),
+            onTop = true,
+        )
+    }
+
+    fun confirmDeleteForever(id: String?) = confirm(
+        title = if (id == null) t("Kosongkan tempat sampah?") else t("Hapus permanen?"),
+        message = t("Tidak bisa dibatalkan setelah dihapus."),
+        confirmLabel = t("Hapus permanen"),
+        danger = true,
+        action = ConfirmAction.DeleteForever(id),
+        onTop = true,
+    )
+
+    /** A difference is usually a forgotten record, so that question always comes first. */
+    fun confirmAdjust(walletId: String, delta: Long) = confirm(
+        title = t("Mungkin ada yang lupa dicatat?"),
+        message = t(
+            "Selisihnya {0}. Kalau kamu ingat asalnya, catat saja sebagai transaksi supaya Laporan tetap benar. Penyesuaian hanya mengubah saldo.",
+            Money.formatRupiah(delta),
+        ),
+        confirmLabel = t("Catat transaksi"),
+        danger = false,
+        action = ConfirmAction.RecordMissing(walletId, delta),
+        otherLabel = t("Tetap cocokkan"),
+        otherAction = ConfirmAction.Adjust(walletId, delta),
+    )
+
+    private fun describe(changes: List<BalanceChange>): String =
+        changes.joinToString { "${it.wallet} ${Money.rupiah(it.before)} \u2192 ${Money.rupiah(it.after)}" }.ifEmpty { t("tidak ada saldo yang berubah") }
+
+    private fun minusWarning(changes: List<BalanceChange>): String? =
+        changes.filter { it.after < 0 }.takeIf { it.isNotEmpty() }?.let { t("Saldo {0} jadi minus.", it.joinToString { change -> change.wallet }) }
 
     // -----------------------------------------------------------------------
     // Toasts
@@ -426,6 +521,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         dismissToast()
         when (action) {
             is UndoAction.Transfer -> undoLastTransfer(action.transferId)
+            is UndoAction.Delete -> restoreEntry(action.id)
             is UndoAction.CaptureAccept -> AutoCaptureActions.undoAccept(this, action)
             is UndoAction.CaptureIgnore -> AutoCaptureActions.undoIgnore(this, action)
         }
@@ -645,8 +741,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             ).withTopClosed()
         }
         syncNotifications()
-        toast(t("Transfer tersimpan"), UndoAction.Transfer(transfer.id))
+        // Undo removes the transfer, which is only right for one that was just made.
+        toast(t("Transfer tersimpan"), if (previous == null) UndoAction.Transfer(transfer.id) else null)
         return null
+    }
+
+    private fun restoreEntry(id: String) {
+        val restored = repository.restoreFromTrash(id)
+        publishState()
+        syncNotifications()
+        toast(if (restored) t("Transaksi dikembalikan.") else t("Tidak dapat membatalkan tindakan."))
     }
 
     fun undoLastTransfer(transferId: String) {
@@ -658,15 +762,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun runConfirmation(action: ConfirmAction) {
         when (action) {
-            is ConfirmAction.DeleteExpense -> {
-                repository.deleteExpense(action.id)
-                _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
-                toast(t("Transaksi dihapus."))
+            is ConfirmAction.DeleteEntry -> {
+                if (repository.trash(action.id, action.keepBalance)) {
+                    toast(t("Transaksi dihapus."), UndoAction.Delete(action.id))
+                } else {
+                    toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
+                }
+                publishState()
             }
-            is ConfirmAction.DeleteTransfer -> {
-                repository.deleteTransfer(action.id)
-                _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
-                toast(t("Transfer dan biaya admin dihapus."))
+            is ConfirmAction.RestoreEntry -> restoreEntry(action.id)
+            is ConfirmAction.DeleteForever -> {
+                val deleted = repository.deleteFromTrash(action.id)
+                toast(if (deleted) t("Dihapus permanen.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+                publishState()
+            }
+            is ConfirmAction.Adjust -> {
+                val now = Dates.now()
+                val saved = repository.addExpense(
+                    adjustment(action.walletId, action.delta, Dates.key(now), Dates.currentTimeKey()),
+                )
+                toast(if (saved) t("Saldo dicocokkan.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+                publishState()
+            }
+            is ConfirmAction.RecordMissing -> {
+                openSheet(
+                    Sheet.TransactionEntry(
+                        entryType = if (action.delta > 0) TYPE_INCOME else TYPE_EXPENSE,
+                        prefillAmount = kotlin.math.abs(action.delta),
+                        prefillWalletId = action.walletId,
+                    ),
+                )
+                return
             }
             is ConfirmAction.DeleteBill -> {
                 val deleted = repository.deleteBill(action.id)
@@ -953,7 +1079,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val range = reportRangeKeys(ui)
         val walletFilter = ui.state.reportWalletId.takeIf { it != "all" }
         val entries = ui.expenses.filter { entry ->
-            entry.date >= range.first && entry.date <= range.second && (
+            entry.isReported && entry.date >= range.first && entry.date <= range.second && (
                 walletFilter == null ||
                     if (entry.type == TYPE_TRANSFER) {
                         entry.fromWalletId == walletFilter || entry.toWalletId == walletFilter

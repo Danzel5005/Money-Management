@@ -59,12 +59,17 @@ sealed class Sheet {
     data object AutoCaptureSettings : Sheet()
     data object ParserTest : Sheet()
     data object BugReport : Sheet()
+    data object Trash : Sheet()
+    data class Reconcile(val walletId: String) : Sheet()
     data class Confirmation(
         val title: String,
         val message: String,
         val confirmLabel: String,
         val danger: Boolean,
         val action: ConfirmAction,
+        /** A second way to go ahead, under the first. */
+        val otherLabel: String? = null,
+        val otherAction: ConfirmAction? = null,
     ) : Sheet()
 
     /** "Lihat semua" from Beranda: every entry of one type. */
@@ -73,8 +78,15 @@ sealed class Sheet {
 }
 
 sealed class ConfirmAction {
-    data class DeleteExpense(val id: String) : ConfirmAction()
-    data class DeleteTransfer(val id: String) : ConfirmAction()
+    data class DeleteEntry(val id: String, val keepBalance: Boolean) : ConfirmAction()
+    data class RestoreEntry(val id: String) : ConfirmAction()
+
+    /** Null empties the trash. */
+    data class DeleteForever(val id: String?) : ConfirmAction()
+    data class Adjust(val walletId: String, val delta: Long) : ConfirmAction()
+
+    /** The other answer to a difference: record what was forgotten. */
+    data class RecordMissing(val walletId: String, val delta: Long) : ConfirmAction()
     data class DeleteBill(val id: String) : ConfirmAction()
     data class DeleteCategory(val type: String, val name: String) : ConfirmAction()
     data object DeletePendingCaptures : ConfirmAction()
@@ -136,6 +148,7 @@ fun UiState.withTopClosed(): UiState =
 /** Undo target attached to a toast; mirrors the web's `ui.undoAction`. */
 sealed class UndoAction {
     data class Transfer(val transferId: String) : UndoAction()
+    data class Delete(val id: String) : UndoAction()
     data class CaptureAccept(val captureId: String, val expenseId: String) : UndoAction()
     data class CaptureIgnore(val captureId: String) : UndoAction()
 }

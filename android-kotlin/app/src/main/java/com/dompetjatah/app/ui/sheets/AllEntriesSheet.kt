@@ -54,7 +54,7 @@ fun AllEntriesSheet(
     // A wallet deleted while this was open falls back to every wallet.
     val activeWallet = walletId.takeIf { id -> ui.wallets.any { it.id == id } } ?: "all"
     val all = ui.expenses
-        .filter { it.type == type && (activeWallet == "all" || it.walletId == activeWallet) }
+        .filter { it.type == type && it.isReported && (activeWallet == "all" || it.walletId == activeWallet) }
         .sortedByDescending { it.timestamp ?: it.date }
     val shown = all.take(limit)
 

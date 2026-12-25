@@ -60,11 +60,13 @@ import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.AutoCaptureUi
 import com.dompetjatah.app.ui.CAPTURE_PROVIDERS
 import com.dompetjatah.app.ui.CaptureActivityRow
+import com.dompetjatah.app.ui.ConfirmAction
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.Sheet
 import com.dompetjatah.app.ui.components.AppTextField
 import com.dompetjatah.app.ui.components.DangerButton
 import com.dompetjatah.app.ui.components.FieldLabel
+import com.dompetjatah.app.ui.components.Hairline
 import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.components.SettingsActionButton
@@ -84,7 +86,7 @@ import kotlinx.coroutines.flow.filter
  * Title, message, a grouped destructive/primary action, then Cancel apart.
  */
 @Composable
-fun ConfirmationSheet(sheet: Sheet.Confirmation, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun ConfirmationSheet(sheet: Sheet.Confirmation, onDismiss: () -> Unit, onConfirm: (ConfirmAction) -> Unit) {
     val colors = AppTheme.colors
     val haptic = rememberHaptic()
     SheetScaffold(sheet.title, onDismiss = onDismiss) {
@@ -107,7 +109,14 @@ fun ConfirmationSheet(sheet: Sheet.Confirmation, onDismiss: () -> Unit, onConfir
                 bold = true,
             ) {
                 haptic.performHapticFeedback(Haptic.confirm)
-                onConfirm()
+                onConfirm(sheet.action)
+            }
+            if (sheet.otherLabel != null && sheet.otherAction != null) {
+                Hairline()
+                ActionSheetButton(sheet.otherLabel, ink = if (sheet.danger) colors.red else colors.green, bold = false) {
+                    haptic.performHapticFeedback(Haptic.confirm)
+                    onConfirm(sheet.otherAction)
+                }
             }
         }
         Spacer(Modifier.height(Spacing.s2))

@@ -101,7 +101,9 @@ import com.dompetjatah.app.ui.sheets.GreetingSheet
 import com.dompetjatah.app.ui.sheets.SettingsSheet
 import com.dompetjatah.app.ui.sheets.TransactionChoiceSheet
 import com.dompetjatah.app.ui.sheets.TransactionEntrySheet
+import com.dompetjatah.app.ui.sheets.ReconcileSheet
 import com.dompetjatah.app.ui.sheets.TransferSheet
+import com.dompetjatah.app.ui.sheets.TrashSheet
 import com.dompetjatah.app.ui.sheets.UpdateBanner
 import com.dompetjatah.app.ui.sheets.WalletFormSheet
 import com.dompetjatah.app.ui.theme.AppTheme
@@ -760,13 +762,7 @@ private fun SheetContent(
                 )
             },
             onDelete = { id ->
-                viewModel.confirm(
-                    title = t("Hapus transaksi?"),
-                    message = t("Transaksi ini akan dihapus permanen."),
-                    confirmLabel = t("Hapus"),
-                    danger = true,
-                    action = ConfirmAction.DeleteExpense(id),
-                )
+                viewModel.confirmDelete(id)
             },
         )
         is Sheet.BillForm -> BillFormSheet(
@@ -811,13 +807,7 @@ private fun SheetContent(
                 )
             },
             onDelete = { id ->
-                viewModel.confirm(
-                    title = t("Hapus transfer?"),
-                    message = t("Saldo dompet kembali seperti sebelum transfer, dan biaya adminnya ikut dihapus."),
-                    confirmLabel = t("Hapus"),
-                    danger = true,
-                    action = ConfirmAction.DeleteTransfer(id),
-                )
+                viewModel.confirmDelete(id)
             },
             onAddWallet = { viewModel.openSheet(Sheet.WalletForm()) },
         )
@@ -834,6 +824,7 @@ private fun SheetContent(
             onResetTimes = viewModel::resetNotificationTimes,
             onRequestNotifications = { viewModel.requestNotificationPermission(requestPermission) },
             onOpenBackup = { viewModel.openSheet(Sheet.Backup) },
+            onOpenTrash = { viewModel.openSheet(Sheet.Trash) },
             onReportBug = { viewModel.openSheet(Sheet.BugReport) },
             onCalendarReminder = viewModel::createCalendarReminder,
             onOpenAutoCaptureSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
@@ -859,6 +850,7 @@ private fun SheetContent(
             sheet = sheet,
             onDismiss = viewModel::closeSheet,
             onSave = { name, amount, allowance -> viewModel.saveWallet(sheet.editingId, name, amount, allowance) },
+            onReconcile = { viewModel.openSheet(Sheet.Reconcile(it)) },
         )
         is Sheet.BugReport -> BugReportSheet(
             device = viewModel.bugReportDevice,
@@ -944,11 +936,21 @@ private fun SheetContent(
             onDismiss = viewModel::closeSheet,
             onEdit = viewModel::openEditEntry,
         )
+        is Sheet.Trash -> TrashSheet(
+            ui = ui,
+            onDismiss = { viewModel.openSheet(Sheet.Wallets) },
+            onRestore = viewModel::confirmRestore,
+            onDelete = viewModel::confirmDeleteForever,
+        )
+        is Sheet.Reconcile -> ReconcileSheet(
+            ui = ui,
+            sheet = sheet,
+            onDismiss = viewModel::closeSheet,
+            onSubmit = { viewModel.confirmAdjust(sheet.walletId, it) },
+        )
         is Sheet.ParserTest -> Unit
         // A picker is a sub-state of Atur and renders inside that sheet.
         is Sheet.TimePicker -> Unit
-        is Sheet.Confirmation -> ConfirmationSheet(sheet, onDismiss = viewModel::closeSheet) {
-            viewModel.runConfirmation(sheet.action)
-        }
+        is Sheet.Confirmation -> ConfirmationSheet(sheet, onDismiss = viewModel::closeSheet, onConfirm = viewModel::runConfirmation)
     }
 }

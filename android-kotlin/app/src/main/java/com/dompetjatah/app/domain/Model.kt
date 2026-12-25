@@ -31,6 +31,9 @@ const val TYPE_TRANSFER = "transfer"
  */
 const val KIND_BILL = "bill"
 
+/** A balance correction; not spending and not earning. */
+const val KIND_ADJUSTMENT = "adjustment"
+
 fun newId(): String = UUID.randomUUID().toString()
 
 data class Wallet(
@@ -98,6 +101,9 @@ data class Entry(
 ) {
     val isTransfer: Boolean get() = type == TYPE_TRANSFER
     val isIncome: Boolean get() = type == TYPE_INCOME
+
+    /** Whether it counts as spending or earning in totals, charts and reports. */
+    val isReported: Boolean get() = kind != KIND_ADJUSTMENT
 
     /** Whether it eats into the daily allowance. */
     fun usesAllowance(specialCategories: List<String>): Boolean =
@@ -251,6 +257,7 @@ data class AppState(
     val wallets: List<Wallet> = emptyList(),
     val expenses: List<Entry> = emptyList(),
     val bills: List<Bill> = emptyList(),
+    val trash: List<TrashItem> = emptyList(),
     val categories: Categories = Categories(),
     val notifications: NotificationSettings = NotificationSettings(),
     val greeting: Greeting = Greeting(),
@@ -268,6 +275,7 @@ data class AppState(
         json.put("wallets", JSONArray(wallets.map { it.toJson() }))
         json.put("expenses", JSONArray(expenses.map { it.toJson() }))
         json.put("bills", JSONArray(bills.map { it.toJson() }))
+        json.put("trash", JSONArray(trash.map { it.toJson() }))
         json.put("categories", categories.toJson())
         json.put("notifications", notifications.toJson())
         json.put("greeting", greeting.toJson())
@@ -280,7 +288,7 @@ data class AppState(
 
     companion object {
         private val KNOWN = setOf(
-            "wallets", "expenses", "bills", "categories", "notifications", "greeting",
+            "wallets", "expenses", "bills", "trash", "categories", "notifications", "greeting",
             "homeWalletId", "reportWalletId", "sidebarCollapsed", "selectedDate",
         )
 
@@ -289,6 +297,7 @@ data class AppState(
             wallets = json.optJSONArray("wallets").toObjectList().map { Wallet.fromJson(it) },
             expenses = json.optJSONArray("expenses").toObjectList().map { Entry.fromJson(it) },
             bills = Bill.listFrom(json),
+            trash = TrashItem.listFrom(json),
             categories = json.optJSONObject("categories")?.let { Categories.fromJson(it) } ?: Categories(),
             notifications = json.optJSONObject("notifications")?.let { NotificationSettings.fromJson(it) }
                 ?: NotificationSettings(),

@@ -6,6 +6,7 @@ import com.dompetjatah.app.backup.Backup
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Bill
 import com.dompetjatah.app.domain.Categories
+import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Greeting
 import com.dompetjatah.app.domain.LoadResult
@@ -17,7 +18,10 @@ import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.budget
 import com.dompetjatah.app.domain.getWalletBalance
 import com.dompetjatah.app.domain.newId
+import com.dompetjatah.app.domain.purgeTrash
 import com.dompetjatah.app.domain.removeWallet
+import com.dompetjatah.app.domain.restoreEntry
+import com.dompetjatah.app.domain.trashEntry
 import com.dompetjatah.app.domain.today
 import com.dompetjatah.app.migration.LegacyLocalStorage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -237,7 +241,7 @@ class DocumentRepository(private val store: DocumentStore) {
                 name = name.trim().ifEmpty { "Dompet Utama" },
                 amount = amount,
                 dailyAllowance = dailyAllowance,
-                startDate = com.dompetjatah.app.domain.Dates.key(today()),
+                startDate = Dates.key(today()),
             ),
         )
     }
@@ -271,6 +275,19 @@ class DocumentRepository(private val store: DocumentStore) {
     fun deleteExpense(id: String): Boolean = mutate { state ->
         state.copy(expenses = state.expenses.filterNot { it.id == id })
     }
+
+    /** Deletes to the trash; false when the document could not be written. */
+    fun trash(id: String, keepBalance: Boolean): Boolean = mutate { trashEntry(it, id, keepBalance, Dates.key(today())) }
+
+    /** False when nothing was put back: no wallet left for it, or the write failed. */
+    fun restoreFromTrash(id: String): Boolean = restoreEntry(current(), id)?.let { next -> mutate { next } } ?: false
+
+    /** Null empties the trash. */
+    fun deleteFromTrash(id: String?): Boolean = mutate { state ->
+        state.copy(trash = if (id == null) emptyList() else state.trash.filterNot { it.id == id })
+    }
+
+    fun purgeTrash(): Boolean = mutate { purgeTrash(it, today()) }
 
     fun deleteTransfer(id: String): Boolean = mutate { state ->
         state.copy(expenses = state.expenses.filterNot { it.id == id || it.linkedTransferId == id })
