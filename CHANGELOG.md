@@ -23,6 +23,9 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 - Pengingat **"Udah catat belum?"** paling banyak dua kali sehari, dan berhenti begitu ada
   catatan hari itu.
 
+- **Cari dan saring transaksi** di Laporan dan di "Lihat semua". Cari dari catatan,
+  kategori, dompet, atau nominal, lalu saring menurut jenis, dompet, tanggal, dan kategori.
+
 ### Berubah
 
 - Pengingat jatah harian punya kalimat baru yang lebih santai, dengan angkanya di bawah.

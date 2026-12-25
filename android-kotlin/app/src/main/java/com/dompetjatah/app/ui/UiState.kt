@@ -73,7 +73,7 @@ sealed class Sheet {
     ) : Sheet()
 
     /** "Lihat semua" from Beranda: every entry of one type. */
-    data class AllEntries(val type: String) : Sheet()
+    data class AllEntries(val type: String, val walletId: String = "all") : Sheet()
     data class TimePicker(val target: String, val key: String, val time: String) : Sheet()
 }
 

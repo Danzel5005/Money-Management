@@ -1,6 +1,19 @@
 package com.dompetjatah.app.ui.sheets
 
 import com.dompetjatah.app.t
+import com.dompetjatah.app.ui.components.SettingsActionButton
+import com.dompetjatah.app.ui.components.FieldLabel
+import com.dompetjatah.app.ui.components.DateField
+import com.dompetjatah.app.ui.components.AppTextField
+import com.dompetjatah.app.ui.Sheet
+import com.dompetjatah.app.domain.TYPE_TRANSFER
+import com.dompetjatah.app.domain.TYPE_EXPENSE
+import com.dompetjatah.app.domain.searchEntries
+import com.dompetjatah.app.domain.EntryFilter
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.dompetjatah.app.categoryLabel
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -37,56 +50,153 @@ import com.dompetjatah.app.ui.theme.Spacing
 private const val PAGE = 30
 
 /**
- * "Lihat semua" from Beranda: every expense or every income, newest first,
- * grouped by day, narrowed by wallet. Tapping a row opens the edit card on top.
+ * The one search page, from "Lihat semua" on Beranda and the list in Laporan:
+ * newest first, grouped by day. Tapping a row opens the edit card on top.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AllEntriesSheet(
     ui: UiState,
-    type: String,
+    sheet: Sheet.AllEntries,
     onDismiss: () -> Unit,
     onEdit: (String) -> Unit,
 ) {
     val colors = AppTheme.colors
-    val income = type == TYPE_INCOME
-    var walletId by rememberSaveable(type) { mutableStateOf("all") }
-    var limit by rememberSaveable(type) { mutableIntStateOf(PAGE) }
-    // A wallet deleted while this was open falls back to every wallet.
+    var query by rememberSaveable(sheet) { mutableStateOf("") }
+    var type by rememberSaveable(sheet) { mutableStateOf(sheet.type) }
+    var walletId by rememberSaveable(sheet) { mutableStateOf(sheet.walletId) }
+    var from by rememberSaveable(sheet) { mutableStateOf("") }
+    var to by rememberSaveable(sheet) { mutableStateOf("") }
+    var chosen by rememberSaveable(sheet) { mutableStateOf(emptyList<String>()) }
+    var filtersOpen by rememberSaveable(sheet) { mutableStateOf(false) }
+    var limit by rememberSaveable(sheet) { mutableIntStateOf(PAGE) }
+    // A wallet or category that went away while this was open stops narrowing.
     val activeWallet = walletId.takeIf { id -> ui.wallets.any { it.id == id } } ?: "all"
-    val all = ui.expenses
-        .filter { it.type == type && it.isReported && (activeWallet == "all" || it.walletId == activeWallet) }
-        .sortedByDescending { it.timestamp ?: it.date }
+    val options = remember(ui.expenses, type) {
+        ui.expenses.filter { (type == "all" || it.type == type) && it.isReported }.mapNotNull { it.category }.distinct().sortedBy { categoryLabel(it) }
+    }
+    val categories = chosen.filter { it in options }.toSet()
+    val filter = EntryFilter(query, type, activeWallet, from, to, categories)
+    val all = remember(ui.expenses, ui.wallets, filter) { searchEntries(ui.expenses, ui.wallets, filter) }
     val shown = all.take(limit)
+    val active = listOf(type != sheet.type, from.isNotEmpty() || to.isNotEmpty(), categories.isNotEmpty()).count { it }
+    val signed = type == TYPE_INCOME || type == TYPE_EXPENSE
 
     SheetScaffold(
-        title = if (income) t("Semua pemasukan") else t("Semua pengeluaran"),
+        title = when (type) {
+            TYPE_INCOME -> t("Semua pemasukan")
+            TYPE_EXPENSE -> t("Semua pengeluaran")
+            else -> t("Semua transaksi")
+        },
         onDismiss = onDismiss,
     ) {
+        AppTextField(
+            query,
+            { query = it; limit = PAGE },
+            placeholder = t("Cari catatan, kategori, dompet, nominal"),
+            maxLength = 80,
+            label = t("Cari transaksi"),
+        )
+        Spacer(Modifier.height(Spacing.s2))
         Row(
             Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         ) {
-            val options = listOf("all" to t("Semua")) + ui.wallets.map { it.id to it.name }
-            for ((value, label) in options) {
+            val wallets = listOf("all" to t("Semua")) + ui.wallets.map { it.id to it.name }
+            for ((value, label) in wallets) {
                 ChoiceChip(label, activeWallet == value) {
                     walletId = value
                     limit = PAGE
                 }
             }
         }
+        Spacer(Modifier.height(Spacing.s2))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            SettingsActionButton(
+                when {
+                    filtersOpen -> t("Tutup saringan")
+                    active > 0 -> t("Saringan ({0})", active)
+                    else -> t("Saringan")
+                },
+                { filtersOpen = !filtersOpen },
+                Modifier.weight(1f),
+            )
+            if (active > 0) {
+                SettingsActionButton(
+                    t("Hapus saringan"),
+                    { type = sheet.type; from = ""; to = ""; chosen = emptyList(); limit = PAGE },
+                    Modifier.weight(1f),
+                )
+            }
+        }
+        if (filtersOpen) {
+            Spacer(Modifier.height(Spacing.s3))
+            FieldLabel(t("Jenis"))
+            Spacer(Modifier.height(Spacing.s1))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                for ((value, label) in listOf(
+                    "all" to t("Semua"),
+                    TYPE_EXPENSE to t("Pengeluaran"),
+                    TYPE_INCOME to t("Pemasukan"),
+                    TYPE_TRANSFER to "Transfer",
+                )) {
+                    ChoiceChip(label, type == value) { type = value; limit = PAGE }
+                }
+            }
+            Spacer(Modifier.height(Spacing.s3))
+            // Each end limits the other, so the range can never be inverted.
+            FieldLabel(t("Dari"))
+            Spacer(Modifier.height(Spacing.s1))
+            DateField(from, { from = it; limit = PAGE }, label = t("{0} tanggal", t("Dari")), max = to.ifEmpty { null })
+            Spacer(Modifier.height(Spacing.s2))
+            FieldLabel(t("Sampai"))
+            Spacer(Modifier.height(Spacing.s1))
+            DateField(to, { to = it; limit = PAGE }, label = t("{0} tanggal", t("Sampai")), min = from.ifEmpty { null })
+            if (options.isNotEmpty()) {
+                Spacer(Modifier.height(Spacing.s3))
+                FieldLabel(t("Kategori, boleh beberapa"))
+                Spacer(Modifier.height(Spacing.s1))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    for (name in options) {
+                        ChoiceChip(categoryLabel(name), name in categories) {
+                            chosen = if (name in categories) chosen - name else chosen + name
+                            limit = PAGE
+                        }
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(Spacing.s3))
         if (shown.isEmpty()) {
-            EmptyInline(
-                AppIcon.Wallet,
-                if (income) t("Belum ada pemasukan") else t("Belum ada pengeluaran"),
-                if (activeWallet == "all") t("Catatan yang kamu tambah akan tampil di sini.") else t("Catatan di dompet ini akan tampil di sini."),
-            )
+            if (query.isNotBlank() || active > 0) {
+                EmptyInline(AppIcon.Wallet, t("Tidak ada yang cocok"), t("Coba kata lain atau hapus saringan."))
+            } else {
+                EmptyInline(
+                    AppIcon.Wallet,
+                    when (type) {
+                        TYPE_INCOME -> t("Belum ada pemasukan")
+                        TYPE_EXPENSE -> t("Belum ada pengeluaran")
+                        else -> t("Belum ada transaksi")
+                    },
+                    if (activeWallet == "all") t("Catatan yang kamu tambah akan tampil di sini.") else t("Catatan di dompet ini akan tampil di sini."),
+                )
+            }
             return@SheetScaffold
         }
-        val byDay = shown.groupBy { it.date }
-        byDay.entries.forEachIndexed { index, (date, entries) ->
+        SheetNote(
+            if (type != "all") {
+                t("{0} catatan, total {1}", all.size, Money.rupiah(all.sumOf { it.amount }))
+            } else {
+                fun total(of: String) = Money.rupiah(all.filter { it.type == of && it.isReported }.sumOf { it.amount })
+                t("{0} catatan. Keluar {1}, masuk {2}.", all.size, total(TYPE_EXPENSE), total(TYPE_INCOME))
+            },
+        )
+        Spacer(Modifier.height(Spacing.s2))
+        // Totals of whole days, not only of the rows loaded so far.
+        val dayTotals = all.groupBy { it.date }.mapValues { (_, entries) -> entries.sumOf { it.amount } }
+        shown.groupBy { it.date }.entries.forEachIndexed { index, (date, entries) ->
             if (index > 0) Spacer(Modifier.height(Spacing.s3))
             Row(
                 Modifier
@@ -104,14 +214,14 @@ fun AllEntriesSheet(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                // Total of the whole day, not only the rows loaded so far.
-                val dayTotal = all.filter { it.date == date }.sumOf { it.amount }
-                Text(
-                    (if (income) "+" else "-") + Money.rupiah(dayTotal),
-                    style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (income) colors.green else colors.text2,
-                )
+                if (signed) {
+                    Text(
+                        (if (type == TYPE_INCOME) "+" else "-") + Money.rupiah(dayTotals[date] ?: 0L),
+                        style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (type == TYPE_INCOME) colors.green else colors.text2,
+                    )
+                }
             }
             ExpenseList(entries, ui.wallets, onEdit)
         }

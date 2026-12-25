@@ -473,6 +473,7 @@ private fun PageHost(
                     onSelectWallet = viewModel::setReportWallet,
                     onSelectPeriod = viewModel::setReportPeriod,
                     onSelectType = viewModel::setReportType,
+                    onSearch = viewModel::openSearch,
                     onLoadMore = viewModel::loadMore,
                     onExportPdf = { saveFile(viewModel::exportPdf) },
                     onAddTransaction = { viewModel.openExpense() },
@@ -935,7 +936,7 @@ private fun SheetContent(
         )
         is Sheet.AllEntries -> AllEntriesSheet(
             ui = ui,
-            type = sheet.type,
+            sheet = sheet,
             onDismiss = viewModel::closeSheet,
             onEdit = viewModel::openEditEntry,
         )

@@ -300,6 +300,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openAllEntries(type: String) = openSheet(Sheet.AllEntries(type))
 
+    /** From Laporan, with what is chosen there. */
+    fun openSearch() = openSheet(Sheet.AllEntries(_ui.value.reportType, _ui.value.state.reportWalletId))
+
     /** Back on Beranda with nothing open asks before leaving. */
     fun confirmExit() = confirm(
         title = t("Keluar dari aplikasi?"),

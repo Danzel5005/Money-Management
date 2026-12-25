@@ -37,6 +37,19 @@ private val CATEGORIES = mapOf(
 )
 
 internal val ENGLISH = mapOf(
+    "Cari catatan, kategori, dompet, nominal" to "Search notes, categories, wallets, amounts",
+    "Cari transaksi" to "Search transactions",
+    "Tutup saringan" to "Close filters",
+    "Saringan ({0})" to "Filters ({0})",
+    "Saringan" to "Filters",
+    "Hapus saringan" to "Clear filters",
+    "Jenis" to "Type",
+    "Kategori, boleh beberapa" to "Categories, more than one is fine",
+    "Tidak ada yang cocok" to "Nothing matches",
+    "Coba kata lain atau hapus saringan." to "Try other words or clear the filters.",
+    "{0} catatan, total {1}" to "{0} records, total {1}",
+    "{0} catatan. Keluar {1}, masuk {2}." to "{0} records. Out {1}, in {2}.",
+    "Cari dan saring" to "Search and filter",
     "Sisa jatah ditambahkan ke hari ini." to "The leftover was added to today.",
     "Sisa jatah tetap di saldo." to "The leftover stays in the balance.",
     "Tanggalnya belum terjadi." to "That date hasn't happened yet.",

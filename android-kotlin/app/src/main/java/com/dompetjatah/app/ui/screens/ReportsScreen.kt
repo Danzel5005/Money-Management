@@ -69,6 +69,7 @@ fun ReportsScreen(
     onSelectWallet: (String) -> Unit,
     onSelectPeriod: (String) -> Unit,
     onSelectType: (String) -> Unit,
+    onSearch: () -> Unit,
     onLoadMore: () -> Unit,
     onExportPdf: () -> Unit,
     onAddTransaction: () -> Unit,
@@ -228,6 +229,7 @@ fun ReportsScreen(
                     shown = shown,
                     type = ui.reportType,
                     onSelectType = onSelectType,
+                    onSearch = onSearch,
                     onLoadMore = onLoadMore,
                     ui = ui,
                     onAddTransaction = onAddTransaction,
@@ -479,6 +481,7 @@ private fun AllTransactionsCard(
     shown: List<Entry>,
     type: String,
     onSelectType: (String) -> Unit,
+    onSearch: () -> Unit,
     onLoadMore: () -> Unit,
     ui: UiState,
     onAddTransaction: () -> Unit,
@@ -505,6 +508,10 @@ private fun AllTransactionsCard(
             )) {
                 ChoiceChip(label, type == value) { onSelectType(value) }
             }
+        }
+        if (visible.isNotEmpty()) {
+            Spacer(Modifier.height(Spacing.s2))
+            OutlineButton(t("Cari dan saring"), onSearch)
         }
         Spacer(Modifier.height(Spacing.s2))
         if (shown.isEmpty()) {
