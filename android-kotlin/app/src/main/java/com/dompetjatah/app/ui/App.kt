@@ -524,6 +524,7 @@ private fun PageHost(
                     onSearch = viewModel::openSearch,
                     onLoadMore = viewModel::loadMore,
                     onExportPdf = { saveFile(viewModel::exportPdf) },
+                    onExportCsv = { saveFile(viewModel::exportCsv) },
                     onAddTransaction = { viewModel.openExpense() },
                     onEditExpense = viewModel::openEditEntry,
                     onSetRange = viewModel::setReportRange,

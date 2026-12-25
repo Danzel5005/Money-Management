@@ -46,6 +46,7 @@ import com.dompetjatah.app.domain.debtProblem
 import com.dompetjatah.app.domain.dues
 import com.dompetjatah.app.domain.paymentProblem
 import com.dompetjatah.app.domain.removePayment
+import com.dompetjatah.app.domain.transactionsCsv
 import com.dompetjatah.app.domain.trashDebt
 import com.dompetjatah.app.domain.KIND_ADJUSTMENT
 import com.dompetjatah.app.domain.goalProblem
@@ -1439,6 +1440,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         saveToDownloads(file, "application/pdf", t("Laporan PDF tidak dapat disimpan. Periksa ruang perangkat."))
+    }
+
+    fun exportCsv() {
+        val context = getApplication<Application>()
+        val file = java.io.File(java.io.File(context.cacheDir, "shared"), "transaksi-${Dates.key(Dates.now())}.csv")
+        val written = runCatching {
+            file.parentFile?.mkdirs()
+            file.writeText(transactionsCsv(_ui.value.state))
+        }.isSuccess
+        val failed = t("Berkas CSV tidak dapat disimpan. Periksa ruang perangkat.")
+        if (written) saveToDownloads(file, "text/csv", failed) else toast(failed)
     }
 
     fun reportRangeKeys(ui: UiState = _ui.value): Pair<String, String> = when (ui.reportRange) {

@@ -37,6 +37,15 @@ private val CATEGORIES = mapOf(
 )
 
 internal val ENGLISH = mapOf(
+    "Penyesuaian masuk" to "Adjustment in",
+    "Penyesuaian keluar" to "Adjustment out",
+    "Utang-piutang masuk" to "Debt or loan in",
+    "Utang-piutang keluar" to "Debt or loan out",
+    "Berkas CSV tidak dapat disimpan. Periksa ruang perangkat." to "The CSV file can't be saved. Check your phone's storage.",
+    "Ekspor laporan" to "Export report",
+    "Berkas tersimpan di folder Download/{0}." to "Files are saved in the Download/{0} folder.",
+    "Ekspor semua transaksi (CSV)" to "Export all transactions (CSV)",
+    "Untuk Excel atau Google Sheets. Isinya selalu semua transaksi, tidak mengikuti rentang tanggal." to "For Excel or Google Sheets. It always holds every transaction, whatever the date range.",
     "Sisa {0}" to "{0} left",
     "Utang ke {0}" to "Debt to {0}",
     "Piutang {0}" to "Lent to {0}",
@@ -615,8 +624,6 @@ internal val ENGLISH = mapOf(
     "Terpakai dan sisa di {0} dompet." to "Used and left in {0} wallets.",
     "Jatah" to "Allowance",
     "Terpakai" to "Used",
-    "Ekspor laporan PDF" to "Export PDF report",
-    "PDF tersimpan di folder Download/{0}." to "PDFs are saved in the Download/{0} folder.",
     "Tanggal khusus" to "Custom dates",
     "Rentang laporan" to "Report range",
     "Dari" to "From",

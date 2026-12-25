@@ -74,6 +74,7 @@ fun ReportsScreen(
     onSearch: () -> Unit,
     onLoadMore: () -> Unit,
     onExportPdf: () -> Unit,
+    onExportCsv: () -> Unit,
     onAddTransaction: () -> Unit,
     onEditExpense: (String) -> Unit,
     onSetRange: (String) -> Unit,
@@ -234,6 +235,7 @@ fun ReportsScreen(
                     to = ui.reportTo,
                     onSetRange = onSetRange,
                     onExport = onExportPdf,
+                    onExportCsv = onExportCsv,
                     onFrom = onFrom,
                     onTo = onTo,
                 )
@@ -450,14 +452,15 @@ private fun ExportCard(
     to: String,
     onSetRange: (String) -> Unit,
     onExport: () -> Unit,
+    onExportCsv: () -> Unit,
     onFrom: (String) -> Unit,
     onTo: (String) -> Unit,
 ) {
     val colors = AppTheme.colors
     Card(contentPadding = Spacing.s4) {
-        CardTitle(t("Ekspor laporan PDF"))
+        CardTitle(t("Ekspor laporan"))
         Spacer(Modifier.height(Spacing.s1))
-        Text(t("PDF tersimpan di folder Download/{0}.", com.dompetjatah.app.native.Downloads.FOLDER), style = AppTheme.typography.foot, color = colors.text3)
+        Text(t("Berkas tersimpan di folder Download/{0}.", com.dompetjatah.app.native.Downloads.FOLDER), style = AppTheme.typography.foot, color = colors.text3)
         Spacer(Modifier.height(Spacing.s3))
         SelectField(
             value = range,
@@ -479,6 +482,10 @@ private fun ExportCard(
         }
         Spacer(Modifier.height(Spacing.s3))
         PrimaryButton(t("Ekspor PDF"), onExport)
+        Spacer(Modifier.height(Spacing.s4))
+        OutlineButton(t("Ekspor semua transaksi (CSV)"), onExportCsv)
+        Spacer(Modifier.height(Spacing.s1))
+        Text(t("Untuk Excel atau Google Sheets. Isinya selalu semua transaksi, tidak mengikuti rentang tanggal."), style = AppTheme.typography.foot, color = colors.text3)
     }
 }
 

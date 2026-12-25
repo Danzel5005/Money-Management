@@ -46,6 +46,8 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
   dengan atau tanpa dompet. Tidak masuk Laporan dan tidak memotong jatah. Jatuh temponya
   tampil di Kalender dan diingatkan.
 
+- **Ekspor CSV** di Laporan: semua transaksi dalam satu berkas untuk Excel atau Google Sheets.
+
 ### Berubah
 
 - Pengingat jatah harian punya kalimat baru yang lebih santai, dengan angkanya di bawah.
