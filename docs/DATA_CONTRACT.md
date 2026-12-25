@@ -56,6 +56,8 @@ export. That is what lets a backup from a future build survive a round trip.
 | `startDate` | String? (`YYYY-MM-DD`) | today | Used by the legacy allowance maths. |
 | `periods` | Int | 0 | Only the legacy single-wallet shape has it. |
 | `mode` | String? | null | `"daily"` or `"monthly"`, legacy only. |
+| `leftoverMode` | String? | null | 2.3.0. What the card does with unspent allowance: null asks, `"show"`, `"off"`. |
+| `leftover` | Object? | null | 2.3.0. `from`: first day not answered yet. `added`: day the leftover was added on → first day it covered. Amounts are never stored; they are worked out from the entries. |
 
 Wallets added by the native build carry `id`, `name`, `amount`, `dailyAllowance`
 and `startDate` — the same fields the web build wrote.

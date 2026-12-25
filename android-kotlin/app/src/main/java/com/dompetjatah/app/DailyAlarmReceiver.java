@@ -15,6 +15,8 @@ import android.os.Build;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import com.dompetjatah.app.domain.BudgetKt;
+
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -44,11 +46,10 @@ public class DailyAlarmReceiver extends BroadcastReceiver {
         PendingIntent contentIntent = launchIntent == null ? null : PendingIntent.getActivity(
             context, id, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        // Dua baris notifikasi: nama dompet lalu nilai sisa, dipisah " | " agar kolom terbaca.
         builder.setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(content.title)
-            .setContentText(content.names)
-            .setStyle(new Notification.BigTextStyle().bigText(content.names + "\n" + content.values))
+            .setContentText(content.summary)
+            .setStyle(new Notification.BigTextStyle().bigText(content.summary + "\n" + content.details))
             .setAutoCancel(true);
         if (contentIntent != null) builder.setContentIntent(contentIntent);
 
@@ -70,33 +71,54 @@ public class DailyAlarmReceiver extends BroadcastReceiver {
     // perbarui bila nanti ada worker yang bisa membaca data saat app tertutup.
     public static NotificationContent buildContent(SharedPreferences preferences) {
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
-        boolean sameDay = today.equals(preferences.getString("dateKey", ""));
-        List<String> names = new ArrayList<>();
-        List<String> values = new ArrayList<>();
-        boolean over = false;
+        JSONArray wallets = new JSONArray();
         try {
-            JSONArray wallets = new JSONArray(preferences.getString("wallets", "[]"));
-            for (int index = 0; index < wallets.length(); index++) {
-                JSONObject wallet = wallets.optJSONObject(index);
-                if (wallet == null) continue;
-                long balance = Math.round(wallet.optDouble("balance", 0));
-                long allowance = Math.max(0, Math.round(wallet.optDouble("dailyAllowance", 0)));
-                long spentToday = sameDay ? Math.max(0, Math.round(wallet.optDouble("spentToday", 0))) : 0;
-                long remaining = allowance - spentToday;
-                // Saldo lebih kecil dari sisa jatah: tampilkan saldo dan tandai Habis (biru di UI).
-                boolean limited = balance < remaining;
-                names.add(wallet.optString("name", Text.t("Dompet")));
-                values.add(rupiah(limited ? balance : remaining) + (limited ? Text.t(" (Habis)") : ""));
-                if (spentToday > allowance) over = true;
-            }
+            wallets = new JSONArray(preferences.getString("wallets", "[]"));
         } catch (Exception ignored) {
             // Snapshot lama/tidak terbaca: notifikasi tetap dikirim dengan data seadanya.
         }
-        if (names.isEmpty()) return new NotificationContent(Text.t("Jatah hari ini (aman)!"), Text.t("Belum ada dompet"), "");
+        return content(wallets, today.equals(preferences.getString("dateKey", "")));
+    }
+
+    /** Judul santai menurut status terburuk, lalu angka gabungan, lalu angka tiap dompet. */
+    static NotificationContent content(JSONArray wallets, boolean sameDay) {
+        List<String> details = new ArrayList<>();
+        long total = 0;
+        boolean over = false;
+        boolean empty = false;
+        boolean near = false;
+        for (int index = 0; index < wallets.length(); index++) {
+            JSONObject wallet = wallets.optJSONObject(index);
+            if (wallet == null) continue;
+            String name = wallet.optString("name", Text.t("Dompet"));
+            long balance = Math.round(wallet.optDouble("balance", 0));
+            long allowance = Math.max(0, Math.round(wallet.optDouble("dailyAllowance", 0)));
+            // Tambahan jatah dan pengeluaran hanya berlaku di hari snapshot dibuat.
+            if (sameDay) allowance += Math.max(0, Math.round(wallet.optDouble("extra", 0)));
+            long spentToday = sameDay ? Math.max(0, Math.round(wallet.optDouble("spentToday", 0))) : 0;
+            long remaining = allowance - spentToday;
+            total += remaining;
+            // Saldo lebih kecil dari sisa jatah: tampilkan saldo dan tandai Habis (biru di UI).
+            if (balance < remaining) {
+                empty = true;
+                details.add(name + " " + (balance < 0 ? "-" : "") + rupiah(balance) + Text.t(" (Habis)"));
+            } else if (remaining < 0) {
+                over = true;
+                details.add(Text.t("{0} lewat {1}", name, rupiah(remaining)));
+            } else {
+                if (BudgetKt.getStatus(spentToday, allowance).equals(BudgetKt.STATUS_NEAR)) near = true;
+                details.add(name + " " + rupiah(remaining));
+            }
+        }
+        if (details.isEmpty()) return new NotificationContent(Text.t("Dompetmu masih kosong"), Text.t("Belum ada dompet"), "");
+        String title = over ? Text.t("Dompetmu minta istirahat")
+            : empty ? Text.t("Dompetmu lagi puasa")
+            : near ? Text.t("Dompetmu mulai deg-degan")
+            : Text.t("Dompetmu masih senyum");
         return new NotificationContent(
-            "Jatah hari ini (" + (over ? "lebih" : "aman") + ")!",
-            String.join(" | ", names),
-            String.join(" | ", values)
+            title,
+            total < 0 ? Text.t("Lewat jatah {0} hari ini", rupiah(total)) : Text.t("Sisa jatah {0}", rupiah(total)),
+            String.join(" \u00B7 ", details)
         );
     }
 
@@ -178,13 +200,13 @@ public class DailyAlarmReceiver extends BroadcastReceiver {
 
     static class NotificationContent {
         final String title;
-        final String names;
-        final String values;
+        final String summary;
+        final String details;
 
-        NotificationContent(String title, String names, String values) {
+        NotificationContent(String title, String summary, String details) {
             this.title = title;
-            this.names = names;
-            this.values = values;
+            this.summary = summary;
+            this.details = details;
         }
     }
 }

@@ -51,6 +51,7 @@ import com.dompetjatah.app.domain.newId
 import com.dompetjatah.app.migration.LegacyLocalStorage
 import com.dompetjatah.app.native.PdfExporter
 import com.dompetjatah.app.native.BillReminder
+import com.dompetjatah.app.native.RecordReminder
 import com.dompetjatah.app.native.Reminders
 import com.dompetjatah.app.ui.components.CustomNavIcon
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +84,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             theme = appearance.theme,
             font = appearance.font,
             glass = appearance.glass,
+            pickDate = appearance.pickDate,
             widgetWallets = widgetPrefs.walletIds,
             widgetTotal = widgetPrefs.showTotal,
             widgetBackground = widgetPrefs.background,
@@ -142,7 +144,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun publishReady() {
-        repository.purgeTrash()
+        repository.dailyUpkeep()
         val state = repository.current()
         _ui.update {
             it.copy(
@@ -260,7 +262,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val key = Dates.key(Dates.now())
         if (key == lastDayKey && _ui.value.todayKey == key) return
         lastDayKey = key
-        repository.purgeTrash()
+        repository.dailyUpkeep()
         _ui.update {
             it.copy(
                 state = repository.current(),
@@ -546,11 +548,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
-    fun saveWallet(editingId: String?, name: String, amount: Long, dailyAllowance: Long?): Boolean {
+    fun saveWallet(editingId: String?, name: String, amount: Long, dailyAllowance: Long?, edit: (Wallet) -> Wallet): Boolean {
         val saved = if (editingId == null) {
-            repository.addWallet(name, amount, dailyAllowance)
+            repository.addWallet(name, amount, dailyAllowance, edit)
         } else {
-            repository.updateWallet(editingId, name, amount, dailyAllowance)
+            repository.updateWallet(editingId, name, amount, dailyAllowance, edit)
         }
         if (!saved) {
             toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
@@ -584,6 +586,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
+    fun answerLeftover(walletId: String, add: Boolean) {
+        val saved = repository.answerLeftover(walletId, add)
+        publishState()
+        syncNotifications()
+        toast(
+            when {
+                !saved -> t("Penyimpanan gagal. Periksa ruang perangkat.")
+                add -> t("Sisa jatah ditambahkan ke hari ini.")
+                else -> t("Sisa jatah tetap di saldo.")
+            },
+        )
+    }
+
     /** A wallet card on Beranda opens Laporan, already narrowed to that wallet. */
     fun openWalletReport(id: String) {
         setReportWallet(id)
@@ -604,6 +619,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val captureId: String? = null,
         /** Only a capture supplies this: the record keeps the notification's clock. */
         val time: String? = null,
+        /** Null keeps the record's own day, or today for a new one. */
+        val date: String? = null,
         val bill: Sheet.BillDetail? = null,
     )
 
@@ -630,7 +647,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         val previous = input.editingId?.let { id -> state.expenses.firstOrNull { it.id == id } }
         val recordedAt = Calendar.getInstance()
-        val date = previous?.date ?: Dates.key(recordedAt)
+        val date = input.date ?: previous?.date ?: Dates.key(recordedAt)
+        if (date != previous?.date && date > Dates.key(recordedAt)) return t("Tanggalnya belum terjadi.")
         val time = previous?.time ?: input.time ?: String.format(
             java.util.Locale.US, "%02d:%02d",
             recordedAt.get(Calendar.HOUR_OF_DAY), recordedAt.get(Calendar.MINUTE),
@@ -650,6 +668,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // Copied, so whatever else the record carries survives the edit.
         val entry = previous?.copy(
             walletId = fresh.walletId, amount = fresh.amount, category = fresh.category, note = fresh.note,
+            date = date, timestamp = if (date == previous.date) previous.timestamp else fresh.timestamp,
         ) ?: fresh
         val written = when {
             previous != null -> repository.updateExpense(entry)
@@ -981,7 +1000,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         start.set(Calendar.MILLISECOND, 0)
         val reminderDate = Dates.short(start)
         val description = t("Saldo saat ini: {0}\n", Money.rupiah(budget.totalBalance)) +
-            t("Jatah harian: {0}\n", Money.rupiah(budget.dailyAllowance)) +
+            t("Jatah harian: {0}\n", Money.rupiah(budget.dailyAllowance - budget.wallets.sumOf { it.extraToday })) +
             t("Perkiraan habis: {0}\n", reminderDate) +
             t("Kurangi pengeluaran harian atau tambah pemasukan sebelum tanggal ini.")
         when (val result = com.dompetjatah.app.native.CalendarReminder.upsert(context, Dates.key(start), description)) {
@@ -1000,6 +1019,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         WalletWidget.refresh(context)
         val state = repository.current()
         runCatching { BillReminder.sync(context, state.bills) }
+        runCatching { RecordReminder.sync(context, state) }
         if (state.wallets.isEmpty()) return
         val budget = budgetOf(state)
         val snapshot = buildNotificationSnapshot(budget.wallets, Dates.key(Dates.now()))
@@ -1057,6 +1077,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             toast(t("Cadangan tidak dapat disimpan. Periksa ruang perangkat."))
             return
         }
+        repository.dailyUpkeep()
         val state = repository.current()
         _ui.update {
             it.copy(
@@ -1210,6 +1231,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         Language.english = appearance.language == "en"
         publishWidget()
         syncNotifications()
+    }
+
+    fun togglePickDate() {
+        appearance.pickDate = !appearance.pickDate
+        _ui.update { it.copy(pickDate = appearance.pickDate) }
     }
 
     fun setGlass(mode: String) {

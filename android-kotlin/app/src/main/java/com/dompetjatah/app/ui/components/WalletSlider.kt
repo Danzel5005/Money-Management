@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import com.dompetjatah.app.domain.LeftoverOffer
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.STATUS_EMPTY
 import com.dompetjatah.app.domain.STATUS_NEAR
@@ -81,7 +83,13 @@ private val CardLabel = Color(0xFFE8EFEB)
  * tapping a neighbour brings it to the middle.
  */
 @Composable
-fun WalletSlider(wallets: List<WalletBudget>, onOpenWallet: (String) -> Unit, modifier: Modifier = Modifier) {
+fun WalletSlider(
+    wallets: List<WalletBudget>,
+    onOpenWallet: (String) -> Unit,
+    offers: Map<String, LeftoverOffer>,
+    onLeftover: (walletId: String, add: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     if (wallets.isEmpty()) return
     val colors = AppTheme.colors
     val reduce = LocalReduceMotion.current
@@ -137,6 +145,8 @@ fun WalletSlider(wallets: List<WalletBudget>, onOpenWallet: (String) -> Unit, mo
                 val wallet = shown.getOrNull(page) ?: return@HorizontalPager
                 WalletCard(
                     wallet = wallet,
+                    offer = offers[wallet.id],
+                    onLeftover = { onLeftover(wallet.id, it) },
                     minHeight = cardWidth / 1.7f,
                     openLabel = if (page == pager.currentPage) t("Buka laporan") else t("Pilih dompet ini"),
                     onClick = {
@@ -202,6 +212,8 @@ private fun SliderPosition(pager: PagerState, count: Int) {
 @Composable
 private fun WalletCard(
     wallet: WalletBudget,
+    offer: LeftoverOffer?,
+    onLeftover: (add: Boolean) -> Unit,
     minHeight: Dp,
     openLabel: String,
     onClick: () -> Unit,
@@ -227,6 +239,7 @@ private fun WalletCard(
                 onClick = onClick,
             ),
     ) {
+        Column(Modifier.fillMaxWidth()) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -280,6 +293,46 @@ private fun WalletCard(
                 CardFigure(t("Pemasukan"), wallet.totalIncome)
             }
         }
+        if (offer != null) LeftoverStrip(offer, ask = wallet.wallet.leftoverMode == null, onLeftover)
+        }
+    }
+}
+
+/** What earlier days left over, and what to do with it. */
+@Composable
+private fun LeftoverStrip(offer: LeftoverOffer, ask: Boolean, onAnswer: (add: Boolean) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Color(0x33000000)).padding(horizontal = Spacing.s4, vertical = Spacing.s3)) {
+        Text(
+            if (offer.yesterdayOnly) t("Kemarin sisa {0}", Money.rupiah(offer.total))
+            else t("Sisa {0} dari {1} hari sebelumnya", Money.rupiah(offer.total), offer.days),
+            style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+        )
+        if (!ask) return@Column
+        if (offer.addable < offer.total) {
+            Text(t("Yang bisa ditambah paling banyak {0}.", Money.rupiah(offer.addable)), style = AppTheme.typography.foot, color = CardLabel)
+        }
+        Spacer(Modifier.height(Spacing.s2))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            CardButton(t("Simpan")) { onAnswer(false) }
+            CardButton(t("Tambah ke hari ini")) { onAnswer(true) }
+        }
+    }
+}
+
+@Composable
+private fun CardButton(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(Radius.control))
+            .border(1.dp, CardLabel, RoundedCornerShape(Radius.control))
+            .pressClickable(onClick = onClick)
+            .padding(horizontal = Spacing.s4),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 

@@ -36,6 +36,7 @@ import com.dompetjatah.app.ui.Sheet
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.components.CategoryChips
 import com.dompetjatah.app.ui.components.DangerButton
+import com.dompetjatah.app.ui.components.DateField
 import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.FormError
 import com.dompetjatah.app.ui.components.MoneyField
@@ -141,7 +142,7 @@ fun TransactionEntrySheet(
     ui: UiState,
     sheet: Sheet.TransactionEntry,
     onDismiss: () -> Unit,
-    onSubmit: (amount: Long, walletId: String, category: String, note: String) -> String?,
+    onSubmit: (amount: Long, walletId: String, category: String, note: String, date: String?) -> String?,
     onDelete: (String) -> Unit,
 ) {
     val colors = AppTheme.colors
@@ -162,6 +163,7 @@ fun TransactionEntrySheet(
         )
     }
     var note by rememberSaveable(sheet) { mutableStateOf(editing?.note ?: sheet.prefillNote ?: "") }
+    var date by rememberSaveable(sheet) { mutableStateOf(editing?.date ?: ui.todayKey) }
     var error by rememberSaveable(sheet) { mutableStateOf("") }
 
     val wallet = state.wallets.firstOrNull { it.id == walletId } ?: state.wallets.firstOrNull()
@@ -209,6 +211,13 @@ fun TransactionEntrySheet(
         )
         Spacer(Modifier.height(Spacing.s3))
 
+        if (ui.pickDate) {
+            FieldLabel(t("Tanggal"))
+            Spacer(Modifier.height(Spacing.s1))
+            DateField(date, { date = it; error = "" }, label = t("Tanggal transaksi"), max = ui.todayKey)
+            Spacer(Modifier.height(Spacing.s3))
+        }
+
         FieldLabel(t("Catatan"), optional = t("(opsional)"))
         Spacer(Modifier.height(Spacing.s1))
         AppTextField(
@@ -237,7 +246,7 @@ fun TransactionEntrySheet(
                 modifier = Modifier.weight(1f),
                 enabled = !exceeds,
                 onClick = {
-                    val message = onSubmit(parsedAmount, walletId, category, note)
+                    val message = onSubmit(parsedAmount, walletId, category, note, date.takeIf { ui.pickDate })
                     if (message != null) error = message
                 },
             )

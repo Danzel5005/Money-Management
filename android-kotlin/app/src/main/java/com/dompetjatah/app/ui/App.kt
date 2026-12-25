@@ -456,6 +456,7 @@ private fun PageHost(
                     onOpenIncome = viewModel::openIncome,
                     onEditExpense = viewModel::openEditEntry,
                     onOpenWallet = onOpenWallet,
+                    onLeftover = viewModel::answerLeftover,
                 )
                 View.Calendar -> CalendarScreen(
                     ui = ui,
@@ -747,7 +748,7 @@ private fun SheetContent(
             ui = ui,
             sheet = sheet,
             onDismiss = viewModel::closeSheet,
-            onSubmit = { amount, walletId, category, note ->
+            onSubmit = { amount, walletId, category, note, date ->
                 viewModel.saveExpense(
                     AppViewModel.ExpenseInput(
                         amount = amount,
@@ -757,6 +758,7 @@ private fun SheetContent(
                         entryType = ui.expenses.firstOrNull { it.id == sheet.editingId }?.type ?: sheet.entryType,
                         editingId = sheet.editingId,
                         captureId = sheet.captureId,
+                        date = date,
                         bill = sheet.bill,
                     ),
                 )
@@ -832,6 +834,7 @@ private fun SheetContent(
             onFont = viewModel::setFont,
             onLanguage = viewModel::setLanguage,
             onGlass = viewModel::setGlass,
+            onPickDate = viewModel::togglePickDate,
             onWidgetWallet = viewModel::toggleWidgetWallet,
             onWidgetTotal = viewModel::setWidgetTotal,
             onWidgetBackground = viewModel::setWidgetBackground,
@@ -849,7 +852,7 @@ private fun SheetContent(
             ui = ui,
             sheet = sheet,
             onDismiss = viewModel::closeSheet,
-            onSave = { name, amount, allowance -> viewModel.saveWallet(sheet.editingId, name, amount, allowance) },
+            onSave = { name, amount, allowance, edit -> viewModel.saveWallet(sheet.editingId, name, amount, allowance, edit) },
             onReconcile = { viewModel.openSheet(Sheet.Reconcile(it)) },
         )
         is Sheet.BugReport -> BugReportSheet(

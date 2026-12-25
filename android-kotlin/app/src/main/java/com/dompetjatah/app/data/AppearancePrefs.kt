@@ -37,6 +37,11 @@ class AppearancePrefs(context: Context) {
         get() = if (prefs.getString(KEY_LANGUAGE, "id") == "en") "en" else "id"
         set(value) { prefs.edit().putString(KEY_LANGUAGE, value).apply() }
 
+    /** Whether the expense and income forms ask for a date. */
+    var pickDate: Boolean
+        get() = prefs.getBoolean(KEY_PICK_DATE, true)
+        set(value) { prefs.edit().putBoolean(KEY_PICK_DATE, value).apply() }
+
     /** liquid, hyper or off: the glass every bar, sheet and picker draws. */
     var glass: String
         get() = prefs.getString(KEY_GLASS, "liquid")?.takeIf { it in GLASS_MODES } ?: "liquid"
@@ -72,6 +77,7 @@ class AppearancePrefs(context: Context) {
         private const val KEY_THEME = "theme"
         private const val KEY_FONT = "font"
         private const val KEY_LANGUAGE = "language"
+        private const val KEY_PICK_DATE = "pick-date"
         private const val KEY_GLASS = "glass"
         val GLASS_MODES = setOf("liquid", "hyper", "off")
         private const val KEY_NAV_ICON = "nav-icon-"

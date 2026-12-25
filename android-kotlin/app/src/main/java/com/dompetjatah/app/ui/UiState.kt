@@ -128,6 +128,7 @@ data class UiState(
     val saveFailed: Boolean = false,
     val theme: String = "system",
     val font: String = "md",
+    val pickDate: Boolean = true,
     val addTimeDraft: String = "12:00",
     val timePicker: Sheet.TimePicker? = null,
     val migrationFailed: String? = null,

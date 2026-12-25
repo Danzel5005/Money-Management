@@ -44,6 +44,9 @@ data class Wallet(
     val startDate: String?,
     val periods: Int = 0,
     val mode: String? = null,
+    /** LEFTOVER_SHOW or LEFTOVER_OFF; null asks what to do with unspent allowance. */
+    val leftoverMode: String? = null,
+    val leftover: Leftover? = null,
     val extra: Map<String, Any?> = emptyMap(),
 ) {
     fun toJson(): JSONObject {
@@ -56,12 +59,14 @@ data class Wallet(
         if (startDate != null) json.put("startDate", startDate) else json.remove("startDate")
         if (periods > 0) json.put("periods", periods) else json.remove("periods")
         if (mode != null) json.put("mode", mode) else json.remove("mode")
+        if (leftoverMode != null) json.put("leftoverMode", leftoverMode)
+        if (leftover != null) json.put("leftover", JSONObject().put("from", leftover.from).put("added", JSONObject(leftover.added)))
         return json
     }
 
     companion object {
         fun fromJson(json: JSONObject): Wallet {
-            val known = setOf("id", "name", "amount", "dailyAllowance", "startDate", "periods", "mode")
+            val known = setOf("id", "name", "amount", "dailyAllowance", "startDate", "periods", "mode", "leftoverMode", "leftover")
             return Wallet(
                 id = json.optString("id").ifEmpty { newId() },
                 name = json.optString("name", "Dompet Utama"),
@@ -74,6 +79,11 @@ data class Wallet(
                 startDate = if (json.has("startDate") && !json.isNull("startDate")) json.optString("startDate") else null,
                 periods = json.optInt("periods", 0),
                 mode = if (json.has("mode") && !json.isNull("mode")) json.optString("mode") else null,
+                leftoverMode = json.optStringOrNull("leftoverMode"),
+                leftover = json.optJSONObject("leftover")?.takeIf { Dates.parseKey(it.optString("from")) != null }?.let { raw ->
+                    val added = raw.optJSONObject("added") ?: JSONObject()
+                    Leftover(raw.getString("from"), added.keys().asSequence().associateWith { added.optString(it) })
+                },
                 extra = extras(json, known),
             )
         }

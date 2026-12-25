@@ -41,7 +41,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.data.AppearancePrefs
+import com.dompetjatah.app.domain.LEFTOVER_OFF
+import com.dompetjatah.app.domain.LEFTOVER_SHOW
 import com.dompetjatah.app.domain.Money
+import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.getWalletDisplay
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
@@ -95,6 +98,7 @@ fun SettingsSheet(
     onFont: (String) -> Unit,
     onLanguage: (String) -> Unit,
     onGlass: (String) -> Unit = {},
+    onPickDate: () -> Unit = {},
     onWidgetWallet: (String) -> Unit = {},
     onWidgetTotal: (Boolean) -> Unit = {},
     onWidgetBackground: (String) -> Unit = {},
@@ -235,7 +239,7 @@ fun SettingsSheet(
                 val display = getWalletDisplay(wallet)
                 ManageRow(
                     title = wallet.name,
-                    detail = t("Saldo {0}\nJatah {1}/hari\nSisa {2}", Money.rupiah(wallet.balance), Money.rupiah(wallet.dailyAllowance), Money.rupiah(display.amount)),
+                    detail = t("Saldo {0}\nJatah {1}/hari\nSisa {2}", Money.rupiah(wallet.balance), Money.rupiah(wallet.dailyAllowance - wallet.extraToday), Money.rupiah(display.amount)),
                     badge = { StatusBadge(display.status) },
                 ) {
                     RowIconButton(AppIcon.Edit, t("Ubah dompet {0}", wallet.name)) { onEditWallet(wallet.id) }
@@ -247,6 +251,11 @@ fun SettingsSheet(
                 SettingsActionButton(t("Tambah dompet"), { onEditWallet(null) }, Modifier.weight(1f))
                 SettingsActionButton(t("Atur kategori"), onManageCategories, Modifier.weight(1f))
             }
+        }
+
+        SheetSection(t("Pencatatan")) {
+            SwitchRow(t("Pilih tanggal transaksi"), ui.pickDate, onPickDate)
+            SheetNote(t("Kalau mati, transaksi baru selalu tercatat di hari ini."))
         }
 
         // --- Notifications ------------------------------------------------
@@ -437,7 +446,7 @@ fun WalletFormSheet(
     ui: UiState,
     sheet: Sheet.WalletForm,
     onDismiss: () -> Unit,
-    onSave: (name: String, amount: Long, dailyAllowance: Long?) -> Boolean,
+    onSave: (name: String, amount: Long, dailyAllowance: Long?, edit: (Wallet) -> Wallet) -> Boolean,
     onReconcile: (String) -> Unit,
 ) {
     val colors = AppTheme.colors
@@ -445,6 +454,7 @@ fun WalletFormSheet(
     var name by rememberSaveable(sheet) { mutableStateOf(wallet?.name ?: "") }
     var amount by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(wallet?.amount ?: 0L)) }
     var allowance by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(wallet?.dailyAllowance ?: 0L)) }
+    var leftoverMode by rememberSaveable(sheet) { mutableStateOf(wallet?.leftoverMode ?: "") }
     var error by rememberSaveable(sheet) { mutableStateOf("") }
 
     SheetScaffold(
@@ -462,6 +472,16 @@ fun WalletFormSheet(
         FieldLabel(t("Jatah harian"), optional = t("(opsional)"))
         Spacer(Modifier.height(Spacing.s1))
         MoneyField(allowance, { allowance = Money.formatInput(it); error = "" }, placeholder = "100.000", label = t("Jatah harian, opsional"))
+        Spacer(Modifier.height(Spacing.s3))
+        FieldLabel(t("Sisa jatah kemarin"))
+        Spacer(Modifier.height(Spacing.s1))
+        SegmentedChoice(
+            options = listOf(SelectOption("", t("Tanya")), SelectOption(LEFTOVER_SHOW, t("Tampilkan")), SelectOption(LEFTOVER_OFF, t("Mati"))),
+            selected = leftoverMode,
+            onSelect = { leftoverMode = it },
+        )
+        Spacer(Modifier.height(Spacing.s1))
+        SheetNote(t("Tanya: sisa jatah muncul di kartu dompet, dan kamu pilih disimpan atau ditambah ke hari ini."))
         if (wallet != null) {
             Spacer(Modifier.height(Spacing.s3))
             SettingsActionButton(t("Cocokkan saldo"), { onReconcile(wallet.id) }, Modifier.fillMaxWidth())
@@ -478,7 +498,7 @@ fun WalletFormSheet(
                 val parsedAllowance = Money.parseInput(allowance)
                 if (!Money.isSafe(parsedAmount) || parsedAmount <= 0 || parsedAllowance < 0) {
                     error = t("Isi saldo awal lebih dari Rp0.")
-                } else if (!onSave(name, parsedAmount, parsedAllowance)) {
+                } else if (!onSave(name, parsedAmount, parsedAllowance) { it.copy(leftoverMode = leftoverMode.ifEmpty { null }) }) {
                     error = t("Penyimpanan gagal. Periksa ruang perangkat.")
                 }
             })

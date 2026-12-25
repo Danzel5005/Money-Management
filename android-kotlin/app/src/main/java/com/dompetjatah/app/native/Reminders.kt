@@ -78,7 +78,8 @@ object Reminders {
                     .put("name", wallet.name)
                     .put("balance", wallet.balance)
                     .put("spentToday", wallet.spentToday)
-                    .put("dailyAllowance", wallet.dailyAllowance),
+                    .put("dailyAllowance", wallet.dailyAllowance)
+                    .put("extra", wallet.extra),
             )
         }
         val safeTimes = times.filter { it.matches(Regex("([01][0-9]|2[0-3]):[0-5][0-9]")) }.distinct().sorted()

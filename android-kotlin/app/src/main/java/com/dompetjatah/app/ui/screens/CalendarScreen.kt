@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
+import com.dompetjatah.app.domain.addedAllowance
 import com.dompetjatah.app.domain.getWalletDailyAllowance
 import com.dompetjatah.app.domain.getWalletStatus
 import com.dompetjatah.app.domain.getWorstStatus
@@ -112,6 +113,10 @@ fun CalendarScreen(
         map
     }
 
+    val extraByWallet = remember(state.wallets, state.expenses, special) {
+        state.wallets.associate { it.id to addedAllowance(it, state.expenses, special) }
+    }
+
     fun balanceAt(walletId: String, amount: Long, key: String): Long {
         var balance = amount
         deltasByWallet[walletId]?.forEach { (date, delta) -> if (date <= key) balance += delta }
@@ -121,7 +126,7 @@ fun CalendarScreen(
     /** The worst wallet decides the colour of a day. */
     fun statusOn(key: String, day: Calendar, entries: List<Entry>): String = getWorstStatus(
         state.wallets.map { wallet ->
-            val allowance = getWalletDailyAllowance(wallet, day)
+            val allowance = getWalletDailyAllowance(wallet, day) + (extraByWallet[wallet.id]?.get(key) ?: 0L)
             val quotaSpent = entries
                 .filter { it.walletId == wallet.id && it.usesAllowance(special) }
                 .sumOf { it.amount }

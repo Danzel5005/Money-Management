@@ -69,6 +69,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- "Udah catat belum?"; same restarts as the bills. -->
+        <receiver
+            android:name=".native.RecordReminder"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Answers from the installer, and the first start of an updated version. -->
         <receiver
             android:name=".update.UpdateReceiver"

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
+import com.dompetjatah.app.domain.leftoverOffer
 import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.WalletBudget
 import com.dompetjatah.app.ui.AppIcon
@@ -65,6 +67,7 @@ fun HomeScreen(
     onOpenIncome: () -> Unit,
     onEditExpense: (String) -> Unit,
     onOpenWallet: (String) -> Unit,
+    onLeftover: (walletId: String, add: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state = ui.state
@@ -78,6 +81,11 @@ fun HomeScreen(
         .filter { it.type == TYPE_INCOME && it.isReported }
         .sortedByDescending { it.timestamp ?: it.date }
         .take(4)
+    val offers = remember(state, ui.todayKey) {
+        state.wallets.mapNotNull { wallet ->
+            leftoverOffer(wallet, state.expenses, state.categories.specialExpense, Dates.now())?.let { wallet.id to it }
+        }.toMap()
+    }
     // Of everything that ever came in, the part that has not been spent.
     val remaining = (budget.totalBalance.toFloat() / maxOf(budget.totalBalance + budget.totalSpent, 1L)).coerceIn(0f, 1f)
     val overBudget = allWallets.filter { it.status == "over" }
@@ -115,7 +123,7 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(Spacing.s6))
 
-                WalletSlider(allWallets, onOpenWallet)
+                WalletSlider(allWallets, onOpenWallet, offers, onLeftover)
 
                 Spacer(Modifier.height(Spacing.s2))
             },

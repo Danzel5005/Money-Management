@@ -9,13 +9,16 @@ import com.dompetjatah.app.domain.Categories
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Greeting
+import com.dompetjatah.app.domain.Leftover
 import com.dompetjatah.app.domain.LoadResult
 import com.dompetjatah.app.domain.Normalise
 import com.dompetjatah.app.domain.NotificationSettings
 import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.TYPE_TRANSFER
 import com.dompetjatah.app.domain.Wallet
+import com.dompetjatah.app.domain.answerLeftover
 import com.dompetjatah.app.domain.budget
+import com.dompetjatah.app.domain.startLeftovers
 import com.dompetjatah.app.domain.getWalletBalance
 import com.dompetjatah.app.domain.newId
 import com.dompetjatah.app.domain.purgeTrash
@@ -234,26 +237,30 @@ class DocumentRepository(private val store: DocumentStore) {
     // Wallet operations
     // -----------------------------------------------------------------------
 
-    fun addWallet(name: String, amount: Long, dailyAllowance: Long?): Boolean = mutate { state ->
+    fun addWallet(name: String, amount: Long, dailyAllowance: Long?, edit: (Wallet) -> Wallet = { it }): Boolean = mutate { state ->
+        val day = Dates.key(today())
         state.copy(
-            wallets = state.wallets + Wallet(
+            wallets = state.wallets + edit(Wallet(
                 id = newId(),
                 name = name.trim().ifEmpty { "Dompet Utama" },
                 amount = amount,
                 dailyAllowance = dailyAllowance,
-                startDate = Dates.key(today()),
-            ),
+                startDate = day,
+                leftover = Leftover(day),
+            )),
         )
     }
 
-    fun updateWallet(id: String, name: String, amount: Long, dailyAllowance: Long?): Boolean = mutate { state ->
+    fun updateWallet(id: String, name: String, amount: Long, dailyAllowance: Long?, edit: (Wallet) -> Wallet = { it }): Boolean = mutate { state ->
         state.copy(
             wallets = state.wallets.map {
                 if (it.id != id) it
-                else it.copy(
-                    name = name.trim().ifEmpty { "Dompet Utama" },
-                    amount = amount,
-                    dailyAllowance = dailyAllowance,
+                else edit(
+                    it.copy(
+                        name = name.trim().ifEmpty { "Dompet Utama" },
+                        amount = amount,
+                        dailyAllowance = dailyAllowance,
+                    ),
                 )
             },
         )
@@ -287,7 +294,15 @@ class DocumentRepository(private val store: DocumentStore) {
         state.copy(trash = if (id == null) emptyList() else state.trash.filterNot { it.id == id })
     }
 
-    fun purgeTrash(): Boolean = mutate { purgeTrash(it, today()) }
+    /** Once per app start, new day and restore: old trash goes, new wallets start counting leftovers. */
+    fun dailyUpkeep(): Boolean = mutate { state ->
+        val purged = purgeTrash(state, today())
+        startLeftovers(purged ?: state, today()) ?: purged
+    }
+
+    fun answerLeftover(walletId: String, add: Boolean): Boolean = mutate { state ->
+        state.copy(wallets = state.wallets.map { if (it.id == walletId) answerLeftover(it, add, Dates.key(today())) else it })
+    }
 
     fun deleteTransfer(id: String): Boolean = mutate { state ->
         state.copy(expenses = state.expenses.filterNot { it.id == id || it.linkedTransferId == id })

@@ -17,8 +17,15 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 - **Cocokkan saldo** di Ubah dompet, untuk menyamakan saldo aplikasi dengan saldo
   sebenarnya tanpa menambah pengeluaran.
 
+- Pilih tanggal saat mencatat pengeluaran dan pemasukan. Bisa dimatikan di Atur.
+- **Sisa jatah kemarin** di kartu dompet. Pilih disimpan, atau ditambah ke jatah hari ini.
+  Tiap dompet bisa diatur: tanya, tampilkan saja, atau mati.
+- Pengingat **"Udah catat belum?"** paling banyak dua kali sehari, dan berhenti begitu ada
+  catatan hari itu.
+
 ### Berubah
 
+- Pengingat jatah harian punya kalimat baru yang lebih santai, dengan angkanya di bawah.
 - Tagihan punya isian **Dibayar dari**. Kalau diisi, tagihan bulan ini yang belum lunas
   ikut dihitung di "Cukup N hari". Boleh dikosongkan.
 - Membayar tagihan lewat tombol **Bayar** tidak lagi memotong jatah hari itu. Saldo dan

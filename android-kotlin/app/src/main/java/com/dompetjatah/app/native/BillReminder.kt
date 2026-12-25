@@ -69,31 +69,34 @@ class BillReminder : BroadcastReceiver() {
 
         private fun notify(context: Context, bills: List<Bill>) {
             val notice = billNotice(bills, Dates.key(Dates.now())) ?: return
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            if (!DailyAlarmReceiver.notificationsAllowed(context)) return
-            if (Build.VERSION.SDK_INT >= 26) {
-                manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL, t("Pengingat tagihan"), NotificationManager.IMPORTANCE_DEFAULT),
-                )
-            }
-            val open = PendingIntent.getActivity(
-                context,
-                NOTIFICATION,
-                context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            @Suppress("DEPRECATION")
-            val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL) else Notification.Builder(context)
-            manager.notify(
-                NOTIFICATION,
-                builder.setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(notice.title)
-                    .setContentText(notice.text)
-                    .setStyle(Notification.BigTextStyle().bigText(notice.text))
-                    .setContentIntent(open)
-                    .setAutoCancel(true)
-                    .build(),
-            )
+            postReminder(context, CHANNEL, t("Pengingat tagihan"), NOTIFICATION, notice.title, notice.text)
         }
     }
+}
+
+/** One reminder that opens the app; silent when notifications are off. */
+internal fun postReminder(context: Context, channel: String, channelName: String, id: Int, title: String, text: String) {
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    if (!DailyAlarmReceiver.notificationsAllowed(context)) return
+    if (Build.VERSION.SDK_INT >= 26) {
+        manager.createNotificationChannel(NotificationChannel(channel, channelName, NotificationManager.IMPORTANCE_DEFAULT))
+    }
+    val open = PendingIntent.getActivity(
+        context,
+        id,
+        context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    @Suppress("DEPRECATION")
+    val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel) else Notification.Builder(context)
+    manager.notify(
+        id,
+        builder.setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build(),
+    )
 }
