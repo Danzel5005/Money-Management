@@ -2,13 +2,12 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
-## Belum dirilis
+## 2.3.0 (26 Desember 2026)
 
 ### Baru
 
 - Bahasa Inggris. Pilih di **Atur > Tampilan > Bahasa**. Pengingat, widget, dan PDF ikut
   berganti. Bawaannya tetap Indonesia, dan catatanmu tidak berubah.
-
 - Menghapus transaksi sekarang punya dua pilihan: **kembalikan saldo** atau **saldo tetap**.
   "Saldo tetap" meninggalkan baris Penyesuaian saldo yang tidak masuk Laporan. Berguna
   untuk membuang catatan koreksi yang membuat pengeluaranmu terlihat terlalu besar.
@@ -16,38 +15,29 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
   dipulihkan sampai 30 hari.
 - **Cocokkan saldo** di Ubah dompet, untuk menyamakan saldo aplikasi dengan saldo
   sebenarnya tanpa menambah pengeluaran.
-
 - Pilih tanggal saat mencatat pengeluaran dan pemasukan. Bisa dimatikan di Atur.
 - **Sisa jatah kemarin** di kartu dompet. Pilih disimpan, atau ditambah ke jatah hari ini.
   Tiap dompet bisa diatur: tanya, tampilkan saja, atau mati.
 - Pengingat **"Udah catat belum?"** paling banyak dua kali sehari, dan berhenti begitu ada
   catatan hari itu.
-
 - **Cari dan saring transaksi** di Laporan dan di "Lihat semua". Cari dari catatan,
   kategori, dompet, atau nominal, lalu saring menurut jenis, dompet, tanggal, dan kategori.
-
 - **Kunci aplikasi** dengan PIN 6 angka dan sidik jari (Android 9 ke atas). Awalnya mati.
   Lupa PIN bisa dibuat ulang lewat kunci layar HP, tanpa menghapus data. Di Android 12 ke
   bawah, tangkapan layar tidak bisa dibuat selama kunci menyala.
-
 - **Cadangan otomatis** harian atau mingguan di `Download/Dompet DEN`. Tujuh berkas
   terbaru disimpan. Cadangan yang kamu buat sendiri tidak pernah dihapus aplikasi.
 - Cadangan bisa **dikunci dengan kata sandi**. Kata sandi yang lupa tidak bisa dipulihkan,
   dan berkasnya tidak bisa dibuka di versi 2.2.0.
-
 - **Target tabungan** lewat tombol +. Uangnya bisa disisihkan di dalam dompet atau di
   dompet terpisah. Yang disisihkan tidak ikut dihitung di perkiraan sisa hari. Kalau ada
   tenggat, aplikasi menyarankan setoran per bulan.
-
 - Laporan **membandingkan dengan periode sebelumnya** untuk jumlah hari yang sama, misalnya
   1–26 Desember dengan 1–26 November.
-
 - **Utang-piutang** lewat tombol +. Bisa dibayar bebas atau dicicil tetap (pilih di Atur),
   dengan atau tanpa dompet. Tidak masuk Laporan dan tidak memotong jatah. Jatuh temponya
   tampil di Kalender dan diingatkan.
-
 - **Ekspor CSV** di Laporan: semua transaksi dalam satu berkas untuk Excel atau Google Sheets.
-
 - **Warna dan logo kartu dompet** saat menambah atau mengubah dompet: 12 warna, warna bebas,
   12 logo, atau gambar dari galeri.
 
@@ -67,6 +57,7 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 - Tombol **Urungkan** setelah mengubah transfer lama tidak lagi menghapus transfer itu.
 - "Cukup N hari lagi" tidak lagi turun sehari kalau belanjamu masih sesuai jatah. Yang
   disisihkan sekarang hanya sisa jatah hari ini, bukan jatah penuh.
+- Titik tagihan di Kalender tidak lagi menimpa angka tanggal di layar sempit dengan teks besar.
 
 ## 2.2.0 (24 Desember 2026)
 
