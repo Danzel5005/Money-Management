@@ -1,5 +1,6 @@
 package com.dompetjatah.app.domain
 
+import com.dompetjatah.app.t
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -18,8 +19,8 @@ val DEFAULT_CATEGORIES = listOf("Makanan", "Transportasi", "Belanja", "Tagihan",
 val DEFAULT_INCOME_CATEGORIES_LIST = listOf("Gaji", "Bonus", "Lainnya")
 val DEFAULT_NOTIFICATION_TIMES = listOf("10:00", "15:00", "19:00", "23:00")
 
-const val DEFAULT_GREETING_HEADER = "Halo, tetap di jalur"
-const val DEFAULT_GREETING_FOOTER = "Setiap keputusan kecil bikin uangmu bertahan lebih lama"
+val DEFAULT_GREETING_HEADER: String get() = t("Halo, tetap di jalur")
+val DEFAULT_GREETING_FOOTER: String get() = t("Setiap keputusan kecil bikin uangmu bertahan lebih lama")
 
 const val TYPE_EXPENSE = "expense"
 const val TYPE_INCOME = "income"

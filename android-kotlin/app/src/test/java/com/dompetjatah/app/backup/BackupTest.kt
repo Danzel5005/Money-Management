@@ -8,6 +8,7 @@ import com.dompetjatah.app.domain.Greeting
 import com.dompetjatah.app.domain.NotificationSettings
 import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.date
+import com.dompetjatah.app.domain.getWalletBalance
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -138,6 +139,20 @@ class BackupTest {
         assertEquals(25_000L, state.expenses[0].amount)
         assertEquals("2026-12-17", state.expenses[0].date)
         assertEquals("12:30", state.expenses[0].time)
+    }
+
+    @Test
+    fun `a file saved by 2_2_0 restores, saves again, and every balance stays`() {
+        // Written by the released 2.2.0 APK, sample data only.
+        val raw = javaClass.getResource("/backup-2.2.0.json")!!.readText()
+        val first = Backup.restoredState((Backup.parse(raw) as Backup.ParseResult.Ok).document)
+        val again = Backup.restoredState((Backup.parse(Backup.serialize(first)) as Backup.ParseResult.Ok).document)
+        for (state in listOf(first, again)) {
+            assertEquals(listOf(7_754_500L, 370_000L, 6_000_000L), state.wallets.map { getWalletBalance(it, state.expenses) })
+        }
+        assertEquals(first, again)
+        assertEquals(JSONObject(raw).getJSONArray("expenses").length(), first.expenses.size)
+        assertEquals(2, first.bills.size)
     }
 
     @Test

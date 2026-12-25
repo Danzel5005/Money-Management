@@ -37,6 +37,10 @@ private val CATEGORIES = mapOf(
 )
 
 internal val ENGLISH = mapOf(
+    "Data Dompet DEN tidak dapat dibaca." to "Dompet DEN's data can't be read.",
+    "Halo, tetap di jalur" to "Hi, stay on track",
+    "Setiap keputusan kecil bikin uangmu bertahan lebih lama" to "Every small decision makes your money last longer",
+    "{0}% uangmu masih tersisa" to "{0}% of your money is left",
     "Warna bebas" to "Custom",
     "Kartu" to "Card",
     "Uang tunai" to "Cash",

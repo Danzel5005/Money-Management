@@ -348,26 +348,28 @@ private fun DayCell(
             )
             .pressClickable(onClick = onClick)
             .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
+        // One above the other, so a large font on a narrow phone can not cover the dot.
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = day.toString(),
-            modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2),
             style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
             color = if (isToday) colors.green else ink,
             textAlign = TextAlign.Center,
             maxLines = 1,
         )
-        if (billsPaid != null) {
-            // Hollow once paid, so the difference does not depend on colour.
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 7.dp)
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .then(if (billsPaid) Modifier.border(1.5.dp, colors.ink, CircleShape) else Modifier.background(colors.ink)),
-            )
+        // Hollow once paid, so the difference does not depend on colour.
+        Box(
+            Modifier.size(7.dp).clip(CircleShape).then(
+                when (billsPaid) {
+                    null -> Modifier
+                    true -> Modifier.border(1.5.dp, colors.ink, CircleShape)
+                    false -> Modifier.background(colors.ink)
+                },
+            ),
+        )
         }
     }
 }

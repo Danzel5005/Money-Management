@@ -266,7 +266,7 @@ private fun BalanceCard(
         }
         Spacer(Modifier.height(Spacing.s2))
         Text(
-            "${(remaining * 100).toInt()}% uangmu masih tersisa",
+            t("{0}% uangmu masih tersisa", (remaining * 100).toInt()),
             style = AppTheme.typography.foot,
             color = dim,
         )

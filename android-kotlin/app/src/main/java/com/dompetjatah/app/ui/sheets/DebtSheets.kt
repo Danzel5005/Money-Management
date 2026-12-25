@@ -56,6 +56,7 @@ fun DebtsSheet(ui: UiState, onDismiss: () -> Unit, onOpen: (String) -> Unit, onA
             EmptyInline(AppIcon.Swap, t("Belum ada utang-piutang"), t("Catat uang yang kamu pinjam atau pinjamkan supaya sisanya selalu jelas."))
         } else {
             SheetNote(t("Tidak masuk Laporan dan tidak memotong jatah harian."))
+            Spacer(Modifier.height(Spacing.s3))
         }
         for ((owed, title) in listOf(true to t("Kamu berutang"), false to t("Dipinjam orang"))) {
             // Settled ones sink to the end.

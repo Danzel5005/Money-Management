@@ -1,5 +1,6 @@
 package com.dompetjatah.app.domain
 
+import com.dompetjatah.app.t
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -157,7 +158,7 @@ object StateLoader {
         val json = try {
             JSONObject(raw)
         } catch (error: Exception) {
-            return LoadResult.Failed(raw, "Data Dompet DEN tidak dapat dibaca.")
+            return LoadResult.Failed(raw, t("Data Dompet DEN tidak dapat dibaca."))
         }
         if (!Normalise.isDocument(json)) {
             // A document without wallets/expenses is still a document: it means onboarding.
@@ -166,7 +167,7 @@ object StateLoader {
         return try {
             LoadResult.Loaded(Normalise.normaliseState(json))
         } catch (error: Exception) {
-            LoadResult.Failed(raw, "Data Dompet DEN tidak dapat dibaca.")
+            LoadResult.Failed(raw, t("Data Dompet DEN tidak dapat dibaca."))
         }
     }
 }
