@@ -9,4 +9,5 @@
     <exclude domain="database" path="auto_capture.db-wal" />
     <exclude domain="database" path="auto_capture.db-shm" />
     <exclude domain="sharedpref" path="auto_capture_prefs.xml" />
+    <exclude domain="sharedpref" path="dompet-jatah-secrets.xml" />
 </full-backup-content>

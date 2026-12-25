@@ -26,6 +26,10 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 - **Cari dan saring transaksi** di Laporan dan di "Lihat semua". Cari dari catatan,
   kategori, dompet, atau nominal, lalu saring menurut jenis, dompet, tanggal, dan kategori.
 
+- **Kunci aplikasi** dengan PIN 6 angka dan sidik jari (Android 9 ke atas). Awalnya mati.
+  Lupa PIN bisa dibuat ulang lewat kunci layar HP, tanpa menghapus data. Di Android 12 ke
+  bawah, tangkapan layar tidak bisa dibuat selama kunci menyala.
+
 ### Berubah
 
 - Pengingat jatah harian punya kalimat baru yang lebih santai, dengan angkanya di bawah.

@@ -48,6 +48,7 @@ import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.getWalletDisplay
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
+import com.dompetjatah.app.ui.PinTask
 import com.dompetjatah.app.ui.Sheet
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.View
@@ -99,6 +100,9 @@ fun SettingsSheet(
     onLanguage: (String) -> Unit,
     onGlass: (String) -> Unit = {},
     onPickDate: () -> Unit = {},
+    onPin: (PinTask) -> Unit = {},
+    onFingerprint: () -> Unit = {},
+    onLockMinutes: (Int) -> Unit = {},
     onWidgetWallet: (String) -> Unit = {},
     onWidgetTotal: (Boolean) -> Unit = {},
     onWidgetBackground: (String) -> Unit = {},
@@ -256,6 +260,28 @@ fun SettingsSheet(
         SheetSection(t("Pencatatan")) {
             SwitchRow(t("Pilih tanggal transaksi"), ui.pickDate, onPickDate)
             SheetNote(t("Kalau mati, transaksi baru selalu tercatat di hari ini."))
+        }
+
+        SheetSection(t("Kunci aplikasi")) {
+            val lock = ui.lock
+            SwitchRow(t("Kunci dengan PIN"), lock.enabled, {
+                onPin(if (lock.enabled) PinTask.TurnOff else PinTask.Create(forgot = false))
+            })
+            if (lock.enabled) {
+                if (lock.fingerprintReady) SwitchRow(t("Buka dengan sidik jari"), lock.fingerprint, onFingerprint)
+                Spacer(Modifier.height(Spacing.s2))
+                FieldLabel(t("Kunci lagi setelah keluar"))
+                Spacer(Modifier.height(Spacing.s1))
+                SegmentedChoice(
+                    options = listOf(SelectOption("0", t("Langsung")), SelectOption("1", t("1 menit")), SelectOption("5", t("5 menit"))),
+                    selected = lock.minutes.toString(),
+                    onSelect = { onLockMinutes(it.toInt()) },
+                )
+                Spacer(Modifier.height(Spacing.s2))
+                SettingsActionButton(t("Ganti PIN"), { onPin(PinTask.Change) }, Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote(t("Angka di widget dan notifikasi tetap tampil. Lupa PIN memakai kunci layar HP, jadi orang yang tahu kunci HP juga bisa membukanya."))
         }
 
         // --- Notifications ------------------------------------------------

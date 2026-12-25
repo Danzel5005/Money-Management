@@ -50,7 +50,11 @@ import com.dompetjatah.app.domain.getWalletBalance
 import com.dompetjatah.app.domain.newId
 import com.dompetjatah.app.migration.LegacyLocalStorage
 import com.dompetjatah.app.native.PdfExporter
+import android.os.SystemClock
+import com.dompetjatah.app.data.LockPrefs
+import com.dompetjatah.app.data.LockRules
 import com.dompetjatah.app.native.BillReminder
+import com.dompetjatah.app.native.Fingerprint
 import com.dompetjatah.app.native.RecordReminder
 import com.dompetjatah.app.native.Reminders
 import com.dompetjatah.app.ui.components.CustomNavIcon
@@ -78,6 +82,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val appearance = AppearancePrefs(application)
     private val navIcons = NavIconStore(application, appearance)
     private val widgetPrefs = WidgetPrefs(application)
+    private val lockPrefs = LockPrefs(application)
+    private var hiddenAt: Long? = null
 
     private val _ui = MutableStateFlow(
         UiState(
@@ -89,6 +95,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             widgetTotal = widgetPrefs.showTotal,
             widgetBackground = widgetPrefs.background,
             todayKey = Dates.key(Dates.now()),
+            // From the very first frame, so a restart never shows the app unlocked.
+            lock = LockUi(
+                enabled = lockPrefs.enabled,
+                fingerprint = lockPrefs.fingerprint,
+                fingerprintReady = Fingerprint.available(application),
+                minutes = lockPrefs.minutes,
+                task = if (lockPrefs.enabled) PinTask.Unlock else null,
+            ),
         ),
     )
     val ui: StateFlow<UiState> = _ui.asStateFlow()
@@ -100,6 +114,84 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch { start() }
         viewModelScope.launch { refreshNavIcons() }
+    }
+
+    // -----------------------------------------------------------------------
+    // App lock
+    // -----------------------------------------------------------------------
+
+    private fun setLock(change: (LockUi) -> LockUi) = _ui.update { it.copy(lock = change(it.lock)) }
+
+    fun onHidden() { hiddenAt = SystemClock.elapsedRealtime() }
+
+    fun onShown() {
+        val left = hiddenAt
+        val locks = lockPrefs.enabled && left != null && LockRules.relocks(left, SystemClock.elapsedRealtime(), lockPrefs.minutes)
+        setLock {
+            it.copy(
+                fingerprintReady = Fingerprint.available(getApplication()),
+                task = if (locks) PinTask.Unlock else it.task,
+                shown = it.shown + 1,
+            )
+        }
+    }
+
+    fun startPin(task: PinTask) = setLock { it.copy(task = task, wrong = false, checking = false) }
+
+    fun cancelPin() = setLock {
+        it.copy(task = if ((it.task as? PinTask.Create)?.forgot == true) PinTask.Unlock else null, wrong = false)
+    }
+
+    fun unlock() {
+        // A fingerprint that arrives late must not answer another question.
+        if (_ui.value.lock.task != PinTask.Unlock) return
+        lockPrefs.resetFailures()
+        setLock { it.copy(task = null, wrong = false) }
+    }
+
+    fun pinForgotten() {
+        if (_ui.value.lock.task == PinTask.Unlock) startPin(PinTask.Create(forgot = true))
+    }
+
+    fun pinWait(): Long = lockPrefs.waitLeft()
+
+    fun checkPin(pin: String) {
+        val task = _ui.value.lock.task
+        setLock { it.copy(checking = true) }
+        viewModelScope.launch {
+            val right = withContext(Dispatchers.Default) { lockPrefs.check(pin) }
+            setLock { it.copy(checking = false, wrong = !right, attempts = it.attempts + 1) }
+            if (!right || _ui.value.lock.task != task) return@launch
+            when (task) {
+                PinTask.Unlock -> unlock()
+                PinTask.Change -> startPin(PinTask.Create(forgot = false))
+                PinTask.TurnOff -> {
+                    lockPrefs.turnOff()
+                    setLock { it.copy(enabled = false, task = null) }
+                    toast(t("Kunci aplikasi dimatikan."))
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    fun savePin(pin: String) {
+        setLock { it.copy(checking = true) }
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.Default) { lockPrefs.setPin(pin) }
+            setLock { it.copy(enabled = lockPrefs.enabled, checking = false, wrong = false, task = null) }
+            toast(if (saved) t("PIN tersimpan.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+        }
+    }
+
+    fun toggleFingerprint() {
+        lockPrefs.fingerprint = !lockPrefs.fingerprint
+        setLock { it.copy(fingerprint = lockPrefs.fingerprint) }
+    }
+
+    fun setLockMinutes(minutes: Int) {
+        lockPrefs.minutes = minutes
+        setLock { it.copy(minutes = minutes) }
     }
 
     // -----------------------------------------------------------------------

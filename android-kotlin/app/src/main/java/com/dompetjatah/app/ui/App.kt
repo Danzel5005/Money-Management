@@ -10,6 +10,13 @@ import com.dompetjatah.app.ui.components.LocalGlassBackdrop
 import com.dompetjatah.app.ui.components.LocalGlassMode
 import com.dompetjatah.app.ui.components.liquidGlassSource
 import com.dompetjatah.app.ui.components.liquidSupported
+import android.os.Build
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.dompetjatah.app.ui.screens.PinScreen
 import com.dompetjatah.app.ui.sheets.AllEntriesSheet
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -169,9 +176,20 @@ fun DompetJatahApp(viewModel: AppViewModel) {
             isAppearanceLightNavigationBars = !dark
         }
     }
+    // Nothing to read in the list of recent apps while the lock is on.
+    LaunchedEffect(activity, ui.lock.enabled) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            activity?.setRecentsScreenshotEnabled(!ui.lock.enabled)
+        } else {
+            // Older versions can only hide it together with screenshots.
+            activity?.window?.setFlags(if (ui.lock.enabled) FLAG_SECURE else 0, FLAG_SECURE)
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) viewModel.onHidden()
+            if (event == Lifecycle.Event.ON_START) viewModel.onShown()
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshToday()
                 Updater.onAppVisible(context)
@@ -193,16 +211,35 @@ fun DompetJatahApp(viewModel: AppViewModel) {
                         else -> viewModel.confirmExit()
                     }
                 }
-                when {
-                    ui.migrationFailed != null -> {
-                        RecoveryScreen(viewModel, ui.migrationFailed!!)
-                        ToastHost(ui, viewModel::undo)
+                val pin = ui.lock.task
+                // Covered, not removed: what was being typed is still there after unlocking.
+                Box(
+                    if (pin == null) Modifier.fillMaxSize()
+                    else Modifier.fillMaxSize().clearAndSetSemantics {}.onPreviewKeyEvent { it.key != Key.Back },
+                ) {
+                    when {
+                        ui.migrationFailed != null -> {
+                            RecoveryScreen(viewModel, ui.migrationFailed!!)
+                            ToastHost(ui, viewModel::undo)
+                        }
+                        !ui.ready -> LoadingScreen()
+                        ui.needsSetup -> SetupScreen(onCreate = { name, amount, allowance ->
+                            if (viewModel.createFirstWallet(name, amount, allowance)) null else t("Penyimpanan gagal.")
+                        })
+                        else -> MainShell(viewModel, ui, reduceMotion)
                     }
-                    !ui.ready -> LoadingScreen()
-                    ui.needsSetup -> SetupScreen(onCreate = { name, amount, allowance ->
-                        if (viewModel.createFirstWallet(name, amount, allowance)) null else t("Penyimpanan gagal.")
-                    })
-                    else -> MainShell(viewModel, ui, reduceMotion)
+                }
+                if (pin != null) {
+                    PinScreen(
+                        lock = ui.lock,
+                        task = pin,
+                        waitLeft = viewModel::pinWait,
+                        onCheck = viewModel::checkPin,
+                        onSave = viewModel::savePin,
+                        onUnlock = viewModel::unlock,
+                        onForgot = viewModel::pinForgotten,
+                        onCancel = viewModel::cancelPin,
+                    )
                 }
             }
         }
@@ -301,7 +338,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
     // Pages skip recomposition while only sheets, toasts or pickers change.
     val candidate = ui.copy(
         view = View.Home, sheet = null, sheetVisible = false, overSheet = null, overVisible = false, toast = null,
-        timePicker = null, addTimeDraft = "", navIcons = emptyMap(),
+        timePicker = null, addTimeDraft = "", navIcons = emptyMap(), lock = LockUi(),
     )
     val pageUi = remember(candidate) { candidate }
 
@@ -836,6 +873,9 @@ private fun SheetContent(
             onLanguage = viewModel::setLanguage,
             onGlass = viewModel::setGlass,
             onPickDate = viewModel::togglePickDate,
+            onPin = viewModel::startPin,
+            onFingerprint = viewModel::toggleFingerprint,
+            onLockMinutes = viewModel::setLockMinutes,
             onWidgetWallet = viewModel::toggleWidgetWallet,
             onWidgetTotal = viewModel::setWidgetTotal,
             onWidgetBackground = viewModel::setWidgetBackground,

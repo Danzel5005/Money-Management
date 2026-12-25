@@ -134,6 +134,7 @@ data class UiState(
     val migrationFailed: String? = null,
     /** Decoded custom navigation icons; a page without one uses the built-in icon. */
     val navIcons: Map<View, CustomNavIcon> = emptyMap(),
+    val lock: LockUi = LockUi(),
 ) {
     val wallets: List<com.dompetjatah.app.domain.Wallet> get() = state.wallets
     val expenses: List<com.dompetjatah.app.domain.Entry> get() = state.expenses
@@ -141,6 +142,32 @@ data class UiState(
     val fontScale: Float
         get() = (com.dompetjatah.app.data.AppearancePrefs.FONT_SCALES[font] ?: 1.0).toFloat()
 }
+
+/** What the PIN screen is up for. */
+sealed class PinTask {
+    data object Unlock : PinTask()
+    data object Change : PinTask()
+    data object TurnOff : PinTask()
+
+    /** [forgot] came from the lock, so going back returns to it. */
+    data class Create(val forgot: Boolean) : PinTask()
+}
+
+data class LockUi(
+    val enabled: Boolean = false,
+    val fingerprint: Boolean = true,
+    /** This phone has a fingerprint enrolled. */
+    val fingerprintReady: Boolean = false,
+    val minutes: Int = 1,
+    /** Null while the app is open. */
+    val task: PinTask? = null,
+    val checking: Boolean = false,
+    val wrong: Boolean = false,
+    /** Goes up with every answer, which empties the dots. */
+    val attempts: Int = 0,
+    /** Goes up every time the app comes back, which asks for the fingerprint again. */
+    val shown: Int = 0,
+)
 
 /** Closes the modal on top: the stacked one if there is one, else the sheet. */
 fun UiState.withTopClosed(): UiState =
