@@ -91,7 +91,8 @@ workflow yang gagal di langkah kunci; itu tidak memengaruhi rilisnya.
 
 ## Batasan Android
 
-Diuji 24 Desember 2026 di emulator Android 17 dengan Google Play.
+Diuji 24 Desember 2026 di emulator Android 17 dengan Google Play. Pada 26 Desember 2026, 2.2.0
+memperbarui diri ke 2.3.0 dari rilis GitHub sungguhan, dan semua saldo tetap sama.
 
 | Yang tidak bisa | Bukti |
 | --- | --- |
