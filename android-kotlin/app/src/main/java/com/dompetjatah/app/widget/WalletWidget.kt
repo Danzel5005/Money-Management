@@ -20,7 +20,7 @@ import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.STATUS_EMPTY
 import com.dompetjatah.app.domain.STATUS_NEAR
 import com.dompetjatah.app.domain.STATUS_OVER
-import com.dompetjatah.app.domain.calculateWalletsBudget
+import com.dompetjatah.app.domain.budget
 import com.dompetjatah.app.domain.getWalletDisplay
 
 /** What Atur decides for every dompetjatah widget. */
@@ -98,7 +98,7 @@ class WalletWidget : AppWidgetProvider() {
                 else -> return emptyList()
             }
             if (state.wallets.isEmpty()) return emptyList()
-            val budget = calculateWalletsBudget(state.wallets, state.expenses, Dates.now(), state.categories.specialExpense)
+            val budget = state.budget(Dates.now())
             val prefs = WidgetPrefs(context)
             val chosen = prefs.walletIds
             val rows = ArrayList<Row>()

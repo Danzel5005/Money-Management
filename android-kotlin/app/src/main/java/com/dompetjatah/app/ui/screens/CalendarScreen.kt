@@ -123,7 +123,7 @@ fun CalendarScreen(
         state.wallets.map { wallet ->
             val allowance = getWalletDailyAllowance(wallet, day)
             val quotaSpent = entries
-                .filter { it.walletId == wallet.id && !special.contains(it.category) }
+                .filter { it.walletId == wallet.id && it.usesAllowance(special) }
                 .sumOf { it.amount }
             getWalletStatus(balanceAt(wallet.id, wallet.amount, key), allowance - quotaSpent, quotaSpent, allowance)
         },

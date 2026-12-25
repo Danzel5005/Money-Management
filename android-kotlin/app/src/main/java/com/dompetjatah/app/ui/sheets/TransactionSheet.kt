@@ -151,7 +151,7 @@ fun TransactionEntrySheet(
     val categories = state.categories.forType(entryType)
     var amount by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(editing?.amount ?: sheet.prefillAmount ?: 0L)) }
     var walletId by rememberSaveable(sheet) {
-        mutableStateOf(editing?.walletId ?: state.wallets.firstOrNull()?.id ?: "")
+        mutableStateOf(editing?.walletId ?: sheet.prefillWalletId ?: state.wallets.firstOrNull()?.id ?: "")
     }
     var category by rememberSaveable(sheet) {
         mutableStateOf(

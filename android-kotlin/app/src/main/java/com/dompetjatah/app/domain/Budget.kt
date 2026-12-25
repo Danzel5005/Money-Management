@@ -253,11 +253,16 @@ data class WalletsBudget(
     val status: String,
 )
 
+/** The one budget Beranda, Kalender, Laporan, the widget and the reminders all show. */
+fun AppState.budget(date: Calendar): WalletsBudget =
+    calculateWalletsBudget(wallets, expenses, date, categories.specialExpense, bills)
+
 fun calculateWalletsBudget(
     wallets: List<Wallet>,
     expenses: List<Entry>,
     date: Calendar,
     specialExpenseCategories: List<String> = emptyList(),
+    bills: List<Bill> = emptyList(),
 ): WalletsBudget {
     val todayKey = Dates.key(date)
     val walletBudgets = wallets.map { wallet ->
@@ -275,10 +280,11 @@ fun calculateWalletsBudget(
         val balance = getWalletBalance(wallet, expenses)
         val dailyAllowance = getWalletDailyAllowance(wallet, date)
         val spentToday = outgoings
-            .filter { it.date == todayKey && !specialExpenseCategories.contains(it.category) }
+            .filter { it.date == todayKey && it.usesAllowance(specialExpenseCategories) }
             .sumOf { it.amount }
         val remainingToday = dailyAllowance - spentToday
-        val remainingDays = calculateRemainingDays(balance, dailyAllowance, remainingToday)
+        val owed = bills.filter { it.walletId == wallet.id }.sumOf { it.owedBy(todayKey) }
+        val remainingDays = calculateRemainingDays(balance - owed, dailyAllowance, remainingToday)
         val expectedExhaustionDate = Dates.addDays(date, remainingDays)
         WalletBudget(
             wallet = wallet,
@@ -296,7 +302,7 @@ fun calculateWalletsBudget(
     val dailyAllowance = wallets.sumOf { getWalletDailyAllowance(it, date) }
     val totalBalance = walletBudgets.sumOf { it.balance }
     val spentToday = expenses
-        .filter { it.type == TYPE_EXPENSE && it.date == todayKey && !specialExpenseCategories.contains(it.category) }
+        .filter { it.date == todayKey && it.usesAllowance(specialExpenseCategories) }
         .sumOf { it.amount }
     val totalSpent = expenses.filter { it.type == TYPE_EXPENSE }.sumOf { it.amount }
     val totalIncome = expenses.filter { it.type == TYPE_INCOME }.sumOf { it.amount }

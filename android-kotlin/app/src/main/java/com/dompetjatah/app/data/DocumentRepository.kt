@@ -14,6 +14,7 @@ import com.dompetjatah.app.domain.NotificationSettings
 import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.TYPE_TRANSFER
 import com.dompetjatah.app.domain.Wallet
+import com.dompetjatah.app.domain.budget
 import com.dompetjatah.app.domain.getWalletBalance
 import com.dompetjatah.app.domain.newId
 import com.dompetjatah.app.domain.removeWallet
@@ -417,12 +418,7 @@ class DocumentRepository(private val store: DocumentStore) {
 
     /** Wallet totals used by the notification snapshot. */
     fun notificationWallets(state: AppState, date: Calendar): List<com.dompetjatah.app.domain.WalletBudget> =
-        com.dompetjatah.app.domain.calculateWalletsBudget(
-            state.wallets,
-            state.expenses,
-            date,
-            state.categories.specialExpense,
-        ).wallets
+        state.budget(date).wallets
 
     fun exportJson(state: AppState = _state.value): JSONObject = Backup.create(state)
 

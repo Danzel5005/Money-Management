@@ -41,6 +41,7 @@ fun removeWallet(state: AppState, walletId: String): AppState {
             if (entry.type == TYPE_TRANSFER) !entry.touches(walletId) || entry.touchesAny(left)
             else entry.walletId != walletId
         },
+        bills = state.bills.map { if (it.walletId == walletId) it.copy(walletId = null) else it },
         homeWalletId = if (state.homeWalletId == walletId) "all" else state.homeWalletId,
         reportWalletId = if (state.reportWalletId == walletId) "all" else state.reportWalletId,
     )

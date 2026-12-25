@@ -25,6 +25,12 @@ const val TYPE_EXPENSE = "expense"
 const val TYPE_INCOME = "income"
 const val TYPE_TRANSFER = "transfer"
 
+/**
+ * What an expense or income really was. It sits beside `type`, never instead of it, so
+ * 2.2.0 still reads the right direction and keeps the wallet balance correct.
+ */
+const val KIND_BILL = "bill"
+
 fun newId(): String = UUID.randomUUID().toString()
 
 data class Wallet(
@@ -86,10 +92,16 @@ data class Entry(
     val toWalletId: String? = null,
     val linkedTransferId: String? = null,
     val createdAt: String? = null,
+    /** One of the KIND_ values; null for an ordinary record. */
+    val kind: String? = null,
     val extra: Map<String, Any?> = emptyMap(),
 ) {
     val isTransfer: Boolean get() = type == TYPE_TRANSFER
     val isIncome: Boolean get() = type == TYPE_INCOME
+
+    /** Whether it eats into the daily allowance. */
+    fun usesAllowance(specialCategories: List<String>): Boolean =
+        type == TYPE_EXPENSE && kind == null && category !in specialCategories
 
     fun toJson(): JSONObject {
         val json = JSONObject()
@@ -115,13 +127,14 @@ data class Entry(
         if (timestamp != null) json.put("timestamp", timestamp) else json.remove("timestamp")
         if (linkedTransferId != null) json.put("linkedTransferId", linkedTransferId) else json.remove("linkedTransferId")
         if (createdAt != null) json.put("createdAt", createdAt) else json.remove("createdAt")
+        if (kind != null) json.put("kind", kind) else json.remove("kind")
         return json
     }
 
     companion object {
         private val KNOWN = setOf(
             "id", "type", "walletId", "amount", "category", "note", "date", "time", "timestamp",
-            "fee", "fromWalletId", "toWalletId", "linkedTransferId", "createdAt",
+            "fee", "fromWalletId", "toWalletId", "linkedTransferId", "createdAt", "kind",
         )
 
         fun fromJson(json: JSONObject): Entry {
@@ -141,6 +154,7 @@ data class Entry(
                 toWalletId = json.optStringOrNull("toWalletId"),
                 linkedTransferId = json.optStringOrNull("linkedTransferId"),
                 createdAt = json.optStringOrNull("createdAt"),
+                kind = json.optStringOrNull("kind"),
                 extra = extras(json, KNOWN),
             )
         }

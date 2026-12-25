@@ -76,10 +76,47 @@ class BillTest {
     }
 
     @Test
+    fun `an unpaid bill of this month lowers the days left and a paid one does not`() {
+        val wallets = listOf(wallet("w1", 4_550_000, dailyAllowance = 50_000))
+        val spent = entry("a", amount = 50_000, date = "2026-12-05")
+        val december = bill("2026-12-10").copy(walletId = "w1")
+        fun days(bill: Bill, today: String = "2026-12-05", entries: List<Entry> = listOf(spent.copy(date = today))) =
+            calculateWalletsBudget(wallets, entries, Dates.parseKey(today)!!, bills = listOf(bill)).remainingDays
+
+        assertEquals(83, days(december))
+        assertEquals(90, days(december.withPaid("2026-12-10", true)))
+        // January's payment counts from the first of January, and a late one stays counted.
+        assertEquals(83, days(december.withPaid("2026-12-10", true), "2027-01-01"))
+        assertEquals(76, days(december, "2027-01-01"))
+        assertEquals(90, days(december, "2026-11-30"))
+        assertEquals(90, days(december.copy(walletId = null)))
+        assertEquals(0L, bill("2026-10-10", times = 2, paid = listOf("2026-10", "2026-11")).owedBy("2027-05-01"))
+    }
+
+    @Test
+    fun `paying a bill lowers the balance but not today's allowance`() {
+        val wallets = listOf(wallet("w1", 1_000_000, dailyAllowance = 50_000))
+        val payment = entry("p", amount = 350_000, category = "Tagihan", date = "2026-12-10").copy(kind = KIND_BILL)
+        val budget = calculateWalletsBudget(wallets, listOf(payment), date(2026, 12, 10))
+        assertEquals(50_000L, budget.remainingToday)
+        assertEquals(650_000L, budget.totalBalance)
+        assertEquals(350_000L, budget.totalSpent)
+        assertEquals(STATUS_SAFE, budget.status)
+        assertEquals(payment, Entry.fromJson(JSONObject(payment.toJson().toString())))
+    }
+
+    @Test
+    fun `deleting its wallet keeps the bill without a wallet`() {
+        val state = AppState(wallets = listOf(wallet("w1", 1), wallet("w2", 1)), bills = listOf(bill("2026-12-10").copy(walletId = "w1")))
+        assertEquals(listOf<String?>(null), removeWallet(state, "w1").bills.map { it.walletId })
+        assertEquals(listOf<String?>("w1"), removeWallet(state, "w2").bills.map { it.walletId })
+    }
+
+    @Test
     fun `bills survive saving, a backup and an old document without them`() {
         val state = AppState(
             wallets = listOf(wallet("w1", 1_000_000)),
-            bills = listOf(bill("2026-12-05", times = 12, paid = listOf("2026-12")).copy(extra = mapOf("warna" to "biru"))),
+            bills = listOf(bill("2026-12-05", times = 12, paid = listOf("2026-12")).copy(walletId = "w1", extra = mapOf("warna" to "biru"))),
         )
         val loaded = StateLoader.load(state.toJson().toString()) as LoadResult.Loaded
         assertEquals(state.bills, loaded.state.bills)

@@ -36,7 +36,8 @@ import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.TYPE_TRANSFER
 import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.buildNotificationSnapshot
-import com.dompetjatah.app.domain.calculateWalletsBudget
+import com.dompetjatah.app.domain.budget
+import com.dompetjatah.app.domain.KIND_BILL
 import com.dompetjatah.app.domain.getTransferBalances
 import com.dompetjatah.app.domain.getWalletBalance
 import com.dompetjatah.app.domain.newId
@@ -154,12 +155,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         refreshAutoCapture()
     }
 
-    private fun budgetOf(state: AppState) = calculateWalletsBudget(
-        state.wallets,
-        state.expenses,
-        Dates.now(),
-        state.categories.specialExpense,
-    )
+    private fun budgetOf(state: AppState) = state.budget(Dates.now())
 
     /** Called from the recovery screen's "Coba lagi". */
     fun retryStartup() {
@@ -382,6 +378,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             prefillAmount = bill.amount,
             prefillCategory = "Tagihan",
             prefillNote = bill.name,
+            prefillWalletId = bill.walletId,
             bill = Sheet.BillDetail(bill.id, due),
         ),
     )
@@ -542,8 +539,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             java.util.Locale.US, "%02d:%02d",
             recordedAt.get(Calendar.HOUR_OF_DAY), recordedAt.get(Calendar.MINUTE),
         )
-        val entry = Entry(
-            id = previous?.id ?: newId(),
+        val fresh = Entry(
+            id = newId(),
             type = input.entryType,
             walletId = input.walletId,
             amount = input.amount,
@@ -551,8 +548,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             note = input.note.trim(),
             date = date,
             time = time,
-            timestamp = previous?.timestamp ?: "${date}T${time}:00",
+            timestamp = "${date}T${time}:00",
+            kind = if (input.bill != null) KIND_BILL else null,
         )
+        // Copied, so whatever else the record carries survives the edit.
+        val entry = previous?.copy(
+            walletId = fresh.walletId, amount = fresh.amount, category = fresh.category, note = fresh.note,
+        ) ?: fresh
         val written = when {
             previous != null -> repository.updateExpense(entry)
             input.bill != null -> repository.setBillPaid(input.bill.id, input.bill.due, true, payment = entry)
@@ -668,7 +670,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             is ConfirmAction.DeleteBill -> {
                 val deleted = repository.deleteBill(action.id)
-                _ui.update { it.copy(state = repository.current()) }
+                _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
                 toast(if (deleted) t("Tagihan dihapus.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
             }
             is ConfirmAction.DeleteCategory -> {
@@ -706,7 +708,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun billsChanged(message: String) {
-        _ui.update { it.copy(state = repository.current()).withTopClosed() }
+        _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())).withTopClosed() }
         syncNotifications()
         toast(message)
     }

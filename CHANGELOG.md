@@ -11,6 +11,10 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
 ### Berubah
 
+- Tagihan punya isian **Dibayar dari**. Kalau diisi, tagihan bulan ini yang belum lunas
+  ikut dihitung di "Cukup N hari". Boleh dikosongkan.
+- Membayar tagihan lewat tombol **Bayar** tidak lagi memotong jatah hari itu. Saldo dan
+  Laporan tetap berubah.
 - Teks Indonesia dirapikan supaya tidak bercampur: "Backup" jadi "Cadangan", "Edit" jadi
   "Ubah", "Default" jadi "Bawaan", "Reset" jadi "Atur ulang". Berkas cadangan lama tetap
   bisa dipulihkan.

@@ -28,6 +28,7 @@ import com.dompetjatah.app.ui.components.MoneyField
 import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.components.SegmentedChoice
+import com.dompetjatah.app.ui.components.SelectField
 import com.dompetjatah.app.ui.components.SelectOption
 import com.dompetjatah.app.ui.screens.dueText
 import com.dompetjatah.app.ui.theme.AppTheme
@@ -50,6 +51,7 @@ fun BillFormSheet(
     var dueDate by rememberSaveable(sheet) { mutableStateOf(editing?.dueDate ?: sheet.date) }
     var monthly by rememberSaveable(sheet) { mutableStateOf(editing?.monthly ?: true) }
     var times by rememberSaveable(sheet) { mutableStateOf(editing?.times?.takeIf { it > 0 }?.toString() ?: "") }
+    var walletId by rememberSaveable(sheet) { mutableStateOf(editing?.walletId ?: "") }
     var error by rememberSaveable(sheet) { mutableStateOf("") }
 
     SheetScaffold(title = if (editing != null) t("Ubah tagihan") else t("Tambah tagihan"), onDismiss = onDismiss) {
@@ -61,6 +63,18 @@ fun BillFormSheet(
         FieldLabel(t("Nominal sekali bayar"))
         Spacer(Modifier.height(Spacing.s1))
         MoneyField(amount, { amount = Money.formatInput(it); error = "" }, placeholder = "350.000", label = t("Nominal sekali bayar"))
+        Spacer(Modifier.height(Spacing.s3))
+
+        FieldLabel(t("Dibayar dari"), optional = t("(opsional)"))
+        Spacer(Modifier.height(Spacing.s1))
+        SelectField(
+            value = walletId,
+            options = listOf(SelectOption("", t("Belum ditentukan"))) + ui.wallets.map { SelectOption(it.id, it.name) },
+            onSelect = { walletId = it },
+            ariaLabel = t("Dibayar dari"),
+        )
+        Spacer(Modifier.height(Spacing.s1))
+        SheetNote(t("Kalau dompetnya diisi, tagihan bulan ini yang belum lunas ikut dihitung di perkiraan sisa hari."))
         Spacer(Modifier.height(Spacing.s3))
 
         FieldLabel(t("Berulang"))
@@ -116,6 +130,7 @@ fun BillFormSheet(
                     dueDate = dueDate,
                     monthly = monthly,
                     times = if (monthly) times.toIntOrNull() ?: 0 else 0,
+                    walletId = walletId.ifEmpty { null },
                 )
                 error = onSave(bill) ?: ""
             })

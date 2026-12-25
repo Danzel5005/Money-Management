@@ -36,6 +36,7 @@ sealed class Sheet {
         val prefillAmount: Long? = null,
         val prefillCategory: String? = null,
         val prefillNote: String? = null,
+        val prefillWalletId: String? = null,
         val captureId: String? = null,
         /** Set when this records the payment of a bill. */
         val bill: BillDetail? = null,

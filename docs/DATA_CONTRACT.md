@@ -76,6 +76,12 @@ and `startDate` — the same fields the web build wrote.
 | `timestamp` | String (`YYYY-MM-DDTHH:mm:00`) | all | Sort key; never parsed for display. |
 | `linkedTransferId` | String? | the auto-created fee | Ties the fee to its transfer. |
 | `createdAt` | String? (ISO instant) | transfer | |
+| `kind` | String? | expense, income | 2.3.0. Absent on an ordinary record. `"bill"`: paid through **Bayar**; it changes the balance and the reports but not the daily allowance. |
+
+`kind` never replaces `type`: an unknown `type` reads as an expense, so a new one
+would turn income into spending in an older build. 2.2.0 keeps `kind` as an unknown
+key and shows the right balance, but it counts a bill payment against the allowance,
+and it drops `kind` when that entry is edited there.
 
 ### Bill
 
@@ -88,6 +94,7 @@ and `startDate` — the same fields the web build wrote.
 | `monthly` | Boolean | `true` repeats on the same day; shorter months use their last day. |
 | `times` | Int | How many months it runs; 0 has no end. Ignored when `monthly` is false. |
 | `paid` | [String] (`YYYY-MM`) | Months already paid. |
+| `walletId` | String? | 2.3.0. The wallet it is paid from. Unpaid months up to the current one are set aside in "Cukup N hari". Absent: only a reminder. |
 
 Paying a bill can add a normal expense Entry. The two are not linked afterwards:
 deleting that Entry leaves the bill paid, and the other way round.
