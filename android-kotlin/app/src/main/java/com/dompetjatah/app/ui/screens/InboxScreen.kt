@@ -246,7 +246,7 @@ private fun TotalBlock(label: String, amount: Long, ink: Color, modifier: Modifi
 
 /**
  * The card gesture. The row follows the finger, dims, and only a clearly
- * horizontal drag is claimed Ã¢â‚¬â€ vertical scrolling of the list keeps working.
+ * horizontal drag is claimed, vertical scrolling of the list keeps working.
  */
 @Composable
 private fun SwipeableCaptureCard(
@@ -555,7 +555,7 @@ private fun Onboarding(
             Spacer(Modifier.height(Spacing.s3))
             for ((title, body) in listOf(
                 t("Tidak pernah otomatis tercatat.") to t(" Setiap transaksi harus kamu terima, ubah, atau abaikan."),
-                t("Diproses di perangkatmu.") to t(" Isi notifikasi tidak dikirim ke server mana pun."),
+                t("Diproses di HP-mu.") to t(" Isi notifikasi tidak dikirim ke server mana pun."),
                 t("Hanya dari aplikasi pilihanmu.") to t(" Aplikasi lain diabaikan."),
                 t("Bisa dicabut kapan saja") to t(" lewat pengaturan akses notifikasi Android."),
             )) {
@@ -587,7 +587,7 @@ private fun Onboarding(
                     )
                     Spacer(Modifier.height(Spacing.s1))
                     Text(
-                        t("Akses notifikasi diberikan Android untuk seluruh notifikasi perangkat, bukan hanya ") +
+                        t("Akses notifikasi diberikan Android untuk seluruh notifikasi HP, bukan hanya ") +
                             t("aplikasi yang kamu pilih. Dompet DEN menyaring sendiri dan hanya memproses ") +
                             t("notifikasi dari aplikasi yang kamu aktifkan."),
                         style = AppTheme.typography.foot,

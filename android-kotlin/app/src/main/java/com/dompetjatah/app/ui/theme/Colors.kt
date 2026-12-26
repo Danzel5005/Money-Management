@@ -66,6 +66,16 @@ data class AppColors(
     val walletFaces: List<Pair<Color, Color>> get() = WalletFaces
 }
 
+/** Surfaces that keep one colour in both themes, with white text on them. */
+val HeroGreen = Color(0xFF26714E)
+val HeroTrack = Color(0x40FFFFFF)
+val ToastSurface = Color(0xFF263B2D)
+val ToastButton = Color(0x2BFFFFFF)
+val ToastAction = Color(0xFFBFE8C8)
+val CardStrip = Color(0x33000000)
+val CardOverPlate = Color(0xFF59221F)
+val CardNegative = Color(0xFFFFD9D4)
+
 private val WalletFaces = listOf(
     Color(0xFF256F4F) to Color(0xFF1B5C41),
     Color(0xFF1D6B6C) to Color(0xFF165455),
@@ -95,15 +105,16 @@ val LightColors = AppColors(
     surfaceRaised = Color(0xFFF4F4F2),
     lineSoft = Color(0xFFF0F1EF),
     field = Color(0xFFFFFFFF),
-    fieldLine = Color(0xFFDFE4DF),
+    // 3:1 on white and on the page: the edge is what shows where a field is.
+    fieldLine = Color(0xFF868F88),
     text2 = Color(0xFF59645D),
     text3 = Color(0xFF68716A),
     text4 = Color(0xFF68716A),
-    greenLine = Color(0xFFB7D0BF),
+    greenLine = Color(0xFF6A987C),
     dangerPale = Color(0xFFFFF0EE),
     dangerLine = Color(0xFFF0D7D4),
     warnPale = Color(0xFFFFF6DF),
-    warnInk = Color(0xFF8C6419),
+    warnInk = Color(0xFF845E17),
     navBg = Color(0xEDFFFFFF),
     overlay = Color(0x6617241C),
     tintNeutral = Color(0xFFF6F7F5),
@@ -139,7 +150,7 @@ val DarkColors = AppColors(
     greenPale = Color(0xFF1B3A29),
     line = Color(0xFF2A352E),
     surface = Color(0xFF1A221D),
-    red = Color(0xFFE28279),
+    red = Color(0xFFE8918A),
     yellow = Color(0xFFD8A848),
     blue = Color(0xFF6FA8DC),
     bluePale = Color(0xFF1B2A38),
@@ -149,11 +160,11 @@ val DarkColors = AppColors(
     surfaceRaised = Color(0xFF222C25),
     lineSoft = Color(0xFF263029),
     field = Color(0xFF1E2721),
-    fieldLine = Color(0xFF33403A),
+    fieldLine = Color(0xFF6B7871),
     text2 = Color(0xFFB3BDB5),
     text3 = Color(0xFFA3AEA6),
     text4 = Color(0xFF9AA59D),
-    greenLine = Color(0xFF2F5741),
+    greenLine = Color(0xFF4A8461),
     dangerPale = Color(0xFF3A2320),
     dangerLine = Color(0xFF54312C),
     warnPale = Color(0xFF3A2F1A),

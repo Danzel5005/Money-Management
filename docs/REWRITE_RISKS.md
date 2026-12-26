@@ -9,9 +9,9 @@ permission, then parity drift, then polish.
 
 **How it could happen.** The Capacitor build's document lives in WebView
 localStorage. Reading it means running a hidden WebView on `https://localhost`
-and evaluating JavaScript. Anything that makes that read fail — WebView not
+and evaluating JavaScript. Anything that makes that read fail, WebView not
 initialised, a security patch, a device with WebView disabled, a layout change in
-Chromium's storage backend — returns "nothing".
+Chromium's storage backend, returns "nothing".
 
 **How it did happen.** During this rewrite, the first build treated a failed
 read as "no data saved" and flagged the migration complete with zero records. The
@@ -49,7 +49,7 @@ them; changing `applicationId` or the FileProvider authority breaks sharing.
 **What prevents it.** All four class names and the authority
 `${applicationId}.fileprovider` are unchanged, and the auto-capture store and
 reminder receiver are the *original Java files*, not ports. `versionCode` is 2 so
-the install is an update, signed with the same debug keystore — verified by
+the install is an update, signed with the same debug keystore, verified by
 comparing certificate SHA-256 digests before installing, and by `firstInstallTime`
 staying at its original value after the update.
 

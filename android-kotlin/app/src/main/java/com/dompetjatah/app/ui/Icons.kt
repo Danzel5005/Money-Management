@@ -16,7 +16,7 @@ import androidx.compose.material3.LocalContentColor
  * The app's icon set, drawn from the same path data as `src/ui.js`.
  *
  * Reusing the SVG strings means every glyph has the same silhouette as the
- * shipped app — no icon gets "redesigned" by a port. Circles and rectangles from
+ * shipped app, no icon gets "redesigned" by a port. Circles and rectangles from
  * the source are expressed as equivalent path data because that is what the
  * stroke renderer needs.
  */

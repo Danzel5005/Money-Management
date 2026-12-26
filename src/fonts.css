@@ -1,5 +1,5 @@
 /* Inter, bundled locally so the app works fully offline.
-   SIL Open Font License 1.1 — see LICENSE-Inter.txt beside this file.
+   SIL Open Font License 1.1, see LICENSE-Inter.txt beside this file.
    The files are variable fonts (fvar/gvar/HVAR), so one file serves every
    weight: latin covers Indonesian plus the digits and punctuation money uses,
    latin-ext is only fetched for characters outside that range. */

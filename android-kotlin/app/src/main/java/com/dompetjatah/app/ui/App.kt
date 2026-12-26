@@ -29,6 +29,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -124,6 +126,9 @@ import com.dompetjatah.app.ui.sheets.TrashSheet
 import com.dompetjatah.app.ui.sheets.UpdateBanner
 import com.dompetjatah.app.ui.sheets.WalletFormSheet
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.ToastAction
+import com.dompetjatah.app.ui.theme.ToastButton
+import com.dompetjatah.app.ui.theme.ToastSurface
 import com.dompetjatah.app.ui.theme.DompetJatahTheme
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Motion
@@ -162,7 +167,7 @@ import kotlinx.coroutines.withContext
 /**
  * The whole app: theme, page, navigation, sheet host and toast.
  *
- * Mirrors the web app's composition root — one place decides what is on screen,
+ * Mirrors the web app's composition root, one place decides what is on screen,
  * and the screens themselves only render and report intent.
  */
 @Composable
@@ -225,7 +230,8 @@ fun DompetJatahApp(viewModel: AppViewModel) {
                 // Covered, not removed: what was being typed is still there after unlocking.
                 Box(
                     if (pin == null) Modifier.fillMaxSize()
-                    else Modifier.fillMaxSize().clearAndSetSemantics {}.onPreviewKeyEvent { it.key != Key.Back },
+                    else Modifier.fillMaxSize().clearAndSetSemantics {}.onPreviewKeyEvent { it.key != Key.Back }
+                        .focusProperties { onEnter = { cancelFocusChange() } }.focusGroup(),
                 ) {
                     when {
                         ui.migrationFailed != null -> {
@@ -264,7 +270,7 @@ private fun LoadingScreen() {
 }
 
 /**
- * Shown only when the saved document exists but cannot be read — the app must
+ * Shown only when the saved document exists but cannot be read, the app must
  * never fall through to an empty list in that case.
  */
 @Composable
@@ -692,7 +698,7 @@ private fun ToastHost(ui: UiState, onUndo: (UndoAction) -> Unit) {
                     .padding(horizontal = Spacing.s4)
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF263B2D))
+                    .background(ToastSurface)
                     .padding(vertical = if (shown.undo != null) 0.dp else Spacing.s2)
                     .padding(start = Spacing.s4, end = if (shown.undo != null) Spacing.s1 else Spacing.s4),
                 verticalAlignment = Alignment.CenterVertically,
@@ -705,7 +711,7 @@ private fun ToastHost(ui: UiState, onUndo: (UndoAction) -> Unit) {
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0x2BFFFFFF))
+                            .background(ToastButton)
                             .clickable(role = Role.Button, onClick = { onUndo(undo) })
                             .padding(horizontal = Spacing.s3),
                         contentAlignment = Alignment.Center,
@@ -714,7 +720,7 @@ private fun ToastHost(ui: UiState, onUndo: (UndoAction) -> Unit) {
                             t("Urungkan"),
                             style = AppTheme.typography.foot,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFFBFE8C8),
+                            color = ToastAction,
                         )
                     }
                 }

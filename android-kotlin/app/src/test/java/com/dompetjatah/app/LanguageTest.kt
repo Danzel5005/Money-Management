@@ -35,11 +35,13 @@ class LanguageTest {
         val day = Dates.parseKey("2026-05-01")!!
         assertEquals("3 hari", t("{0} hari", 3))
         assertEquals("1 Mei 2026", Dates.long(day))
+        assertEquals("06.00", Dates.timeLabel("06:00"))
         Language.english = true
         assertEquals("3 days", t("{0} hari", 3))
         assertEquals("1 day", t("{0} hari", 1))
         assertEquals("21 days", t("{0} hari", 21))
         assertEquals("1 May 2026", Dates.long(day))
+        assertEquals("06:00", Dates.timeLabel("06:00"))
         assertEquals("Other", categoryLabel("Lainnya"))
         assertEquals("Kopi", categoryLabel("Kopi"))
     }

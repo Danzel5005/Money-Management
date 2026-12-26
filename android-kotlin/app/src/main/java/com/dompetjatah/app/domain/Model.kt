@@ -341,9 +341,7 @@ data class AppState(
     }
 }
 
-// ---------------------------------------------------------------------------
 // Small JSON helpers. Kept here so every parser treats missing values the same.
-// ---------------------------------------------------------------------------
 
 internal fun JSONObject.optStringOrNull(key: String): String? =
     if (!has(key) || isNull(key)) null else optString(key)

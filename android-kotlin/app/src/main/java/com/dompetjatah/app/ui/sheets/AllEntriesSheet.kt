@@ -160,7 +160,7 @@ fun AllEntriesSheet(
                 Spacer(Modifier.height(Spacing.s1))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     for (name in options) {
-                        ChoiceChip(categoryLabel(name), name in categories) {
+                        ChoiceChip(categoryLabel(name), name in categories, multi = true) {
                             chosen = if (name in categories) chosen - name else chosen + name
                             limit = PAGE
                         }

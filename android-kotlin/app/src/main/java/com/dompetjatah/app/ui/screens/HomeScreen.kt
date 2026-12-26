@@ -48,6 +48,8 @@ import com.dompetjatah.app.ui.components.TwoPane
 import com.dompetjatah.app.ui.components.WalletSlider
 import com.dompetjatah.app.ui.components.pressClickable
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.HeroGreen
+import com.dompetjatah.app.ui.theme.HeroTrack
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 
@@ -56,7 +58,7 @@ import com.dompetjatah.app.ui.theme.Spacing
  *
  * Layout order is the contract: heading, over-budget alert, total-balance card,
  * the wallet slider, then the two recent lists. Beranda always summarises every
- * wallet â€” the wallet filter lives in Laporan only.
+ * wallet, the wallet filter lives in Laporan only.
  */
 @Composable
 fun HomeScreen(
@@ -224,7 +226,7 @@ private fun BalanceCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.group))
-            .background(Color(0xFF26714E))
+            .background(HeroGreen)
             .padding(Spacing.s5),
     ) {
         Text(t("Total saldo"), style = AppTheme.typography.sub, fontWeight = FontWeight.Medium, color = dim)
@@ -254,7 +256,7 @@ private fun BalanceCard(
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(Radius.pill))
-                .background(Color(0x40FFFFFF)),
+                .background(HeroTrack),
         ) {
             Box(
                 Modifier

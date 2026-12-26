@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TRASH_DAYS
@@ -42,8 +44,9 @@ fun TrashSheet(ui: UiState, onDismiss: () -> Unit, onRestore: (String) -> Unit, 
         Spacer(Modifier.height(Spacing.s3))
         items.forEachIndexed { index, item ->
             if (index > 0) Hairline()
+            val title = "${entryTitle(item.main)} ${Money.rupiah(item.main.amount)}"
             ManageRow(
-                title = "${entryTitle(item.main)} ${Money.rupiah(item.main.amount)}",
+                title = title,
                 detail = listOfNotNull(
                     listOfNotNull(
                         Dates.parseKey(item.main.date)?.let { Dates.short(it) },
@@ -54,8 +57,8 @@ fun TrashSheet(ui: UiState, onDismiss: () -> Unit, onRestore: (String) -> Unit, 
                 ).joinToString("\n"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                SettingsActionButton(t("Pulihkan"), { onRestore(item.id) }, Modifier.weight(1f))
-                SettingsActionButton(t("Hapus permanen"), { onDelete(item.id) }, Modifier.weight(1f))
+                SettingsActionButton(t("Pulihkan"), { onRestore(item.id) }, Modifier.weight(1f).semantics { contentDescription = t("Pulihkan {0}", title) })
+                SettingsActionButton(t("Hapus permanen"), { onDelete(item.id) }, Modifier.weight(1f).semantics { contentDescription = t("Hapus permanen {0}", title) })
             }
             Spacer(Modifier.height(Spacing.s3))
         }

@@ -44,6 +44,14 @@ class ContrastTest {
     @Test
     fun `dark theme`() = check("dark", DarkColors)
 
+    /** WCAG 1.4.11: the edge that shows where a field, chip or button is. */
+    @Test
+    fun `control edges reach 3 to 1`() {
+        for (c in listOf(LightColors, DarkColors)) for (edge in listOf(c.fieldLine, c.greenLine)) for (on in listOf(c.field, c.surface, c.body)) {
+            assertTrue("$edge on $on", ratio(edge, on) >= 3.0)
+        }
+    }
+
     @Test
     fun `labels on every wallet colour`() {
         for (face in LightColors.walletFaces.flatMap { it.toList() }) {

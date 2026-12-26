@@ -109,7 +109,7 @@ fun DeleteWalletSheet(
                 enabled = matches,
                 onClick = {
                     haptic.performHapticFeedback(Haptic.confirm)
-                    if (!onDelete()) error =t("Dompet belum terhapus karena penyimpanan gagal. Periksa ruang perangkat, lalu coba lagi.")
+                    if (!onDelete()) error =t("Dompet belum terhapus karena penyimpanan gagal. Periksa ruang penyimpanan, lalu coba lagi.")
                 },
             )
         }

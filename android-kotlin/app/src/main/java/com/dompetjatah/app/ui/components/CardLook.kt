@@ -68,6 +68,14 @@ private val LOGOS: List<Pair<AppIcon, String>>
         AppIcon.Car to t("Kendaraan"), AppIcon.Gift to t("Hadiah"), AppIcon.Heart to t("Hati"), AppIcon.Star to t("Bintang"),
     )
 
+/** What a screen reader says for each of [CARD_COLORS], in the same order. */
+private val COLOR_NAMES: List<String>
+    get() = listOf(
+        t("Hijau"), t("Hijau toska"), t("Biru"), t("Ungu tua"),
+        t("Ungu"), t("Merah muda"), t("Merah"), t("Merah bata"),
+        t("Cokelat"), t("Hijau zaitun"), t("Abu-abu"), t("Hitam"),
+    )
+
 /** A picture wins over a built-in logo; nothing is drawn without either. */
 @Composable
 fun WalletLogo(icon: String?, image: ImageBitmap?) {
@@ -134,7 +142,7 @@ fun CardLookFields(
     } else if (color.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s1), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
             CARD_COLORS.forEachIndexed { index, hex ->
-                Choice(hex == color, t("Warna {0}", index + 1), { onColor(hex) }) {
+                Choice(hex == color, COLOR_NAMES[index], { onColor(hex) }) {
                     Box(Modifier.size(34.dp).clip(CircleShape).background(cardColor(hex)!!), contentAlignment = Alignment.Center) {
                         if (hex == color) Icon(AppIcon.Check, size = 18.dp, color = Color.White, strokeWidth = 2.6f)
                     }

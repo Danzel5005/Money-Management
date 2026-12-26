@@ -4,8 +4,8 @@ import { icon } from "./ui.js";
 /**
  * First run: the only screen shown before any dompet exists.
  *
- * It is deliberately a single form — one dompet, one balance, one daily
- * allowance — because nothing else in the app is useful without them.
+ * It is deliberately a single form, one dompet, one balance, one daily
+ * allowance, because nothing else in the app is useful without them.
  */
 export function renderSetup() {
   app.innerHTML = `

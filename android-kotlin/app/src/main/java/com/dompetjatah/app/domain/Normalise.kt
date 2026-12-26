@@ -11,7 +11,7 @@ import java.util.Calendar
  * Three shapes exist on real devices: the current multi-wallet document, the
  * single-wallet document from before wallets were plural, and a document that
  * cannot be read at all. Only the last one produces an empty app, and the caller
- * decides that — never this function.
+ * decides that, never this function.
  */
 object Normalise {
 

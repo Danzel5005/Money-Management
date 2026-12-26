@@ -1,4 +1,4 @@
-// Flags identifiers used but never imported/declared in a module — the exact
+// Flags identifiers used but never imported/declared in a module, the exact
 // failure mode a refactor introduces. Heuristic: collect imported + declared
 // names plus known globals, then report calls/refs to unknown bare identifiers.
 import { readFileSync } from "node:fs";

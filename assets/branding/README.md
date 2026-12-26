@@ -2,10 +2,10 @@
 
 Letakkan file desain di folder ini:
 
-- `logo.png` — ikon aplikasi, PNG transparan 1024 × 1024 piksel, disarankan
+- `logo.png`: ikon aplikasi, PNG transparan 1024 × 1024 piksel, disarankan
   maksimal 1 MB. Sisakan ruang di tepi agar ikon tidak terpotong saat Android
   menerapkan bentuk adaptif.
-- `splash.png` — gambar splash, PNG 2732 × 2732 piksel, disarankan maksimal
+- `splash.png`: gambar splash, PNG 2732 × 2732 piksel, disarankan maksimal
   4 MB. Tempatkan logo di tengah; hindari teks atau detail penting dekat tepi.
 
 PNG adalah format yang disarankan karena mendukung transparansi dan sesuai

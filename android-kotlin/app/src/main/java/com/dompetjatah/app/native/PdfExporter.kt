@@ -15,7 +15,7 @@ import java.util.ArrayList
  *
  * Page geometry, column positions, font sizes and row order are unchanged: the
  * file a user saves has to look like the one the previous build produced. Only
- * the transport changed — a Compose screen calls this directly instead of going
+ * the transport changed, a Compose screen calls this directly instead of going
  * through a bridge.
  */
 object PdfExporter {

@@ -48,7 +48,7 @@ private const val TAG = "DocumentRepository"
  *
  * Every mutation goes through [mutate], which writes to disk *first* and only
  * then publishes the new state. A failed write therefore leaves both the file
- * and the screen on the previous, consistent values — the alternative (update
+ * and the screen on the previous, consistent values, the alternative (update
  * the screen, hope the write lands) is how a force-kill loses a transaction the
  * user saw being saved.
  */
@@ -129,7 +129,7 @@ class DocumentRepository(private val store: DocumentStore) {
     ): Boot {
         when (result) {
             is LegacyLocalStorage.Result.Unavailable -> {
-                val outcome = Boot.Failed(t("Data lama tidak dapat dibaca dari perangkat ini."))
+                val outcome = Boot.Failed(t("Data lama tidak dapat dibaca dari HP ini."))
                 _boot.value = outcome
                 return outcome
             }
@@ -139,7 +139,7 @@ class DocumentRepository(private val store: DocumentStore) {
                     if (legacyProfileExists) {
                         // The old app ran here and stored nothing we can read: treat it
                         // as a failed read rather than dropping the user into an empty app.
-                        val outcome = Boot.Failed(t("Data lama tidak ditemukan pada perangkat ini."))
+                        val outcome = Boot.Failed(t("Data lama tidak ditemukan pada HP ini."))
                         _boot.value = outcome
                         return outcome
                     }
@@ -181,7 +181,7 @@ class DocumentRepository(private val store: DocumentStore) {
             }
         }
         if (!store.save(imported)) {
-            val result = Boot.Failed(t("Data lama tidak dapat disimpan ke perangkat."))
+            val result = Boot.Failed(t("Data lama tidak dapat disimpan ke HP."))
             _boot.value = result
             return result
         }
@@ -240,9 +240,7 @@ class DocumentRepository(private val store: DocumentStore) {
         if (ok) store.load().let { if (it is LoadResult.Loaded) _state.value = it.state }
     }
 
-    // -----------------------------------------------------------------------
     // Wallet operations
-    // -----------------------------------------------------------------------
 
     fun addWallet(name: String, amount: Long, dailyAllowance: Long?, edit: (Wallet) -> Wallet = { it }): Boolean = mutate { state ->
         val day = Dates.key(today())
@@ -276,9 +274,7 @@ class DocumentRepository(private val store: DocumentStore) {
     /** Deletes the wallet with its balance and its own records; see [removeWallet]. */
     fun deleteWallet(id: String): Boolean = mutate { removeWallet(it, id) }
 
-    // -----------------------------------------------------------------------
     // Transactions
-    // -----------------------------------------------------------------------
 
     fun addExpense(entry: Entry): Boolean = mutate { state -> state.copy(expenses = state.expenses + entry) }
 
@@ -348,9 +344,7 @@ class DocumentRepository(private val store: DocumentStore) {
         state.copy(expenses = next, categories = categories)
     }
 
-    // -----------------------------------------------------------------------
     // Bills
-    // -----------------------------------------------------------------------
 
     fun saveBill(bill: Bill): Boolean = mutate { state ->
         state.copy(
@@ -387,9 +381,7 @@ class DocumentRepository(private val store: DocumentStore) {
 
     fun deleteGoal(id: String): Boolean = mutate { state -> state.copy(goals = state.goals.filterNot { it.id == id }) }
 
-    // -----------------------------------------------------------------------
     // Categories
-    // -----------------------------------------------------------------------
 
     fun addCategory(type: String, name: String, special: Boolean): Boolean = mutate { state ->
         if (state.categories.forType(type).contains(name)) return@mutate null
@@ -450,9 +442,7 @@ class DocumentRepository(private val store: DocumentStore) {
         }
     }
 
-    // -----------------------------------------------------------------------
     // Preferences that live in the document
-    // -----------------------------------------------------------------------
 
     fun setGreeting(header: String, footer: String): Boolean = mutate { state ->
         state.copy(greeting = Greeting(header = header, footer = footer))

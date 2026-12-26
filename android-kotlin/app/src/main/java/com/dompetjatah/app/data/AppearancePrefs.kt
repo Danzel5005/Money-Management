@@ -23,7 +23,7 @@ class AppearancePrefs(context: Context) {
             prefs.edit().putString(KEY_THEME, if (value == "light" || value == "dark") value else "system").apply()
         }
 
-    /** One of xs, sm, md, lg, xl — the five steps the web app shipped. */
+    /** One of xs, sm, md, lg, xl, the five steps the web app shipped. */
     var font: String
         get() = prefs.getString(KEY_FONT, "md")?.let {
             if (FONT_SCALES.containsKey(it)) it else "md"

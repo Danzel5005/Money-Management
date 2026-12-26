@@ -109,9 +109,7 @@ class BackupTest {
         assertEquals("dompet-den-backup-2026-12-17.json", Backup.filename(date(2026, 12, 17)))
     }
 
-    // -----------------------------------------------------------------------
     // Gates for the rewrite: both directions, empty, corrupt, large.
-    // -----------------------------------------------------------------------
 
     @Test
     fun `capacitor v1 file restores here`() {

@@ -4,7 +4,7 @@ Every screen, sheet, state, gesture and action of the Capacitor build, where it
 lives in the reference code, and where the Kotlin build implements it.
 
 Status legend: **✔** implemented and verified on a device/emulator, **◑**
-implemented, verified by unit test only, **—** not applicable on Android.
+implemented, verified by unit test only, **-** not applicable on Android.
 
 The reference is `src/` (branch `feature/premium-ui`, baseline `ebc9237`); the
 native build is `android-kotlin/`.
@@ -103,7 +103,7 @@ native build is `android-kotlin/`.
 | Time picker | `ui.js` `renderTimePicker` | `TimePickerPanel` (inside Atur) | ✔ |
 | Backup catatan | `backup-view.js` | `BackupSheet` | ✔ |
 | Notifikasi dipantau | `renderAutoCaptureSettings` | `AutoCaptureSettingsSheet` | ◑ |
-| Uji parser (debug) | `renderParserTest` | — | — |
+| Uji parser (debug) | `renderParserTest` | - | - |
 
 > "Uji parser" is a debug-only panel in the reference. The native build keeps the
 > debug entry point in `AutoCapturePlugin`-equivalent code but has no UI for it;
@@ -118,7 +118,7 @@ native build is `android-kotlin/`.
 | Inbox swipe: right accept / left ignore, 96 dp | `inbox-swipe.js` | `SwipeableCaptureCard` | ✔ |
 | Sheet drag-down to dismiss, 120 dp | `sheet.js` | `SheetScaffold` header + content at scroll top | ✔ |
 | Android Back: picker → sheet → stack → Beranda | `back.js` `handleBack` | `App.kt` `BackHandler` | ✔ |
-| Escape = Back | `back.js` | hardware Back only | — |
+| Escape = Back | `back.js` | hardware Back only | - |
 
 ## Native behaviour
 

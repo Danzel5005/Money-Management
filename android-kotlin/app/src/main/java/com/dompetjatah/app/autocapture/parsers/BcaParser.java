@@ -8,7 +8,7 @@ import com.dompetjatah.app.autocapture.TextRules;
  * BCA mobile. Package verified on Google Play 2026-11-30.
  *
  * Known limitation: some BCA notification variants mask the amount. Those
- * produce no match by design — the parser must never guess a figure.
+ * produce no match by design, the parser must never guess a figure.
  */
 public class BcaParser extends BaseParser {
 

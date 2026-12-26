@@ -135,9 +135,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { refreshNavIcons() }
     }
 
-    // -----------------------------------------------------------------------
     // App lock
-    // -----------------------------------------------------------------------
 
     private fun setLock(change: (LockUi) -> LockUi) = _ui.update { it.copy(lock = change(it.lock)) }
 
@@ -199,7 +197,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val saved = withContext(Dispatchers.Default) { lockPrefs.setPin(pin) }
             setLock { it.copy(enabled = lockPrefs.enabled, checking = false, wrong = false, task = null) }
-            toast(if (saved) t("PIN tersimpan.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+            toast(if (saved) t("PIN tersimpan.") else t("Penyimpanan gagal. Periksa ruang penyimpanan."))
         }
     }
 
@@ -213,9 +211,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         setLock { it.copy(minutes = minutes) }
     }
 
-    // -----------------------------------------------------------------------
     // Startup and migration
-    // -----------------------------------------------------------------------
 
     private suspend fun start() {
         val result = withContext(Dispatchers.IO) { repository.boot() }
@@ -301,9 +297,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         saveToDownloads(file, "application/json", t("Data mentah tidak dapat disimpan."))
     }
 
-    // -----------------------------------------------------------------------
     // Navigation
-    // -----------------------------------------------------------------------
 
     fun setView(view: View) {
         if (_ui.value.view == view) return
@@ -389,9 +383,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         syncNotifications()
     }
 
-    // -----------------------------------------------------------------------
     // Sheets
-    // -----------------------------------------------------------------------
 
     fun openSheet(sheet: Sheet) {
         hiddenSheets.clear()
@@ -543,9 +535,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (onTop) openOnTop(sheet) else openSheet(sheet)
     }
 
-    // -----------------------------------------------------------------------
     // Deleting, the trash and balance corrections
-    // -----------------------------------------------------------------------
 
     /** Shows what both answers do to the balance before anything goes. */
     fun confirmDelete(id: String) {
@@ -624,9 +614,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun minusWarning(changes: List<BalanceChange>): String? =
         changes.filter { it.after < 0 }.takeIf { it.isNotEmpty() }?.let { t("Saldo {0} jadi minus.", it.joinToString { change -> change.wallet }) }
 
-    // -----------------------------------------------------------------------
     // Toasts
-    // -----------------------------------------------------------------------
 
     fun toast(message: String, undo: UndoAction? = null, long: Boolean = undo != null) {
         toastCounter += 1
@@ -652,14 +640,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(toast = null) }
     }
 
-    // -----------------------------------------------------------------------
     // Setup and wallets
-    // -----------------------------------------------------------------------
 
     fun createFirstWallet(name: String, amount: Long, dailyAllowance: Long?): Boolean {
         val created = repository.addWallet(name, amount, dailyAllowance)
         if (!created) {
-            toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
+            toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
             return false
         }
         publishReady()
@@ -674,7 +660,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             repository.updateWallet(editingId, name, amount, dailyAllowance, edit)
         }
         if (!saved) {
-            toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
+            toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
             return false
         }
         _ui.update {
@@ -712,7 +698,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         syncNotifications()
         toast(
             when {
-                !saved -> t("Penyimpanan gagal. Periksa ruang perangkat.")
+                !saved -> t("Penyimpanan gagal. Periksa ruang penyimpanan.")
                 add -> t("Sisa jatah ditambahkan ke hari ini.")
                 else -> t("Sisa jatah tetap di saldo.")
             },
@@ -725,9 +711,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         setView(View.Reports)
     }
 
-    // -----------------------------------------------------------------------
     // Transactions
-    // -----------------------------------------------------------------------
 
     data class ExpenseInput(
         val amount: Long,
@@ -796,8 +780,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             else -> repository.addExpense(entry)
         }
         if (!written) {
-            toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
-            return t("Penyimpanan gagal. Periksa ruang perangkat.")
+            toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
+            return t("Penyimpanan gagal. Periksa ruang penyimpanan.")
         }
         _ui.update {
             it.copy(
@@ -870,8 +854,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             createdAt = previous?.createdAt ?: Backup.isoInstant(Calendar.getInstance()),
         )
         if (!repository.saveTransfer(transfer, input.editingId)) {
-            toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
-            return t("Penyimpanan gagal. Periksa ruang perangkat.")
+            toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
+            return t("Penyimpanan gagal. Periksa ruang penyimpanan.")
         }
         _ui.update {
             it.copy(
@@ -905,14 +889,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (repository.trash(action.id, action.keepBalance)) {
                     toast(t("Transaksi dihapus."), UndoAction.Delete(action.id))
                 } else {
-                    toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
+                    toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
                 }
                 publishState()
             }
             is ConfirmAction.RestoreEntry -> restoreEntry(action.id)
             is ConfirmAction.DeleteForever -> {
                 val deleted = repository.deleteFromTrash(action.id)
-                toast(if (deleted) t("Dihapus permanen.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+                toast(if (deleted) t("Dihapus permanen.") else t("Penyimpanan gagal. Periksa ruang penyimpanan."))
                 publishState()
             }
             is ConfirmAction.Adjust -> {
@@ -920,7 +904,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val saved = repository.addExpense(
                     adjustment(action.walletId, action.delta, Dates.key(now), Dates.currentTimeKey()),
                 )
-                toast(if (saved) t("Saldo dicocokkan.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+                toast(if (saved) t("Saldo dicocokkan.") else t("Penyimpanan gagal. Periksa ruang penyimpanan."))
                 publishState()
             }
             is ConfirmAction.RecordMissing -> {
@@ -936,22 +920,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             is ConfirmAction.DeleteBill -> {
                 val deleted = repository.deleteBill(action.id)
                 _ui.update { it.copy(state = repository.current(), budget = budgetOf(repository.current())) }
-                toast(if (deleted) t("Tagihan dihapus.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+                toast(if (deleted) t("Tagihan dihapus.") else t("Penyimpanan gagal. Periksa ruang penyimpanan."))
             }
             is ConfirmAction.DeleteDebt -> {
                 if (repository.trashDebt(action.id)) toast(t("Utang-piutang dihapus."), UndoAction.Delete(action.id))
-                else toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
+                else toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
                 publishState()
             }
             is ConfirmAction.RemovePayment -> {
                 val removed = repository.removePayment(action.debtId, action.paymentId)
-                toast(if (removed) t("Pembayaran dihapus.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+                toast(if (removed) t("Pembayaran dihapus.") else t("Penyimpanan gagal. Periksa ruang penyimpanan."))
                 publishState()
             }
             is ConfirmAction.DeleteGoal -> {
                 val deleted = repository.deleteGoal(action.id)
                 publishState()
-                toast(if (deleted) t("Target dihapus.") else t("Penyimpanan gagal. Periksa ruang perangkat."))
+                toast(if (deleted) t("Target dihapus.") else t("Penyimpanan gagal. Periksa ruang penyimpanan."))
             }
             is ConfirmAction.DeleteCategory -> {
                 val deleted = repository.deleteCategory(action.type, action.name)
@@ -969,9 +953,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         syncNotifications()
     }
 
-    // -----------------------------------------------------------------------
     // Debts
-    // -----------------------------------------------------------------------
 
     /** Returns an error message, or null when it was written. */
     fun saveDebt(debt: Debt, walletId: String?): String? {
@@ -985,7 +967,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun debtWritten(written: Boolean): String? {
-        if (!written) return t("Penyimpanan gagal. Periksa ruang perangkat.")
+        if (!written) return t("Penyimpanan gagal. Periksa ruang penyimpanan.")
         publishState()
         syncNotifications()
         return null
@@ -1024,14 +1006,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    // -----------------------------------------------------------------------
     // Savings goals
-    // -----------------------------------------------------------------------
 
     /** Returns an error message, or null when it was written. */
     fun saveGoal(goal: Goal): String? {
         goalProblem(repository.current(), goal)?.let { return it }
-        if (!repository.saveGoal(goal)) return t("Penyimpanan gagal. Periksa ruang perangkat.")
+        if (!repository.saveGoal(goal)) return t("Penyimpanan gagal. Periksa ruang penyimpanan.")
         publishState()
         syncNotifications()
         return null
@@ -1045,22 +1025,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         action = ConfirmAction.DeleteGoal(goal.id),
     )
 
-    // -----------------------------------------------------------------------
     // Bills
-    // -----------------------------------------------------------------------
 
     /** Returns an error message, or null when the bill was written. */
     fun saveBill(bill: Bill): String? {
         if (bill.name.isEmpty()) return t("Isi nama tagihan.")
         if (!Money.isSafe(bill.amount) || bill.amount <= 0) return t("Isi nominal tagihan.")
-        if (!repository.saveBill(bill)) return t("Penyimpanan gagal. Periksa ruang perangkat.")
+        if (!repository.saveBill(bill)) return t("Penyimpanan gagal. Periksa ruang penyimpanan.")
         billsChanged(t("Tagihan tersimpan."))
         return null
     }
 
     fun markBill(id: String, due: String, paid: Boolean) {
         if (!repository.setBillPaid(id, due, paid)) {
-            toast(t("Penyimpanan gagal. Periksa ruang perangkat."))
+            toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
             return
         }
         billsChanged(if (paid) t("Tagihan ditandai lunas.") else t("Tanda lunas dibatalkan."))
@@ -1072,9 +1050,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         toast(message)
     }
 
-    // -----------------------------------------------------------------------
     // Categories
-    // -----------------------------------------------------------------------
 
     fun saveCategory(type: String, editingName: String?, name: String, special: Boolean): String? {
         val trimmed = name.trim()
@@ -1094,9 +1070,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return null
     }
 
-    // -----------------------------------------------------------------------
     // Greeting
-    // -----------------------------------------------------------------------
 
     fun saveGreeting(header: String, footer: String) {
         val trimmedHeader = header.trim()
@@ -1115,9 +1089,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         toast(t("Teks sambutan kembali ke bawaan."))
     }
 
-    // -----------------------------------------------------------------------
     // Notifications
-    // -----------------------------------------------------------------------
 
     fun refreshNotificationPermission() {
         val context = getApplication<Application>()
@@ -1248,9 +1220,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // -----------------------------------------------------------------------
     // Backup
-    // -----------------------------------------------------------------------
 
     fun downloadBackup() {
         val context = getApplication<Application>()
@@ -1264,7 +1234,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             toast(t("Cadangan tidak dapat disimpan."))
             return
         }
-        saveToDownloads(file, "application/json", t("Cadangan tidak dapat disimpan. Periksa ruang perangkat."))
+        saveToDownloads(file, "application/json", t("Cadangan tidak dapat disimpan. Periksa ruang penyimpanan."))
     }
 
     /** Locked when a password is set; null when that lock is broken, never a plain file instead. */
@@ -1372,7 +1342,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun restoreBackup(raw: String) {
         val parsed = Backup.parse(raw) as? Backup.ParseResult.Ok ?: return
         if (!repository.restore(parsed.document)) {
-            toast(t("Cadangan tidak dapat disimpan. Periksa ruang perangkat."))
+            toast(t("Cadangan tidak dapat disimpan. Periksa ruang penyimpanan."))
             return
         }
         repository.dailyUpkeep()
@@ -1434,7 +1404,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             rows = rows,
             from = range.first,
             to = range.second,
-            walletLabel = ui.wallets.firstOrNull { it.id == ui.state.reportWalletId }?.name ?: t("Semua Dompet"),
+            walletLabel = ui.wallets.firstOrNull { it.id == ui.state.reportWalletId }?.name ?: t("Semua dompet"),
             totalIncome = Money.rupiah(income),
             totalExpense = Money.rupiah(expense),
             difference = Money.rupiah(income - expense),
@@ -1444,7 +1414,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             toast(t("Laporan PDF tidak dapat dibuat."))
             return
         }
-        saveToDownloads(file, "application/pdf", t("Laporan PDF tidak dapat disimpan. Periksa ruang perangkat."))
+        saveToDownloads(file, "application/pdf", t("Laporan PDF tidak dapat disimpan. Periksa ruang penyimpanan."))
     }
 
     fun exportCsv() {
@@ -1454,7 +1424,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             file.parentFile?.mkdirs()
             file.writeText(transactionsCsv(_ui.value.state))
         }.isSuccess
-        val failed = t("Berkas CSV tidak dapat disimpan. Periksa ruang perangkat.")
+        val failed = t("Berkas CSV tidak dapat disimpan. Periksa ruang penyimpanan.")
         if (written) saveToDownloads(file, "text/csv", failed) else toast(failed)
     }
 
@@ -1465,9 +1435,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             (ui.reportTo.ifEmpty { Dates.key(Dates.now()) })
     }
 
-    // -----------------------------------------------------------------------
     // Appearance
-    // -----------------------------------------------------------------------
 
     fun setTheme(theme: String) {
         appearance.theme = theme

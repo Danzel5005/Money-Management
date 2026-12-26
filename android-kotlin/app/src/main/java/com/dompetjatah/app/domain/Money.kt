@@ -48,7 +48,7 @@ object Money {
         return digits.toLongOrNull() ?: Long.MAX_VALUE
     }
 
-    /** `Number.isSafeInteger` — the app refuses amounts it cannot add exactly. */
+    /** `Number.isSafeInteger`: the app refuses amounts it cannot add exactly. */
     fun isSafe(amount: Long): Boolean = amount in -9007199254740991L..9007199254740991L
 
     fun percentLabel(value: Double): String = String.format(Locale.US, "%.0f", value * 100)

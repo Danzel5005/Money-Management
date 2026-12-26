@@ -80,7 +80,7 @@ const monogram = (name = "") => {
 
 /**
  * "Dompet saya": one card per dompet, collapsed into a stack that fans open.
- * The stack only exists with more than one dompet — a single card is just a card.
+ * The stack only exists with more than one dompet, a single card is just a card.
  * Peeks are decorative plates, never focusable or announced.
  */
 export function walletStack(view) {

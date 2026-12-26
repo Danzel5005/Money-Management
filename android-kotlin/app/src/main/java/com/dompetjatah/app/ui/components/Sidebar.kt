@@ -92,7 +92,7 @@ fun BrandMark(showName: Boolean, modifier: Modifier = Modifier) {
 
 /**
  * Wide-landscape navigation, ported from `.sidebar`: swipe left to keep only the
- * icons, swipe right to bring the names back. Solid on purpose — nothing scrolls
+ * icons, swipe right to bring the names back. Solid on purpose, nothing scrolls
  * underneath it, so glass would have nothing to blur.
  */
 @Composable
@@ -166,14 +166,16 @@ fun Sidebar(
                     label = "sideInk",
                 )
                 val label = navLabel(view, pendingCount)
+                val interaction = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
                         .then(if (collapsed) Modifier.width(48.dp) else Modifier.fillMaxWidth())
                         .height(48.dp)
                         .clip(RoundedCornerShape(Radius.control))
                         .background(if (active) colors.greenPale else Color.Transparent)
+                        .focusRing(interaction)
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = interaction,
                             indication = null,
                             role = Role.Tab,
                         ) { onSelect(view) }

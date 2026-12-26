@@ -438,9 +438,7 @@ fun calculateBudget(
     )
 }
 
-// ---------------------------------------------------------------------------
 // Calendar helpers
-// ---------------------------------------------------------------------------
 
 internal fun calendarOf(date: Calendar): Calendar = date.clone() as Calendar
 

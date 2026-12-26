@@ -22,7 +22,7 @@ class ReminderTextTest {
             text("""[{"name":"BCA","balance":900000,"dailyAllowance":30000,"extra":20000,"spentToday":10000},$good]"""),
         )
         val over = """[{"name":"BCA","balance":900000,"dailyAllowance":50000,"spentToday":65000}]"""
-        assertEquals(listOf("Dompetmu minta istirahat", "Lewat jatah Rp15.000 hari ini", "BCA lewat Rp15.000"), text(over))
+        assertEquals(listOf("Dompetmu minta istirahat", "Keluar jatah Rp15.000 hari ini", "BCA lewat Rp15.000"), text(over))
         // The next morning nothing is spent yet.
         assertEquals(listOf("Dompetmu masih senyum", "Sisa jatah Rp50.000", "BCA Rp50.000"), text(over, sameDay = false))
         assertEquals("BCA Rp5.000 (Habis)", text("""[{"name":"BCA","balance":5000,"dailyAllowance":50000}]""")[2])

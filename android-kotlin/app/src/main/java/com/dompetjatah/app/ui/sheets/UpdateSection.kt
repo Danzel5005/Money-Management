@@ -38,7 +38,7 @@ import java.util.Date
 fun updateStatusText(state: UpdateState): String = when (state.status) {
     UpdateStatus.Idle -> t("Pembaruan diperiksa otomatis saat aplikasi dibuka.")
     UpdateStatus.Disabled -> t("Pembaruan otomatis hanya aktif di APK rilis.")
-    UpdateStatus.Checking -> t("Memeriksa pembaruan...")
+    UpdateStatus.Checking -> t("Memeriksa pembaruan…")
     UpdateStatus.Downloading -> t("Mengunduh versi {0}: {1}%", state.version, state.percent)
     UpdateStatus.Ready -> t("Versi {0} siap dipasang.", state.version)
     UpdateStatus.Installing -> t("Memasang versi {0}. Aplikasi akan tertutup.", state.version)

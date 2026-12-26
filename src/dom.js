@@ -2,7 +2,7 @@
  * The app root and the two things every module needs from it: a toast, and a
  * reference to the element all rendering replaces.
  *
- * Kept tiny on purpose — it is imported by nearly everything, so it must never
+ * Kept tiny on purpose, it is imported by nearly everything, so it must never
  * import a screen, a modal or the store.
  */
 

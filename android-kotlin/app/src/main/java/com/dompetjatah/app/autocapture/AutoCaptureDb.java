@@ -152,9 +152,7 @@ public class AutoCaptureDb extends SQLiteOpenHelper {
         }
     }
 
-    // ---------------------------------------------------------------------
     // Monitored apps
-    // ---------------------------------------------------------------------
 
     /** A monitored-app row as sent to the UI. */
     public static final class MonitoredApp {
@@ -202,9 +200,7 @@ public class AutoCaptureDb extends SQLiteOpenHelper {
         }
     }
 
-    // ---------------------------------------------------------------------
     // Merchant rules
-    // ---------------------------------------------------------------------
 
     public String merchantCategory(String merchantNormalized) {
         if (merchantNormalized == null || merchantNormalized.isEmpty()) return null;

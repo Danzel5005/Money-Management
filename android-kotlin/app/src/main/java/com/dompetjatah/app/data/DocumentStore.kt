@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets
 /**
  * The record on disk.
  *
- * The app's document is one JSON object — that is what the web build stored and
+ * The app's document is one JSON object, that is what the web build stored and
  * what the backup format contains, unknown fields included. Keeping it as one
  * document means saving cannot drop a field this build does not know about, and
  * backup round-trips are byte-stable by construction.

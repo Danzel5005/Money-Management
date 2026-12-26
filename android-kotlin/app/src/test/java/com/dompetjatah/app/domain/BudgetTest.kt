@@ -339,7 +339,7 @@ class BudgetTest {
     @Test
     fun `legacy state without wallets is not mistaken for a fresh install`() {
         // migrateLegacyState returns null only when there is neither a wallets array
-        // nor a single wallet — the caller must not treat that as "empty app".
+        // nor a single wallet, the caller must not treat that as "empty app".
         assertNull(Normalise.migrateLegacyState(org.json.JSONObject()))
         assertNull(Normalise.migrateLegacyState(org.json.JSONObject().put("expenses", org.json.JSONArray())))
     }

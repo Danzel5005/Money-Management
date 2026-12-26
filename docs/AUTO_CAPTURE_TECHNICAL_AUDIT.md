@@ -1,9 +1,9 @@
-# Auto-catat dari Notifikasi — Technical Audit (Phase 0)
+# Auto-catat dari Notifikasi: Technical Audit (Phase 0)
 
 Repository: `Danzel5005/Money-Management`
 Audit date: 2026-11-30
 Audited revision: `3d28bb0` (branch `notification-notes`)
-Status: **PHASE 0 COMPLETE — IMPLEMENTATION BLOCKED PENDING APPROVAL**
+Status: **PHASE 0 COMPLETE, IMPLEMENTATION BLOCKED PENDING APPROVAL**
 
 No source file was modified during this audit. The only file created is this report.
 
@@ -24,12 +24,12 @@ Every value below was read from the repository, not assumed.
 | Bundler | **Vite 8.3.6** | `package.json` → `devDependencies` |
 | Native shell | **Capacitor 8.6.0** | `@capacitor/core`, `@capacitor/android` |
 | Android app id | `com.dompetjatah.app` | `capacitor.config.json`, `android/app/build.gradle` |
-| Android native language | **Java only** — 5 files, 0 Kotlin files | `android/app/src/main/java/com/dompetjatah/app/` |
+| Android native language | **Java only**: 5 files, 0 Kotlin files | `android/app/src/main/java/com/dompetjatah/app/` |
 | Kotlin toolchain | **Absent.** No `kotlin-android` plugin in any gradle file | grep for `kotlin` in `*.gradle` → no matches |
 | minSdk / targetSdk / compileSdk | **24 / 36 / 36** | `android/variables.gradle` |
 | AGP / Gradle | 8.13.0 / 8.14.3 | `android/build.gradle`, wrapper properties |
 | JDK used for baseline build | Temurin **25.0.5.1** | `java -version` |
-| Database engine | **none** — `localStorage` JSON blob | `controller.js:15,59,78` |
+| Database engine | **none**: `localStorage` JSON blob | `controller.js:15,59,78` |
 | State management | Single mutable module-level `state` object + full re-render | `controller.js:28`, `render()` |
 | Navigation | 3 in-page views (`home`, `calendar`, `reports`) + swipe | `controller.js:21`, `navItems()` |
 | UI components | Template-literal HTML strings; `ui.js` helpers (`icon`, `rupiah`, `modalShell`, `selectField`) | `src/ui.js` |
@@ -74,7 +74,7 @@ Defined at `controller.js:842`:
 ```
 
 Constraints enforced today:
-- `amount` must be a positive `Number.isSafeInteger` (integer rupiah, no cents) — `controller.js:828`
+- `amount` must be a positive `Number.isSafeInteger` (integer rupiah, no cents): `controller.js:828`
 - `walletId` must reference an existing wallet
 - `category` must exist in `state.categories[type]`
 - Expense may not exceed available wallet balance
@@ -88,7 +88,7 @@ Categories are **plain strings**, not rows with ids (`budget.js:1-2`). This matt
 
 ---
 
-## 3. Database architecture — and the central problem
+## 3. Database architecture and the central problem
 
 **Canonical financial data lives in WebView `localStorage`, keyed `dompet-jatah-v1`.**
 
@@ -102,13 +102,13 @@ This directly conflicts with the hard requirement:
 
 ### Options considered
 
-**Option A — migrate canonical data to native SQLite, frontend reads via bridge.**
+**Option A: migrate canonical data to native SQLite, frontend reads via bridge.**
 Rewrite essentially all of `controller.js` (44 KB) and `budget.js`, ship a one-shot migration of existing user records out of `localStorage`, and add a bridge read path for every view. This is a full data-layer rewrite of a financial app with real user data, no backup feature, and no rollback path. Rejected: it is the opposite of the smallest safe change and risks silent data loss.
 
-**Option B (recommended) — native SQLite for the *pending inbox only*; `localStorage` remains the sole source of final financial records.**
+**Option B (recommended): native SQLite for the *pending inbox only*; `localStorage` remains the sole source of final financial records.**
 The native service owns a small private SQLite database holding only **pending captures** (proposals). Nothing in it is a financial record. On *Accept*, the frontend reads the pending row over the bridge and creates the transaction through the **existing, validated** path at `controller.js:820-857`, so all current validation still applies. Final transactions never exist in two places.
 
-Why this satisfies "do not introduce two independent databases for financial records": the pending inbox is a **staging queue of unconfirmed proposals**, which the product spec itself says must never be financial records. There remains exactly one store of financial truth. The alternative reading — one database for both — is unreachable without a data-layer rewrite.
+Why this satisfies "do not introduce two independent databases for financial records": the pending inbox is a **staging queue of unconfirmed proposals**, which the product spec itself says must never be financial records. There remains exactly one store of financial truth. The alternative reading, one database for both, is unreachable without a data-layer rewrite.
 
 **This choice needs explicit approval before Phase 1.** It changes nothing about existing user data, needs no migration, and has no data-loss path, but it is a deliberate deviation from a literal reading of the spec.
 
@@ -118,19 +118,19 @@ Why this satisfies "do not introduce two independent databases for financial rec
 
 | Check | Command | Result |
 |---|---|---|
-| Existing tests | `npm test` | **PASS — 19/19, 0 fail** |
-| Frontend build | `npm run build` | **PASS** — 29 modules, dist in 471 ms |
+| Existing tests | `npm test` | **PASS, 19/19, 0 fail** |
+| Frontend build | `npm run build` | **PASS**: 29 modules, dist in 471 ms |
 | Capacitor sync | (implicit in `build`) | not separately run in Phase 0 |
-| Android build | `android\gradlew.bat --offline assembleDebug` | **PASS — exit 0**, `app-debug.apk` 7.0 MB |
+| Android build | `android\gradlew.bat --offline assembleDebug` | **PASS, exit 0**, `app-debug.apk` 7.0 MB |
 | Native unit tests | (none exist) | 2 Capacitor placeholder tests only |
 
 There are **no pre-existing failures**. Any failure after Phase 1 is ours.
 
 ---
 
-## 5. BLOCKING FINDINGS — approval required
+## 5. BLOCKING FINDINGS: approval required
 
-### B1. `android/app/` is git-ignored — all native source is untracked
+### B1. `android/app/` is git-ignored: all native source is untracked
 
 Root `.gitignore` contains:
 
@@ -138,9 +138,9 @@ Root `.gitignore` contains:
 android/app
 ```
 
-`git ls-files android` returns **15 files** — only gradle wrapper/config. It does **not** include `AndroidManifest.xml`, `MainActivity.java`, `DailyNotificationsPlugin.java`, `FinanceExportPlugin.java`, or either receiver. Those files exist on disk but are invisible to git.
+`git ls-files android` returns **15 files**: only gradle wrapper/config. It does **not** include `AndroidManifest.xml`, `MainActivity.java`, `DailyNotificationsPlugin.java`, `FinanceExportPlugin.java`, or either receiver. Those files exist on disk but are invisible to git.
 
-Consequence: every line of native work for this feature (`NotificationListenerService`, the plugin, the parser engine, the manifest entry, the SQLite helper) would be untracked and would never reach `origin`. Worse, these files are already at risk today — a clean clone cannot reproduce the current APK.
+Consequence: every line of native work for this feature (`NotificationListenerService`, the plugin, the parser engine, the manifest entry, the SQLite helper) would be untracked and would never reach `origin`. Worse, these files are already at risk today, a clean clone cannot reproduce the current APK.
 
 The line was added in commit `2554cb8` ("Changed gitignore rule"). A local *staged but uncommitted* edit on branch `notification-notes` already attempts a partial fix by adding `android/idea`, which suggests this is a known-but-unresolved problem.
 
@@ -148,15 +148,15 @@ The line was added in commit `2554cb8` ("Changed gitignore rule"). A local *stag
 
 Until this is resolved, Phase 1 cannot be committed and the feature cannot be delivered.
 
-### B2. Kotlin is not available — the codebase is 100% Java
+### B2. Kotlin is not available: the codebase is 100% Java
 
 The spec asks for Kotlin. There is no Kotlin Gradle plugin, no Kotlin stdlib dependency, and no `.kt` file anywhere. The four existing native classes are Java and follow a consistent Capacitor Java pattern.
 
 Two paths:
-- **Add Kotlin** — adds `org.jetbrains.kotlin.android` classpath, the Kotlin plugin, and stdlib. Costs two new build dependencies, a longer build, and produces a mixed-language module.
-- **Use Java** — zero new dependencies, matches all existing native code, same runtime guarantees. Every spec requirement (`NotificationListenerService`, direct SQLite writes, background operation) is fully achievable in Java.
+- **Add Kotlin**: adds `org.jetbrains.kotlin.android` classpath, the Kotlin plugin, and stdlib. Costs two new build dependencies, a longer build, and produces a mixed-language module.
+- **Use Java**: zero new dependencies, matches all existing native code, same runtime guarantees. Every spec requirement (`NotificationListenerService`, direct SQLite writes, background operation) is fully achievable in Java.
 
-**Required decision.** My recommendation is **Java** for the native layer: it is the smaller change and keeps the module internally consistent, which the repo-first principle favours. If Kotlin is mandatory, I will add the toolchain — please confirm.
+**Required decision.** My recommendation is **Java** for the native layer: it is the smaller change and keeps the module internally consistent, which the repo-first principle favours. If Kotlin is mandatory, I will add the toolchain, please confirm.
 
 ### B3. Dark mode does not exist
 
@@ -223,7 +223,7 @@ Manifest additions:
 </service>
 ```
 
-`android:exported="true"` is mandatory for a listener service (the system binds it). The `BIND_…` permission is what prevents other apps from binding. Notification Access is a **special** permission granted in system settings — `Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS` — and is checked with `NotificationManagerCompat.getEnabledListenerPackages()`. It is not a runtime permission and must never be requested with `requestPermissions()`.
+`android:exported="true"` is mandatory for a listener service (the system binds it). The `BIND_…` permission is what prevents other apps from binding. Notification Access is a **special** permission granted in system settings, `Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`: and is checked with `NotificationManagerCompat.getEnabledListenerPackages()`. It is not a runtime permission and must never be requested with `requestPermissions()`.
 
 ### Background behaviour (documented limit, not promised)
 
@@ -280,7 +280,7 @@ CREATE TABLE monitored_apps (
 );
 ```
 
-`dedupe_key UNIQUE` makes exact deduplication a database guarantee rather than application logic — a reposted notification cannot create a second row even if the service races itself.
+`dedupe_key UNIQUE` makes exact deduplication a database guarantee rather than application logic, a reposted notification cannot create a second row even if the service races itself.
 
 `id` is also the idempotency key for acceptance: accepting flips `status='pending'` → `'accepted'` inside a transaction and returns the row; a repeat call finds a non-pending row and returns "already handled" instead of creating a second transaction. That is the only safe way to honour "accepting twice must create exactly one transaction" given the final record lives in `localStorage`.
 
@@ -321,7 +321,7 @@ CREATE TABLE monitored_apps (
 
 ## 11. Proposed file changes
 
-### New — native (`android/app/src/main/java/com/dompetjatah/app/`)
+### New: native (`android/app/src/main/java/com/dompetjatah/app/`)
 | File | Purpose |
 |---|---|
 | `autocapture/AutoCaptureDb.java` | `SQLiteOpenHelper`, schema, all queries, transactions |
@@ -333,10 +333,10 @@ CREATE TABLE monitored_apps (
 | `autocapture/AutoCapturePlugin.java` | Capacitor bridge |
 | `autocapture/parsers/*.java` | `Parser` interface + registry + 8 provider parsers + generic fallback + OTP/promo filter |
 
-### New — tests (`android/app/src/test/java/com/dompetjatah/app/`)
+### New: tests (`android/app/src/test/java/com/dompetjatah/app/`)
 `MoneyTest`, `ParserRegistryTest`, `ProviderParserTest` (per-provider fixtures), `NotificationProcessorTest` (dedupe, classification, exclusion), `MerchantRuleTest`
 
-### New — frontend (`src/`)
+### New: frontend (`src/`)
 | File | Purpose |
 |---|---|
 | `auto-capture.js` | Thin bridge wrapper + pure formatting/grouping helpers (unit-testable under `node --test`) |
@@ -365,9 +365,9 @@ None. No existing file is removed or rewritten.
 | Dependency | Needed? | Justification |
 |---|---|---|
 | AndroidX `core` | already present | `NotificationManagerCompat` |
-| JUnit 4.13.2 | already present | JVM parser tests — **no new test dependency** (satisfies §6.6's "smallest appropriate") |
+| JUnit 4.13.2 | already present | JVM parser tests, **no new test dependency** (satisfies §6.6's "smallest appropriate") |
 | Room | **no** | `SQLiteOpenHelper` suffices; avoids annotation processing |
-| Kotlin stdlib + plugin | **only if B2 = Kotlin** | — |
+| Kotlin stdlib + plugin | **only if B2 = Kotlin** | - |
 | JS animation/gesture library | **no** | `prefers-reduced-motion` already handled; swipe uses existing `touchstart`/`touchend` pattern at `controller.js:550` |
 | Date-picker library | **no** | native `<input type="datetime-local">`, consistent with existing `<input type="time">` usage |
 
@@ -377,11 +377,11 @@ Target: **zero new npm packages, zero new Gradle dependencies** (unless Kotlin i
 
 ## 13. Testing strategy
 
-**Frontend (`npm test`, `node --test`)** — existing 19 must stay green, plus new tests for grouping (Hari ini/Kemarin/tanggal), incoming/outgoing totals, accept-all eligibility excluding `possible_duplicate`, and undo state transitions.
+**Frontend (`npm test`, `node --test`)**: existing 19 must stay green, plus new tests for grouping (Hari ini/Kemarin/tanggal), incoming/outgoing totals, accept-all eligibility excluding `possible_duplicate`, and undo state transitions.
 
-**Native (`android\gradlew.bat testDebugUnitTest`, JUnit)** — money parsing (thousand vs decimal, `Rp25.000,50`, `IDR 1.250.000`, ambiguous input → reject), every provider parser with valid expense/income/decimal/invalid/OTP/promo/unknown fixtures, exact dedupe, cross-source candidate flagging, merchant rule precedence, and accept idempotency (accept twice → one row accepted, second call a no-op).
+**Native (`android\gradlew.bat testDebugUnitTest`, JUnit)**: money parsing (thousand vs decimal, `Rp25.000,50`, `IDR 1.250.000`, ambiguous input → reject), every provider parser with valid expense/income/decimal/invalid/OTP/promo/unknown fixtures, exact dedupe, cross-source candidate flagging, merchant rule precedence, and accept idempotency (accept twice → one row accepted, second call a no-op).
 
-**Manual Android** — documented ADB procedure. `adb shell cmd notification post` originates from `com.android.shell`, so a **debug-only** `runParserTest(packageName, title, text)` bridge method is required to exercise a provider parser with a real package name; it is compiled out of release builds.
+**Manual Android**: documented ADB procedure. `adb shell cmd notification post` originates from `com.android.shell`, so a **debug-only** `runParserTest(packageName, title, text)` bridge method is required to exercise a provider parser with a real package name; it is compiled out of release builds.
 
 **Verification gate per phase:** `npm test` → `npm run build` → `gradlew assembleDebug` → `git diff` review for unrelated edits.
 
@@ -389,10 +389,10 @@ Target: **zero new npm packages, zero new Gradle dependencies** (unless Kotlin i
 
 ## 14. What I need approved before writing code
 
-1. **B1** — Remove `android/` and `android/app` from `.gitignore` and commit the existing untracked native sources? (Without this nothing native can be committed.)
-2. **B2** — Native in **Java** (recommended, 0 new deps, matches codebase) or **Kotlin** (spec literal, 2 new build deps, mixed-language module)?
-3. **B3** — Dark mode: scope out as N/A, or approve a separate full dark-token pass?
-4. **§3** — Approve **Option B**: native SQLite holds only the pending inbox; `localStorage` stays the single source of financial truth; Accept flows through the existing validated path. (Option A is a full data-layer rewrite with real data-loss risk and is not recommended.)
+1. **B1**: Remove `android/` and `android/app` from `.gitignore` and commit the existing untracked native sources? (Without this nothing native can be committed.)
+2. **B2**: Native in **Java** (recommended, 0 new deps, matches codebase) or **Kotlin** (spec literal, 2 new build deps, mixed-language module)?
+3. **B3**: Dark mode: scope out as N/A, or approve a separate full dark-token pass?
+4. **§3**: Approve **Option B**: native SQLite holds only the pending inbox; `localStorage` stays the single source of financial truth; Accept flows through the existing validated path. (Option A is a full data-layer rewrite with real data-loss risk and is not recommended.)
 
 Recommended implementation order once approved: native foundation → pending DB → parsers (Java, JUnit) → pipeline → onboarding/settings → inbox → polish → regression, one commit per phase on `feature/auto-notification-capture` from `main`.
 
@@ -401,7 +401,7 @@ Recommended implementation order once approved: native foundation → pending DB
 ## 15. Unverified / explicitly out of scope
 
 - Actual notification **text** for each provider was not captured from a device in this environment. Parsers will be written against documented and commonly reported formats and marked `BETA` in the UI; `confidence` reflects that.
-- OEM battery settings deep links are not hardcoded — only `ACTION_NOTIFICATION_LISTENER_SETTINGS` and the standard battery-optimisation intent are used, with manual instructions otherwise.
+- OEM battery settings deep links are not hardcoded, only `ACTION_NOTIFICATION_LISTENER_SETTINGS` and the standard battery-optimisation intent are used, with manual instructions otherwise.
 - No release build was produced; only `assembleDebug` was verified.
 - `npm run android:sync` was not run separately in Phase 0, so `android/app/src/main/assets/public/` still holds the previous bundle. It will be refreshed on the first Phase 1 build.
 

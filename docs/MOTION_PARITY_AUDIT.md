@@ -39,7 +39,7 @@ Native: `android-kotlin/app/src/main/java/com/dometjatah/app/ui/`.
 |---|---|---|---|---|
 | Swipe in calendar card = month | `gestures.js` `swipeOnCalendar`, 10px slop, 56px min | `SwipeableCalendarCard` horizontal drag, 12px claim, 56px min | Keep; animate grid | 1 |
 | Swipe outside card = page | `gestures.js` pager | `pageSwipe` | Keep; directional `AnimatedContent` | 1 |
-| Tap date never swallowed | `suppressClickUntil` | drag claims only after 12dp | Keep | — |
+| Tap date never swallowed | `suppressClickUntil` | drag claims only after 12dp | Keep | - |
 | Inbox card swipe: right accept / left ignore, 96dp | `inbox-swipe.js` 12px horizontal claim, alpha `max(.35, 1-|dx|/320)` | `SwipeableCaptureCard`, same 96dp | Spring release + velocity, haptic at threshold | 1 |
 | Sheet drag-down dismiss, 120dp | `sheet.js` header only (`.modal-head`), 120px | Grabber only (36dp) | Whole header + content at scroll top | 0 |
 | Tap wallet card | `wallet-stack.js` | `FrontCard` click | Keep; press scale | 1 |

@@ -7,7 +7,7 @@ import { state, ui } from "./store.js";
 /**
  * Save and restore the whole record as one JSON file.
  *
- * The format belongs to backup.js — this module only gets the bytes to and from
+ * The format belongs to backup.js, this module only gets the bytes to and from
  * the user. Restore always goes through the confirmation sheet first.
  */
 

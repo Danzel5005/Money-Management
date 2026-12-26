@@ -6,7 +6,7 @@ import { escapeHTML, icon } from "./ui.js";
 /**
  * The Konfirmasi page: which of its five states to show.
  *
- * Separate from the flow module because it is pure presentation — it reads the
+ * Separate from the flow module because it is pure presentation, it reads the
  * loaded state and returns markup, and never changes anything.
  */
 export function renderAutoCaptureView() {

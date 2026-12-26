@@ -1,5 +1,6 @@
 package com.dompetjatah.app.domain
 
+import com.dompetjatah.app.Language
 import com.dompetjatah.app.t
 import java.util.Calendar
 import java.util.Locale
@@ -98,11 +99,11 @@ object Dates {
     fun long(calendar: Calendar): String =
         "${calendar.get(Calendar.DAY_OF_MONTH)} ${MONTHS_LONG[calendar.get(Calendar.MONTH)]} ${calendar.get(Calendar.YEAR)}"
 
-    /** "Kamis, 17 Desember" — the top bar's date. */
+    /** "Kamis, 17 Desember": the top bar's date. */
     fun weekdayDayMonth(calendar: Calendar): String =
         "${DAYS_LONG[weekdayIndex(calendar)]}, ${calendar.get(Calendar.DAY_OF_MONTH)} ${MONTHS_LONG[calendar.get(Calendar.MONTH)]}"
 
-    /** "Kamis, 17 Desember 2026" — the calendar's selected day. */
+    /** "Kamis, 17 Desember 2026": the calendar's selected day. */
     fun full(calendar: Calendar): String =
         "${DAYS_LONG[weekdayIndex(calendar)]}, ${calendar.get(Calendar.DAY_OF_MONTH)} ${MONTHS_LONG[calendar.get(Calendar.MONTH)]} ${calendar.get(Calendar.YEAR)}"
 
@@ -113,8 +114,8 @@ object Dates {
 
     fun weekdayShort(calendar: Calendar): String = DAYS_SHORT[weekdayIndex(calendar)]
 
-    /** "12.30" — Indonesian puts a dot between hour and minute. */
-    fun timeLabel(hour: Int, minute: Int): String = String.format(Locale.US, "%02d.%02d", hour, minute)
+    /** "12.30" in Indonesian, "12:30" in English. */
+    fun timeLabel(hour: Int, minute: Int): String = String.format(Locale.US, if (Language.english) "%02d:%02d" else "%02d.%02d", hour, minute)
 
     fun timeLabel(value: String): String {
         val (hour, minute) = parseTime(value) ?: return value

@@ -63,10 +63,8 @@ import com.dompetjatah.app.domain.STATUS_OVER
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Motion
-import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
-import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.theme.motionDuration
 
 /**
@@ -167,6 +165,7 @@ fun Modifier.pressClickable(
     enabled: Boolean = true,
     pressedScale: Float = 0.97f,
     haptic: Boolean = false,
+    radius: Dp = Radius.control,
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed = interaction.collectIsPressedAsState().value
@@ -187,7 +186,7 @@ fun Modifier.pressClickable(
             scaleX = scale
             scaleY = scale
         }
-        .focusRing(interaction)
+        .focusRing(interaction, radius)
         .clickable(
             interactionSource = interaction,
             indication = null,
@@ -219,16 +218,24 @@ fun rememberCounted(amount: Long): Long {
     return (from + (to - from) * progress.value).toLong()
 }
 
-/** "Aman / Hampir habis / Keluar jatah / Habis" â€” symbol plus word, never colour alone. */
+/** The mark that goes with a status, so it never depends on colour alone. */
+fun statusSymbol(status: String): String = when (status) {
+    STATUS_OVER -> "\u2197"
+    STATUS_EMPTY -> "\u25C0"
+    STATUS_NEAR -> "!"
+    else -> "\u2713"
+}
+
+/** "Aman / Hampir habis / Keluar jatah / Habis": symbol plus word, never colour alone. */
 @Composable
 fun StatusBadge(status: String, modifier: Modifier = Modifier) {
     val colors = AppTheme.colors
     val typography = AppTheme.typography
-    val (label, symbol, ink, tint) = when (status) {
-        STATUS_OVER -> StatusLook(t("Keluar jatah"), "\u2197", colors.inkOver, colors.tintRed)
-        STATUS_EMPTY -> StatusLook(t("Habis"), "\u25C0", colors.inkEmpty, colors.bluePale)
-        STATUS_NEAR -> StatusLook(t("Hampir habis"), "!", colors.inkNear, colors.warnPale)
-        else -> StatusLook(t("Aman"), "\u2713", colors.inkSafe, colors.greenPale)
+    val (label, ink, tint) = when (status) {
+        STATUS_OVER -> StatusLook(t("Keluar jatah"), colors.inkOver, colors.tintRed)
+        STATUS_EMPTY -> StatusLook(t("Habis"), colors.inkEmpty, colors.bluePale)
+        STATUS_NEAR -> StatusLook(t("Hampir habis"), colors.inkNear, colors.warnPale)
+        else -> StatusLook(t("Aman"), colors.inkSafe, colors.greenPale)
     }
     Row(
         modifier = modifier
@@ -239,7 +246,7 @@ fun StatusBadge(status: String, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
     ) {
         Text(
-            text = symbol,
+            text = statusSymbol(status),
             style = typography.foot,
             fontWeight = FontWeight.SemiBold,
             color = ink,
@@ -253,7 +260,7 @@ fun StatusBadge(status: String, modifier: Modifier = Modifier) {
     }
 }
 
-private data class StatusLook(val label: String, val symbol: String, val ink: Color, val tint: Color)
+private data class StatusLook(val label: String, val ink: Color, val tint: Color)
 
 /** The small label of a group or figure, where it says something the title does not. */
 @Composable
@@ -369,6 +376,7 @@ fun OutlineButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
 ) {
     val colors = AppTheme.colors
@@ -380,15 +388,15 @@ fun OutlineButton(
             .heightIn(min = Spacing.row)
             .clip(RoundedCornerShape(Radius.control))
             .background(colors.field)
-            .border(1.dp, colors.greenLine, RoundedCornerShape(Radius.control))
+            .border(1.dp, if (enabled) colors.greenLine else colors.line, RoundedCornerShape(Radius.control))
             .focusRing(interaction)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.s3),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             if (leading != null) leading()
-            Text(label, style = AppTheme.typography.body, fontWeight = FontWeight.Medium, color = colors.green)
+            Text(label, style = AppTheme.typography.body, fontWeight = FontWeight.Medium, color = if (enabled) colors.green else colors.text3)
         }
     }
 }
@@ -482,7 +490,7 @@ fun SettingsActionButton(
     }
 }
 
-/** 52Ã—32 track, 24dp knob, 20dp travel â€” the web app's switch. */
+/** 52x32 track, 24dp knob, 20dp travel, the web app's switch. */
 @Composable
 private fun SwitchTrack(checked: Boolean) {
     val colors = AppTheme.colors
@@ -557,7 +565,7 @@ fun SwitchRow(
     }
 }
 
-/** Icon tile with an optional caption â€” empty states, category marks. */
+/** Icon tile with an optional caption, empty states, category marks. */
 @Composable
 fun IconTile(
     icon: com.dompetjatah.app.ui.AppIcon,
@@ -579,7 +587,7 @@ fun IconTile(
     }
 }
 
-/** "Belum ada pengeluaran / Catat yang pertamaâ€¦" â€” the shared empty row. */
+/** "Belum ada pengeluaran / Catat yang pertama…": the shared empty row. */
 @Composable
 fun EmptyInline(
     icon: com.dompetjatah.app.ui.AppIcon,
@@ -623,7 +631,7 @@ fun FormError(message: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A one-line "label â€¦â€¦ value" row used across Atur. */
+/** A one-line "label …… value" row used across Atur. */
 @Composable
 fun InlineRow(
     label: String,

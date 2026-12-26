@@ -155,7 +155,7 @@ private fun ChoiceRow(
  *
  * Amount is the first control and stays focused, the category is a chip row,
  * the wallet is a select with the live available balance underneath, and an
- * expense over the balance cannot be submitted — the button reflects the same
+ * expense over the balance cannot be submitted, the button reflects the same
  * rule the validator enforces.
  */
 @Composable
@@ -280,15 +280,3 @@ fun TransactionEntrySheet(
 private fun exceedsMessage(available: Long, walletName: String): String =
     t("Nominal melebihi saldo tersedia {0} di {1}. ", Money.rupiah(available), walletName) +
         t("Kurangi nominal atau pilih dompet lain.")
-
-/** The input the sheet hands to the view model; kept here so the sheet stays pure. */
-data class AppViewModelInput(
-    val amount: Long,
-    val walletId: String,
-    val category: String,
-    val note: String,
-    val entryType: String,
-    val editingId: String?,
-    val captureId: String?,
-    val time: String?,
-)

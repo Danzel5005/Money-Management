@@ -7,6 +7,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,7 +92,12 @@ fun PinScreen(
     var wait by remember { mutableLongStateOf(waitLeft()) }
     val phoneLock = remember(lock.shown) { Fingerprint.phoneHasLock(context) }
 
-    LaunchedEffect(Unit) { focus.clearFocus(force = true) }
+    // A keyboard starts here, not on the covered app behind.
+    val keys = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        focus.clearFocus(force = true)
+        keys.requestFocus()
+    }
     LaunchedEffect(lock.attempts, lock.shown) {
         wait = waitLeft()
         while (wait > 0) {
@@ -222,6 +230,8 @@ fun PinScreen(
         Modifier
             .fillMaxSize()
             .background(colors.body)
+            .focusRequester(keys)
+            .focusable()
             // Taps between the keys must not reach the app underneath.
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
             .safeDrawingPadding(),
@@ -253,7 +263,7 @@ private fun PinKey(label: String, small: Boolean = false, onClick: () -> Unit) {
             .size(72.dp)
             .clip(CircleShape)
             .background(if (small) colors.body else colors.field)
-            .pressClickable(onClick = onClick),
+            .pressClickable(onClick = onClick, radius = 36.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

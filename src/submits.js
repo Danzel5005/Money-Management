@@ -14,7 +14,7 @@ import { parseCurrencyInput, rupiah } from "./ui.js";
  *
  * Each branch validates before touching state: a transaction is only added once
  * its amount, wallet and category are all valid, and the wallet balance rule is
- * re-checked here even though the button already reflects it — the button state
+ * re-checked here even though the button already reflects it, the button state
  * is a hint, this is the guard.
  */
 export function bindSubmits() {

@@ -47,6 +47,9 @@ class GlassTokensTest {
         val surfaces = mapOf(
             "bar" to theme.navBg.copy(alpha = GlassTokens.tintAlpha(theme.navBg.alpha, blurred)),
             "sheet" to theme.field.copy(alpha = GlassTokens.tintAlpha(GlassTokens.sheetAlpha, blurred)),
+        ) + if (!blurred) emptyMap() else mapOf(
+            "liquid bar" to theme.navBg.copy(alpha = GlassTokens.liquidAlpha(theme.navBg.alpha)),
+            "liquid sheet" to theme.field.copy(alpha = GlassTokens.liquidAlpha(GlassTokens.sheetAlpha)),
         )
         for ((where, tint) in surfaces) for ((name, ink) in inks) {
             val contrast = ratio(ink, tint.compositeOver(worst))

@@ -44,7 +44,7 @@ import com.dompetjatah.app.ui.theme.Spacing
 /**
  * First run, ported from `renderSetup`.
  *
- * One wallet, one balance, one daily allowance — the only three things the rest
+ * One wallet, one balance, one daily allowance, the only three things the rest
  * of the app cannot work without. Copy is verbatim.
  */
 @Composable
@@ -126,7 +126,7 @@ fun SetupScreen(
         })
         Spacer(Modifier.height(Spacing.s4))
         Text(
-            t("Disimpan di perangkatmu, tanpa perlu akun."),
+            t("Disimpan di HP-mu, tanpa perlu akun."),
             modifier = Modifier.fillMaxWidth(),
             style = AppTheme.typography.foot,
             color = colors.text4,

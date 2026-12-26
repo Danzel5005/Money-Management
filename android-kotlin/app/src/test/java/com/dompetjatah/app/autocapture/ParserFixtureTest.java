@@ -18,9 +18,7 @@ import org.junit.Test;
  */
 public class ParserFixtureTest {
 
-    // ------------------------------------------------------------------
     // Valid expense
-    // ------------------------------------------------------------------
 
     @Test
     public void gopayExpenseIsCaptured() {
@@ -40,9 +38,7 @@ public class ParserFixtureTest {
         assertEquals(ParsedTransaction.TYPE_EXPENSE, parsed.type);
     }
 
-    // ------------------------------------------------------------------
     // Valid income
-    // ------------------------------------------------------------------
 
     @Test
     public void ovoIncomeIsCaptured() {
@@ -62,9 +58,7 @@ public class ParserFixtureTest {
         assertEquals(ParsedTransaction.TYPE_INCOME, parsed.type);
     }
 
-    // ------------------------------------------------------------------
     // Decimal amounts
-    // ------------------------------------------------------------------
 
     @Test
     public void decimalAmountRoundsToWholeRupiah() {
@@ -109,9 +103,7 @@ public class ParserFixtureTest {
         assertEquals(ParsedTransaction.TYPE_EXPENSE, parsed.type);
     }
 
-    // ------------------------------------------------------------------
     // Invalid / excluded
-    // ------------------------------------------------------------------
 
     @Test
     public void otpIsRejected() {
@@ -153,9 +145,7 @@ public class ParserFixtureTest {
                 "Pembayaran berhasil Rp25.000"));
     }
 
-    // ------------------------------------------------------------------
     // Exact dedupe
-    // ------------------------------------------------------------------
 
     @Test
     public void dedupeKeyIsStableForRepostedNotification() {
@@ -175,9 +165,7 @@ public class ParserFixtureTest {
         assertFalse(gopay.equals(otherId));
     }
 
-    // ------------------------------------------------------------------
     // Registry
-    // ------------------------------------------------------------------
 
     @Test
     public void registryExposesEveryVerifiedProvider() {
@@ -189,9 +177,7 @@ public class ParserFixtureTest {
         assertFalse(ParserRegistry.isSupported("id.co.ovo"));
     }
 
-    // ------------------------------------------------------------------
     // myBCA / Livin: Indonesian and English wording
-    // ------------------------------------------------------------------
 
     private static void assertCaptured(String pkg, String title, String text, long amount, String type) {
         ParsedTransaction parsed = NotificationProcessor.parse(pkg, title, text);
@@ -234,9 +220,7 @@ public class ParserFixtureTest {
         assertNull(NotificationProcessor.parse("com.bca.mybca.omni.android", "myBCA", "Limited time discount up to IDR 50,000 for you!"));
     }
 
-    // ------------------------------------------------------------------
     // Teks asli dari perangkat: myBCA "Catatan Finansial" dan GoPay top up
-    // ------------------------------------------------------------------
 
     @Test
     public void myBcaCatatanFinansialExpenseIsCaptured() {

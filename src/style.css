@@ -10,7 +10,7 @@
   -webkit-font-smoothing: antialiased;
   /* ---------------------------------------------------------------------
      Type scale. Six steps, no others. 34 large title, 22 title, 17 body,
-     15 secondary, 13 footnote, 11 minimum at the default size â€” nothing
+     15 secondary, 13 footnote, 11 minimum at the default size, nothing
      below 11px anywhere at medium. --font-scale is the user's text-size
      choice from Pengaturan (1 = medium); every step multiplies it so the
      whole scale grows in proportion. The clamp on money keeps a 320dp
@@ -308,7 +308,7 @@ h1, h2 { font-family: var(--font); color: var(--ink); }
 }
 
 /* ============================================================
-   Pager horizontal (portrait saja): Beranda Ã¢â€ â€ Kalender Ã¢â€ â€ Laporan
+   Pager horizontal (portrait saja): Beranda, Kalender, Laporan
    ============================================================ */
 .pager { min-width: 0; }
 .page-content { overflow-x: clip; }
@@ -596,7 +596,7 @@ h1, h2 { font-family: var(--font); color: var(--ink); }
 .ac-app-name { display: flex; align-items: center; gap: 10px; font-size: var(--text-min); font-weight: 600; }
 .ac-app-list.compact .ac-app-row { min-height: 48px; }
 
-/* --- Phase 5â€“6 screen polish ------------------------------------------ */
+/* --- Phase 5–6 screen polish ------------------------------------------ */
 .report-period {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -707,7 +707,7 @@ h1, h2 { font-family: var(--font); color: var(--ink); }
 }
 
 /* ===========================================================================
-   "Dompet saya" â€” stacked wallet cards
+   "Dompet saya": stacked wallet cards
    One card per dompet, collapsed into a stack that fans open downward.
    Everything is transform/opacity so the transition composites on the GPU.
    Only the gradients' assignment function is JS; the colours are tokens here.
@@ -1194,7 +1194,7 @@ h1, h2 { font-family: var(--font); color: var(--ink); }
 }
 
 /* ===========================================================================
-   Control layer â€” one shape language for the whole app.
+   Control layer, one shape language for the whole app.
    Grouped inset lists with hairline separators, not a card around everything.
    Radii are 12 / 20 / 28. Press feedback lands inside 100ms. Only transform
    and opacity ever change, so nothing here triggers layout.

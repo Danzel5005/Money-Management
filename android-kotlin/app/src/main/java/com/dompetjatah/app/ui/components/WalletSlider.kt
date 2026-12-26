@@ -63,6 +63,9 @@ import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.LocalAppLayout
 import com.dompetjatah.app.ui.theme.AppTheme
+import com.dompetjatah.app.ui.theme.CardNegative
+import com.dompetjatah.app.ui.theme.CardOverPlate
+import com.dompetjatah.app.ui.theme.CardStrip
 import com.dompetjatah.app.ui.theme.CardLabel
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Radius
@@ -273,7 +276,7 @@ private fun WalletCard(
                         text = Money.rupiah(wallet.balance),
                         modifier = Modifier.weight(1f),
                         style = AppTheme.typography.title.copy(fontFeatureSettings = "tnum"),
-                        color = if (wallet.balance < 0) Color(0xFFFFD9D4) else Color.White,
+                        color = if (wallet.balance < 0) CardNegative else Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -307,7 +310,7 @@ private fun WalletCard(
 /** What earlier days left over, and what to do with it. */
 @Composable
 private fun LeftoverStrip(offer: LeftoverOffer, ask: Boolean, onAnswer: (add: Boolean) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Color(0x33000000)).padding(horizontal = Spacing.s4, vertical = Spacing.s3)) {
+    Column(Modifier.fillMaxWidth().background(CardStrip).padding(horizontal = Spacing.s4, vertical = Spacing.s3)) {
         Text(
             if (offer.yesterdayOnly) t("Kemarin sisa {0}", Money.rupiah(offer.total))
             else t("Sisa {0} dari {1} hari sebelumnya", Money.rupiah(offer.total), offer.days),
@@ -376,7 +379,7 @@ private fun StatusBadgeOnCard(status: String) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(Radius.pill))
-            .background(Color(0xFF59221F))
+            .background(CardOverPlate)
             .padding(horizontal = Spacing.s2, vertical = Spacing.s1),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
         verticalAlignment = Alignment.CenterVertically,
@@ -393,7 +396,7 @@ private fun coverage(wallet: WalletBudget): String = when {
 }
 
 private fun allowanceLabel(display: WalletDisplay): String =
-    if (display.amount < 0) t("Lewat jatah hari ini") else t("Sisa jatah hari ini")
+    if (display.amount < 0) t("Keluar jatah hari ini") else t("Sisa jatah hari ini")
 
 private fun walletCardLabel(wallet: WalletBudget, display: WalletDisplay): String {
     val status = when (display.status) {

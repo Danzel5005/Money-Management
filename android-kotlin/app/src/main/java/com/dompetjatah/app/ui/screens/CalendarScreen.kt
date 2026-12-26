@@ -22,12 +22,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
@@ -50,6 +50,10 @@ import androidx.compose.ui.semantics.heading
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.ui.components.PageHeading
 import com.dompetjatah.app.ui.components.StatusBadge
+import com.dompetjatah.app.ui.components.statusSymbol
+import com.dompetjatah.app.domain.STATUS_EMPTY
+import com.dompetjatah.app.domain.STATUS_NEAR
+import com.dompetjatah.app.domain.STATUS_OVER
 import com.dompetjatah.app.ui.components.Hairline
 import com.dompetjatah.app.ui.components.LegendItem
 import com.dompetjatah.app.ui.components.MonthGrid
@@ -157,10 +161,11 @@ fun CalendarScreen(
             firstShare = 0.52f,
             first = {
                 Box(Modifier.fillMaxWidth().monthSwipe(onPrevMonth, onNextMonth)) {
-                    Card(contentPadding = Spacing.s4) {
-                    Column {
+                    // Narrow sides, so a day is still 44dp wide on a 360dp phone.
+                    Card(contentPadding = Spacing.s2) {
+                    Column(Modifier.padding(vertical = Spacing.s2)) {
                         Row(
-                            Modifier.fillMaxWidth().padding(bottom = Spacing.s4),
+                            Modifier.fillMaxWidth().padding(start = Spacing.s2, end = Spacing.s2, bottom = Spacing.s4),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -214,15 +219,15 @@ fun CalendarScreen(
                         }
                         Spacer(Modifier.height(Spacing.s2))
                         FlowRow(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().padding(horizontal = Spacing.s2),
                             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
                             verticalArrangement = Arrangement.spacedBy(Spacing.s1),
                         ) {
                             LegendItem(t("Aman"), colors.inkSafe)
-                            LegendItem(t("Hampir habis"), colors.inkNear)
-                            LegendItem(t("Keluar jatah"), colors.inkOver)
-                            LegendItem(t("Habis"), colors.inkEmpty)
-                            LegendItem(t("Periode saldo bertahan"), Color(0xFF8AB698), outlined = true)
+                            LegendItem(t("Hampir habis"), colors.inkNear, symbol = statusSymbol(STATUS_NEAR))
+                            LegendItem(t("Keluar jatah"), colors.inkOver, symbol = statusSymbol(STATUS_OVER))
+                            LegendItem(t("Habis"), colors.inkEmpty, symbol = statusSymbol(STATUS_EMPTY))
+                            LegendItem(t("Periode saldo bertahan"), colors.greenLine, outlined = true)
                             if (dues.isNotEmpty()) {
                                 LegendItem(t("Tagihan"), colors.ink)
                                 LegendItem(t("Tagihan lunas"), colors.ink, outlined = true)
@@ -330,24 +335,25 @@ private fun DayCell(
         else -> colors.text2 to colors.tintNeutral
     }
     Box(
+        // The gap between days belongs to the tap area, and the focus ring sits in it.
         modifier = modifier
+            .clip(RoundedCornerShape(Radius.control))
+            .pressClickable(onClick = onClick)
+            .semantics { contentDescription = label }
             .padding(2.dp)
-            .heightIn(min = 48.dp)
             .aspectRatio(1f)
             .clip(RoundedCornerShape(10.dp))
             .background(tint)
             .then(
                 when {
                     isToday -> Modifier.border(1.dp, colors.green, RoundedCornerShape(10.dp))
-                    inBalancePeriod -> Modifier.border(1.dp, Color(0xFF8AB698), RoundedCornerShape(10.dp))
+                    inBalancePeriod -> Modifier.border(1.dp, colors.greenLine, RoundedCornerShape(10.dp))
                     else -> Modifier
                 },
             )
             .then(
                 if (isSelected) Modifier.border(2.dp, colors.green, RoundedCornerShape(10.dp)) else Modifier,
-            )
-            .pressClickable(onClick = onClick)
-            .semantics { contentDescription = label },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         // One above the other, so a large font on a narrow phone can not cover the dot.
@@ -360,16 +366,29 @@ private fun DayCell(
             textAlign = TextAlign.Center,
             maxLines = 1,
         )
-        // Hollow once paid, so the difference does not depend on colour.
-        Box(
-            Modifier.size(7.dp).clip(CircleShape).then(
-                when (billsPaid) {
-                    null -> Modifier
-                    true -> Modifier.border(1.5.dp, colors.ink, CircleShape)
-                    false -> Modifier.background(colors.ink)
-                },
-            ),
-        )
+        Row(
+            Modifier.heightIn(min = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            if (hasEntries && status != "safe") {
+                Text(
+                    statusSymbol(status),
+                    style = AppTheme.typography.foot.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = ink,
+                    maxLines = 1,
+                )
+            }
+            // Hollow once paid, so the difference does not depend on colour.
+            if (billsPaid != null) {
+                Box(
+                    Modifier.size(7.dp).clip(CircleShape).then(
+                        if (billsPaid) Modifier.border(1.5.dp, colors.ink, CircleShape) else Modifier.background(colors.ink),
+                    ),
+                )
+            }
+        }
         }
     }
 }

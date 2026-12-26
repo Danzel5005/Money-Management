@@ -249,7 +249,7 @@ fun BackupSheet(
                 when {
                     backup.schedule == BACKUP_OFF -> t("Cadangan hanya dibuat saat kamu menyimpannya sendiri.")
                     backup.needsPermission -> t("Belum berjalan karena izin penyimpanan belum diberikan.")
-                    backup.failed -> t("Cadangan otomatis terakhir gagal disimpan. Periksa ruang perangkat. Cadangan lama tetap ada.")
+                    backup.failed -> t("Cadangan otomatis terakhir gagal disimpan. Periksa ruang penyimpanan. Cadangan lama tetap ada.")
                     else -> t("Dibuat saat aplikasi dibuka kalau ada perubahan. 7 berkas terbaru disimpan di Download/{0}.", Downloads.FOLDER)
                 },
             )
@@ -420,13 +420,12 @@ fun TimePickerPanel(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                time,
+                Dates.timeLabel(time),
                 modifier = Modifier.weight(1f),
                 style = AppTheme.typography.title.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
                 color = colors.ink,
             )
-            Text("WIB", style = AppTheme.typography.foot, color = colors.muted)
         }
         Spacer(Modifier.height(Spacing.s2))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
@@ -450,14 +449,14 @@ fun TimePickerPanel(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(preset, style = AppTheme.typography.foot, color = colors.text2)
+                    Text(Dates.timeLabel(preset), style = AppTheme.typography.foot, color = colors.text2)
                 }
             }
         }
         Spacer(Modifier.height(Spacing.s2))
         SheetActions {
             OutlineButton(t("Batal"), onCancel, Modifier.weight(1f))
-            PrimaryButton(t("Pakai {0}", time), onClick = {
+            PrimaryButton(t("Pakai {0}", Dates.timeLabel(time)), onClick = {
                 // A wheel may still be coasting: what is centred is what gets saved.
                 if (hours.isScrollInProgress) onHour(hours.centred(24))
                 if (minutes.isScrollInProgress) onMinute(minutes.centred(60))
@@ -602,7 +601,7 @@ fun AutoCaptureSettingsSheet(
                     )
                     Spacer(Modifier.height(Spacing.s2))
                     SettingsActionButton(
-                        if (auto.reconnecting) t("Menghubungkan...") else t("Hubungkan ulang"),
+                        if (auto.reconnecting) t("Menghubungkan…") else t("Hubungkan ulang"),
                         onReconnect,
                         Modifier.fillMaxWidth(),
                         enabled = !auto.reconnecting,
@@ -642,7 +641,7 @@ fun AutoCaptureSettingsSheet(
 
         SheetSection(t("Daya tahan baterai")) {
             SheetNote(
-                t("Beberapa ponsel menghentikan aplikasi di latar belakang. Jika transaksi tidak ") +
+                t("Beberapa HP menghentikan aplikasi di latar belakang. Jika transaksi tidak ") +
                     t("muncul, izinkan Dompet DEN berjalan tanpa batas baterai."),
             )
             Spacer(Modifier.height(Spacing.s2))

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.data.AppearancePrefs
 import com.dompetjatah.app.domain.LEFTOVER_OFF
 import com.dompetjatah.app.domain.LEFTOVER_SHOW
+import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.getWalletDisplay
@@ -123,11 +124,145 @@ fun SettingsSheet(
     val budget = ui.budget ?: return
 
     SheetScaffold(t("Atur"), onDismiss = onDismiss) {
-        // --- Appearance ---------------------------------------------------
+        // Everyday money first, then looks, then data and the app itself.
+        SheetSection(t("Dompet")) {
+            for (wallet in budget.wallets) {
+                val display = getWalletDisplay(wallet)
+                ManageRow(
+                    title = wallet.name,
+                    detail = t("Saldo {0}\nJatah {1}/hari\nSisa {2}", Money.rupiah(wallet.balance), Money.rupiah(wallet.dailyAllowance - wallet.extraToday), Money.rupiah(display.amount)),
+                    badge = { StatusBadge(display.status) },
+                ) {
+                    RowIconButton(AppIcon.Edit, t("Ubah dompet {0}", wallet.name)) { onEditWallet(wallet.id) }
+                    RowIconButton(AppIcon.Trash, t("Hapus dompet {0}", wallet.name)) { onDeleteWallet(wallet.id) }
+                }
+            }
+            Spacer(Modifier.height(Spacing.s2))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                SettingsActionButton(t("Tambah dompet"), { onEditWallet(null) }, Modifier.weight(1f))
+                SettingsActionButton(t("Atur kategori"), onManageCategories, Modifier.weight(1f))
+            }
+        }
+
+        SheetSection(t("Pencatatan")) {
+            SwitchRow(t("Pilih tanggal transaksi"), ui.pickDate, onPickDate)
+            SheetNote(t("Kalau mati, transaksi baru selalu tercatat di hari ini."))
+            Spacer(Modifier.height(Spacing.s3))
+            FieldLabel(t("Cara bayar utang baru"))
+            Spacer(Modifier.height(Spacing.s1))
+            SegmentedChoice(
+                options = listOf(SelectOption("free", t("Bebas")), SelectOption("fixed", t("Cicilan tetap"))),
+                selected = if (ui.debtInstalments) "fixed" else "free",
+                onSelect = { onDebtInstalments(it == "fixed") },
+            )
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote(t("Utang yang sudah dicatat tetap memakai cara lamanya."))
+        }
+
+        SheetSection(t("Auto-catat dari notifikasi")) {
+            SettingsActionButton(t("Kelola notifikasi dipantau"), onOpenAutoCaptureSettings, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote(t("{0} transaksi menunggu konfirmasi.", ui.autoCapture.pendingCount))
+        }
+
+        SheetSection(t("Notifikasi")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("Status izin"), modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
+                Text(
+                    if (ui.notificationPermission) t("Sudah diizinkan") else t("Belum diizinkan"),
+                    style = AppTheme.typography.foot,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (ui.notificationPermission) colors.green else colors.warnInk,
+                )
+            }
+            if (!ui.notificationPermission) {
+                Spacer(Modifier.height(Spacing.s2))
+                SettingsActionButton(t("Izinkan notifikasi"), onRequestNotifications, Modifier.fillMaxWidth())
+            }
+            SwitchRow(t("Jadwal pengingat"), state.notifications.enabled, onToggleNotifications)
+            // Wraps instead of squeezing, so the tenth time is as tappable as the first.
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            ) {
+                for (time in state.notifications.times) {
+                    Row(
+                        modifier = Modifier
+                            .widthIn(min = 96.dp)
+                            .clip(RoundedCornerShape(Radius.control))
+                            .background(colors.tintChip)
+                            .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.control)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // The whole time is the button that opens the picker, as in
+                        // `timeField()`; only the trailing X removes the slot.
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Button) { onOpenTimePicker("existing", time) }
+                                .semantics { contentDescription = t("Jam pengingat {0}, ketuk untuk mengubah", Dates.timeLabel(time)) }
+                                .padding(horizontal = Spacing.s2),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                Dates.timeLabel(time),
+                                style = AppTheme.typography.foot,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.ink,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                        RowIconButton(AppIcon.Close, t("Hapus jam {0}", Dates.timeLabel(time))) { onRemoveTime(time) }
+                    }
+                }
+            }
+            if (state.notifications.times.isEmpty()) {
+                SheetNote(t("Belum ada jam pengingat."))
+            }
+            Spacer(Modifier.height(Spacing.s2))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                SettingsActionButton(Dates.timeLabel(ui.addTimeDraft), { onOpenTimePicker("draft", "") }, Modifier.width(118.dp))
+                SettingsActionButton(t("Tambah jam"), onAddTime, Modifier.weight(1f))
+            }
+            // The picker renders inside Atur, exactly where the web app put it.
+            if (timePicker != null) {
+                Spacer(Modifier.height(Spacing.s2))
+                // One set of wheels per opening; the picked value never rebuilds them.
+                key(timePicker.target, timePicker.key) {
+                    TimePickerPanel(
+                        time = timePicker.time,
+                        onHour = onPickHour,
+                        onMinute = onPickMinute,
+                        onCancel = onCancelTime,
+                        onConfirm = onConfirmTime,
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.s2))
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onResetTimes),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text(t("Kembalikan jam bawaan"), style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.green)
+            }
+        }
+
+        SheetSection(t("Kalender")) {
+            SettingsActionButton(
+                t("Perbarui pengingat kalender"),
+                onCalendarReminder,
+                Modifier.fillMaxWidth(),
+                leading = { Icon(AppIcon.Calendar, size = 17.dp, color = colors.green) },
+            )
+        }
+
         SheetSection(t("Tampilan")) {
             SegmentedChoice(
                 options = listOf(
-                    SelectOption("system", t("Ikuti perangkat")),
+                    SelectOption("system", t("Ikuti HP")),
                     SelectOption("light", t("Terang")),
                     SelectOption("dark", t("Gelap")),
                 ),
@@ -192,14 +327,27 @@ fun SettingsSheet(
             SheetNote(
                 when (GlassMode.of(ui.glass)) {
                     GlassMode.Liquid -> if (liquidSupported) t("Bilah, jendela, dan pemilih tanggal membiaskan isi di belakangnya seperti lensa.")
-                    else t("Perangkat ini belum mendukung Liquid Glass, jadi yang tampil Hyperglass.")
+                    else t("HP ini belum mendukung Liquid Glass, jadi yang tampil Hyperglass.")
                     GlassMode.Hyper -> t("Bilah, jendela, dan pemilih tanggal memburamkan isi di belakangnya.")
                     GlassMode.Off -> t("Bilah, jendela, dan pemilih tanggal memakai latar polos. Paling hemat baterai.")
                 },
             )
         }
 
-        // --- Home screen widget -------------------------------------------
+        SheetSection(t("Ikon navigasi")) {
+            for (view in View.entries) {
+                NavIconRow(
+                    view = view,
+                    custom = ui.navIcons[view],
+                    onPick = { onPickNavIcon(view) },
+                    onReset = { onResetNavIcon(view) },
+                    onThemed = { onThemeNavIcon(view, it) },
+                )
+            }
+            Spacer(Modifier.height(Spacing.s1))
+            SheetNote(t("Gambar dipotong persegi dan hanya disimpan di HP ini. Ikon buatanmu tidak ikut tersimpan di berkas cadangan."))
+        }
+
         SheetSection(t("Widget layar utama")) {
             SwitchRow(t("Total semua dompet"), ui.widgetTotal, { onWidgetTotal(!ui.widgetTotal) })
             for (wallet in ui.wallets) {
@@ -219,59 +367,9 @@ fun SettingsSheet(
                 onSelect = onWidgetBackground,
             )
             Spacer(Modifier.height(Spacing.s1))
-            SheetNote(t("Layar utama tidak bisa memburamkan gambar latar, jadi kaca di widget berupa latar tembus pandang. Mengikuti mode terang/gelap perangkat."))
+            SheetNote(t("Layar utama tidak bisa memburamkan gambar latar, jadi kaca di widget berupa latar tembus pandang. Mengikuti mode terang/gelap HP."))
             Spacer(Modifier.height(Spacing.s2))
             SettingsActionButton(t("Tambah widget ke layar utama"), onAddWidget, Modifier.fillMaxWidth())
-        }
-
-        // --- Navigation icons ---------------------------------------------
-        SheetSection(t("Ikon navigasi")) {
-            for (view in View.entries) {
-                NavIconRow(
-                    view = view,
-                    custom = ui.navIcons[view],
-                    onPick = { onPickNavIcon(view) },
-                    onReset = { onResetNavIcon(view) },
-                    onThemed = { onThemeNavIcon(view, it) },
-                )
-            }
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(t("Gambar dipotong persegi dan hanya disimpan di perangkat ini. Ikon buatanmu tidak ikut tersimpan di berkas cadangan."))
-        }
-
-        // --- Wallets ------------------------------------------------------
-        SheetSection(t("Dompet")) {
-            for (wallet in budget.wallets) {
-                val display = getWalletDisplay(wallet)
-                ManageRow(
-                    title = wallet.name,
-                    detail = t("Saldo {0}\nJatah {1}/hari\nSisa {2}", Money.rupiah(wallet.balance), Money.rupiah(wallet.dailyAllowance - wallet.extraToday), Money.rupiah(display.amount)),
-                    badge = { StatusBadge(display.status) },
-                ) {
-                    RowIconButton(AppIcon.Edit, t("Ubah dompet {0}", wallet.name)) { onEditWallet(wallet.id) }
-                    RowIconButton(AppIcon.Trash, t("Hapus dompet {0}", wallet.name)) { onDeleteWallet(wallet.id) }
-                }
-            }
-            Spacer(Modifier.height(Spacing.s2))
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                SettingsActionButton(t("Tambah dompet"), { onEditWallet(null) }, Modifier.weight(1f))
-                SettingsActionButton(t("Atur kategori"), onManageCategories, Modifier.weight(1f))
-            }
-        }
-
-        SheetSection(t("Pencatatan")) {
-            SwitchRow(t("Pilih tanggal transaksi"), ui.pickDate, onPickDate)
-            SheetNote(t("Kalau mati, transaksi baru selalu tercatat di hari ini."))
-            Spacer(Modifier.height(Spacing.s3))
-            FieldLabel(t("Cara bayar utang baru"))
-            Spacer(Modifier.height(Spacing.s1))
-            SegmentedChoice(
-                options = listOf(SelectOption("free", t("Bebas")), SelectOption("fixed", t("Cicilan tetap"))),
-                selected = if (ui.debtInstalments) "fixed" else "free",
-                onSelect = { onDebtInstalments(it == "fixed") },
-            )
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(t("Utang yang sudah dicatat tetap memakai cara lamanya."))
         }
 
         SheetSection(t("Kunci aplikasi")) {
@@ -296,99 +394,11 @@ fun SettingsSheet(
             SheetNote(t("Angka di widget dan notifikasi tetap tampil. Lupa PIN memakai kunci layar HP, jadi orang yang tahu kunci HP juga bisa membukanya."))
         }
 
-        // --- Notifications ------------------------------------------------
-        SheetSection(t("Notifikasi")) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t("Status izin"), modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
-                Text(
-                    if (ui.notificationPermission) t("Sudah diizinkan") else t("Belum diizinkan"),
-                    style = AppTheme.typography.foot,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (ui.notificationPermission) colors.green else colors.warnInk,
-                )
-            }
-            if (!ui.notificationPermission) {
-                Spacer(Modifier.height(Spacing.s2))
-                SettingsActionButton(t("Izinkan notifikasi"), onRequestNotifications, Modifier.fillMaxWidth())
-            }
-            SwitchRow(t("Jadwal pengingat"), state.notifications.enabled, onToggleNotifications)
-            // Wraps instead of squeezing, so the tenth time is as tappable as the first.
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s2),
-            ) {
-                for (time in state.notifications.times) {
-                    Row(
-                        modifier = Modifier
-                            .widthIn(min = 96.dp)
-                            .clip(RoundedCornerShape(Radius.control))
-                            .background(colors.tintChip)
-                            .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.control)),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // The whole time is the button that opens the picker, as in
-                        // `timeField()`; only the trailing X removes the slot.
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clickable(role = Role.Button) { onOpenTimePicker("existing", time) }
-                                .semantics { contentDescription = t("Jam pengingat {0}, ketuk untuk mengubah", time) }
-                                .padding(horizontal = Spacing.s2),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                time,
-                                style = AppTheme.typography.foot,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.ink,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                        RowIconButton(AppIcon.Close, t("Hapus jam {0}", time)) { onRemoveTime(time) }
-                    }
-                }
-            }
-            if (state.notifications.times.isEmpty()) {
-                SheetNote(t("Belum ada jam pengingat."))
-            }
-            Spacer(Modifier.height(Spacing.s2))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                SettingsActionButton(ui.addTimeDraft, { onOpenTimePicker("draft", "") }, Modifier.width(118.dp))
-                SettingsActionButton(t("Tambah jam"), onAddTime, Modifier.weight(1f))
-            }
-            // The picker renders inside Atur, exactly where the web app put it.
-            if (timePicker != null) {
-                Spacer(Modifier.height(Spacing.s2))
-                // One set of wheels per opening; the picked value never rebuilds them.
-                key(timePicker.target, timePicker.key) {
-                    TimePickerPanel(
-                        time = timePicker.time,
-                        onHour = onPickHour,
-                        onMinute = onPickMinute,
-                        onCancel = onCancelTime,
-                        onConfirm = onConfirmTime,
-                    )
-                }
-            }
-            Spacer(Modifier.height(Spacing.s2))
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onResetTimes),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(t("Kembalikan jam bawaan"), style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.green)
-            }
-        }
-
-        // --- Backup -------------------------------------------------------
         SheetSection(t("Cadangan")) {
             SettingsActionButton(t("Kelola cadangan"), onOpenBackup, Modifier.fillMaxWidth())
             Spacer(Modifier.height(Spacing.s1))
             SheetNote(
-                t("Cadangan menyimpan semua catatan transaksi, baik Pengeluaran, Pemasukan, maupun ") +
-                    t("Transfer, beserta tanggal dan jamnya."),
+                t("Isinya semua dompet, transaksi, kategori, tagihan, target tabungan, utang-piutang, dan tempat sampah."),
             )
         }
 
@@ -396,23 +406,6 @@ fun SettingsSheet(
             SettingsActionButton(t("Buka tempat sampah"), onOpenTrash, Modifier.fillMaxWidth())
             Spacer(Modifier.height(Spacing.s1))
             SheetNote(t("{0} transaksi bisa dipulihkan.", state.trash.size))
-        }
-
-        // --- Calendar -----------------------------------------------------
-        SheetSection(t("Kalender")) {
-            SettingsActionButton(
-                t("Perbarui pengingat kalender"),
-                onCalendarReminder,
-                Modifier.fillMaxWidth(),
-                leading = { Icon(AppIcon.Calendar, size = 17.dp, color = colors.green) },
-            )
-        }
-
-        // --- Auto-capture -------------------------------------------------
-        SheetSection(t("Auto-catat dari notifikasi")) {
-            SettingsActionButton(t("Kelola notifikasi dipantau"), onOpenAutoCaptureSettings, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(t("{0} transaksi menunggu konfirmasi.", ui.autoCapture.pendingCount))
         }
 
         UpdateSection()
@@ -555,7 +548,7 @@ fun WalletFormSheet(
                 } else if (!onSave(name, parsedAmount, parsedAllowance) {
                         it.copy(leftoverMode = leftoverMode.ifEmpty { null }, color = color.ifEmpty { null }, icon = icon.ifEmpty { null })
                     }) {
-                    error = t("Penyimpanan gagal. Periksa ruang perangkat.")
+                    error = t("Penyimpanan gagal. Periksa ruang penyimpanan.")
                 }
             })
         }

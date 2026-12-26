@@ -153,7 +153,7 @@ fun GoalDetailSheet(
                 if (error.isEmpty()) amount = ""
             }
             SheetActions {
-                OutlineButton(t("Ambil kembali"), { if (typed > 0) move(-typed) }, Modifier.weight(1f))
+                OutlineButton(t("Ambil kembali"), { move(-typed) }, Modifier.weight(1f), enabled = typed > 0)
                 PrimaryButton(t("Sisihkan"), { move(typed) }, Modifier.weight(1f), enabled = typed > 0)
             }
         }

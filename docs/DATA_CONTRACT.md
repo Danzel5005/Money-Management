@@ -12,8 +12,8 @@ unchanged.
 | Data | Capacitor build | Kotlin build | Notes |
 |---|---|---|---|
 | Main document | WebView localStorage `dompet-jatah-v1`, origin `https://localhost` | `filesDir/state/state.json` | Same JSON shape. |
-| Raw copy of the old document | — | `filesDir/migration/legacy-state.json` | Written before parsing; never deleted. |
-| Migration flag | — | `filesDir/state/migrated.flag` | Set only after a verified import. |
+| Raw copy of the old document | - | `filesDir/migration/legacy-state.json` | Written before parsing; never deleted. |
+| Migration flag | - | `filesDir/state/migrated.flag` | Set only after a verified import. |
 | Theme | localStorage `dompet-jatah-theme` | SharedPreferences `dompet-jatah-appearance` → `theme` | Seeded once from the old value. |
 | Text size | localStorage `dompet-jatah-font` | SharedPreferences `dompet-jatah-appearance` → `font` | Seeded once from the old value. |
 | Auto-capture queue | SQLite `auto_capture.db` v2 | **unchanged** | Reused through the original Java classes; no schema change. |
@@ -64,7 +64,7 @@ export. That is what lets a backup from a future build survive a round trip.
 | `leftover` | Object? | null | 2.3.0. `from`: first day not answered yet. `added`: day the leftover was added on → first day it covered. Amounts are never stored; they are worked out from the entries. |
 
 Wallets added by the native build carry `id`, `name`, `amount`, `dailyAllowance`
-and `startDate` — the same fields the web build wrote.
+and `startDate`: the same fields the web build wrote.
 
 ### Entry
 
@@ -188,7 +188,7 @@ Ported line for line from `migrateLegacyState` and `normaliseState`:
 8. `notifications.times` falls back to the four defaults; `greeting` to empty.
 9. `homeWalletId` / `reportWalletId` fall back to `"all"`.
 10. If any entry has a `linkedTransferId` and `Biaya Admin` is not a category, it
-    is added — this is what keeps an old transfer's fee visible.
+    is added, this is what keeps an old transfer's fee visible.
 
 ## Failure rules
 
@@ -254,5 +254,5 @@ Verified both ways:
 Every amount is a `Long` rupiah. The reference's `Math.floor` divisions are
 `Math.floorDiv` here, and the near-limit threshold is computed in `Double`
 because that is what the browser did (`333_333 * 0.8 = 266_666.4`, so
-`Math.ceil` is `266_667` — a test pins this). Source data was checked for
+`Math.ceil` is `266_667`: a test pins this). Source data was checked for
 non-integers: every stored amount on the reference device is an integer rupiah.

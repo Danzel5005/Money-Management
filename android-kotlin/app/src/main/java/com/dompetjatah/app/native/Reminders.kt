@@ -15,7 +15,7 @@ import com.dompetjatah.app.DailyAlarmReceiver
  * Daily reminders: permission state plus the snapshot the alarm reads.
  *
  * The scheduling, the channel and the wording of the notification stay in
- * `DailyAlarmReceiver` — the class the Capacitor build used — so alarms already
+ * `DailyAlarmReceiver`: the class the Capacitor build used, so alarms already
  * pending on the device keep working after the update.
  */
 object Reminders {

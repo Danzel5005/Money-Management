@@ -162,7 +162,6 @@ fun ExpenseRow(
 /** Date, time and wallet fill two lines on a phone; the third keeps the note readable. */
 private const val META_LINES = 3
 
-/** The other side of a transfer whose wallet is gone; the transfer itself is kept. */
 /** What a record is called in a list. */
 fun entryTitle(entry: Entry): String = when {
     entry.isTransfer -> "Transfer"
@@ -177,6 +176,7 @@ fun walletLabel(entry: Entry, wallets: List<Wallet>): String {
     return if (entry.isTransfer) "${name(entry.fromWalletId)} \u2192 ${name(entry.toWalletId)}" else if (entry.walletId == null) t("Tanpa dompet") else name(entry.walletId)
 }
 
+/** The other side of a transfer whose wallet is gone; the transfer itself is kept. */
 val DELETED_WALLET get() = t("Dompet dihapus")
 
 /** Below this row width (at 1x font) the amount gets its own line. */
@@ -269,7 +269,7 @@ fun ExpenseList(
 
 /** A legend chip: a coloured square plus a word. */
 @Composable
-fun LegendItem(label: String, color: Color, modifier: Modifier = Modifier, outlined: Boolean = false) {
+fun LegendItem(label: String, color: Color, modifier: Modifier = Modifier, outlined: Boolean = false, symbol: String? = null) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
             modifier = Modifier
@@ -278,6 +278,7 @@ fun LegendItem(label: String, color: Color, modifier: Modifier = Modifier, outli
                 .then(if (outlined) Modifier.background(Color.Transparent) else Modifier.background(color))
                 .then(if (outlined) Modifier.border(1.dp, color, RoundedCornerShape(3.dp)) else Modifier),
         )
+        if (symbol != null) Text(symbol, style = AppTheme.typography.foot, fontWeight = FontWeight.Bold, color = color)
         Text(label, style = AppTheme.typography.foot, color = AppTheme.colors.text3)
     }
 }

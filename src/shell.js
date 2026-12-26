@@ -13,7 +13,7 @@ import { renderCalendar, renderHome, renderReports } from "./views.js";
  * sheet.
  *
  * The page is rebuilt as one string on every change, so this function also puts
- * back the scroll position and the caret â€” see the notes inline.
+ * back the scroll position and the caret, see the notes inline.
  */
 function navItems(place) {
   const titles = { home: "Beranda", inbox: "Konfirmasi", calendar: "Kalender", reports: "Laporan" };

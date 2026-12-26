@@ -17,7 +17,7 @@ import { loadAutoCapture } from "./auto-capture-flow.js";
  * Which sheet is open, and the markup for it.
  *
  * Every modal takes the same context object, so a modal never reaches into the
- * store itself — it is handed exactly what it may show.
+ * store itself, it is handed exactly what it may show.
  */
 
 export function renderModal(budget) {

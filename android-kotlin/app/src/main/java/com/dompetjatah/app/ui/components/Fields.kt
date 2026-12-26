@@ -17,6 +17,8 @@ import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -207,9 +209,9 @@ fun CategoryChips(
     }
 }
 
-/** One option out of a row of short ones: categories, wallets, transaction types. */
+/** One option out of a row of short ones: categories, wallets, types. [multi] when several can be on. */
 @Composable
-fun ChoiceChip(label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun ChoiceChip(label: String, active: Boolean, modifier: Modifier = Modifier, multi: Boolean = false, onClick: () -> Unit) {
     val colors = AppTheme.colors
     val shape = RoundedCornerShape(Radius.pill)
     Box(
@@ -218,8 +220,10 @@ fun ChoiceChip(label: String, active: Boolean, modifier: Modifier = Modifier, on
             .clip(shape)
             .background(if (active) colors.greenPale else colors.field)
             .border(1.dp, if (active) colors.green else colors.fieldLine, shape)
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .semantics { selected = active }
+            .then(
+                if (multi) Modifier.toggleable(active, role = Role.Checkbox) { onClick() }
+                else Modifier.selectable(active, role = Role.RadioButton, onClick = onClick),
+            )
             .padding(horizontal = Spacing.s4),
         contentAlignment = Alignment.Center,
     ) {

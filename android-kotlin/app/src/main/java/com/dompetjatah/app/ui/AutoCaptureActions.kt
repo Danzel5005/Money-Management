@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
  * The pending store is the same `auto_capture.db` the Capacitor build wrote: it
  * is read and written through the existing Java classes, so an update keeps the
  * queue that is already on the device. Accepting a row claims it exactly once,
- * then records the transaction through the normal validated path — a second tap
+ * then records the transaction through the normal validated path, a second tap
  * cannot create a second record.
  */
 object AutoCaptureActions {
@@ -101,7 +101,7 @@ object AutoCaptureActions {
                 }
             } catch (error: Exception) {
                 viewModel.updateAutoCapture {
-                    it.copy(loading = false, error = t("Data auto-catat tidak dapat dibaca dari perangkat ini."))
+                    it.copy(loading = false, error = t("Data auto-catat tidak dapat dibaca dari HP ini."))
                 }
             }
         }

@@ -117,7 +117,7 @@ public class DailyAlarmReceiver extends BroadcastReceiver {
             : Text.t("Dompetmu masih senyum");
         return new NotificationContent(
             title,
-            total < 0 ? Text.t("Lewat jatah {0} hari ini", rupiah(total)) : Text.t("Sisa jatah {0}", rupiah(total)),
+            total < 0 ? Text.t("Keluar jatah {0} hari ini", rupiah(total)) : Text.t("Sisa jatah {0}", rupiah(total)),
             String.join(" \u00B7 ", details)
         );
     }

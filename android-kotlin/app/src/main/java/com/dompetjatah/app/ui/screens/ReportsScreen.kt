@@ -176,7 +176,7 @@ fun ReportsScreen(
         Column(Modifier.padding(bottom = Spacing.s3)) {
             SelectField(
                 value = walletId,
-                options = listOf(SelectOption("all", t("Semua Dompet"))) +
+                options = listOf(SelectOption("all", t("Semua dompet"))) +
                     budgetAll.wallets.map { SelectOption(it.id, it.name) },
                 onSelect = onSelectWallet,
                 ariaLabel = t("Pilih dompet untuk laporan"),
