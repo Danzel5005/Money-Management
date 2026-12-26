@@ -13,3 +13,4 @@ tmp-*.png
 tmp-*.js
 src/*.orig.js
 src/*.refactored.js
+anti-slop/
