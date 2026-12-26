@@ -94,13 +94,13 @@ native build is `android-kotlin/`.
 | Konfirmasi transaksi (from capture) | same, `draft.acId` | `TransactionEntrySheet` | ◑ |
 | Transfer antar dompet | `renderTransferModal` | `TransferSheet` | ✔ |
 | "Butuh dua dompet" | `renderTransferModal` early return | `TransferSheet` | ◑ || Transfer date picker (themed) | `renderTransferDatePicker` | `components/DatePicker.kt` `DateField` (Monday-first) | ✔ |
-| Atur | `renderWalletsModal` | `SettingsSheet` | ✔ |
+| Pengaturan | `renderWalletsModal` | `SettingsSheet` | ✔ |
 | Dompet baru / Ubah dompet | `renderWalletForm` | `WalletFormSheet` | ✔ |
 | Atur kategori | `renderCategoriesModal` | `CategoriesSheet` | ◑ |
 | Kategori baru / Ubah kategori | `renderCategoryForm` | `CategoryFormSheet` | ◑ |
 | Teks sambutan | `renderGreetingModal` | `GreetingSheet` | ◑ |
 | Konfirmasi (destructive) | `renderConfirmation` | `ConfirmationSheet` | ✔ |
-| Time picker | `ui.js` `renderTimePicker` | `TimePickerPanel` (inside Atur) | ✔ |
+| Time picker | `ui.js` `renderTimePicker` | `TimePickerPanel` (inside Pengaturan) | ✔ |
 | Backup catatan | `backup-view.js` | `BackupSheet` | ✔ |
 | Notifikasi dipantau | `renderAutoCaptureSettings` | `AutoCaptureSettingsSheet` | ◑ |
 | Uji parser (debug) | `renderParserTest` | - | - |

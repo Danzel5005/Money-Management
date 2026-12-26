@@ -17,7 +17,7 @@ Ditulis untuk 2.3.1 dari tampilan yang sudah ada, bukan dari panduan merek terpi
 | Inter | Angkanya bisa dibuat sama lebar, jadi nominal rata saat berjajar |
 | Satu angka besar tiap layar | Pertanyaan utamanya "berapa yang masih bisa dipakai" |
 | Kartu bersudut 20dp, tombol 12dp | Kelompok dan tindakan terlihat beda tanpa garis tebal |
-| Efek kaca di bilah dan jendela | Menunjukkan layar di belakangnya masih ada. Bisa dimatikan di Atur |
+| Efek kaca di bilah dan jendela | Menunjukkan layar di belakangnya masih ada. Bisa dimatikan di Pengaturan |
 | Gerak singkat | Hanya menjelaskan perubahan. Berhenti kalau animasi dimatikan di HP |
 
 ## Batas yang dijaga

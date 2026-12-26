@@ -182,6 +182,7 @@ Each package id below was fetched live from Google Play on **2026-11-30** and co
 | Jago | `com.jago.digitalBanking` | Bank Jago/Jago Syariah | **verified** |
 
 Notes and caveats recorded honestly:
+- Livin' by Mandiri transaction emails are also read from Gmail notifications (`com.google.android.gm`). Other mail is ignored and not logged. When the notification does not carry the amount, the capture waits in Konfirmasi until the user fills it in.
 - `id.co.ovo`, and `com.jago.digitalbanking` (lowercase `b`) return **404**. The correct ids are `ovo.id` and `com.jago.digitalBanking` (case-sensitive). Do not "fix" the capital letter.
 - Also verified as distinct apps, not yet in scope: `com.bca.mybca.omni.android` (myBCA) and `com.bcadigital.blu` (blu by BCA).
 - Package name verification **does not verify notification text format**. Parsers are written against documented and commonly reported formats and marked `BETA`. BCA in particular is known to redact amounts in some notification variants; its parser will ship but is expected to match a lower share of messages. That stays documented, not hidden.

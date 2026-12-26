@@ -56,7 +56,7 @@ Test lain tidak punya pemakaian jatah hari itu atau tidak memeriksa sisa hari, j
 ## 2. Dua bahasa dan perapian bahasa Indonesia
 
 **Keputusan**
-- Bahasa Indonesia dan Inggris, diganti di Atur.
+- Bahasa Indonesia dan Inggris, diganti di Pengaturan.
 - Kata Inggris yang punya padanan wajar diganti: Backup jadi Cadangan, Edit jadi Ubah, Default jadi Bawaan, Reset jadi Atur ulang, File jadi Berkas, Bug jadi Masalah.
 - Tetap: Transfer, Widget, PDF, PIN, Admin, nama aplikasi bank, dan nama efek Liquid Glass serta Hyperglass.
 - Dikerjakan tepat setelah perbaikan rumus, supaya fitur berikutnya langsung ditulis dalam dua bahasa.
@@ -128,7 +128,7 @@ Dialog hapus menampilkan dua pilihan beserta saldo sesudahnya.
 - Dari sana transaksi bisa dipulihkan atau dihapus permanen.
 
 **[Asumsi]**
-- Tempat sampah dibuka dari Atur. Isinya ikut cadangan.
+- Tempat sampah dibuka dari Pengaturan. Isinya ikut cadangan.
 - Memulihkan transaksi "saldo tetap" mengganti baris penyesuaiannya, jadi saldo tidak berubah.
 - Baris penyesuaian bisa dihapus, tetapi hanya dengan "kembalikan saldo".
 - Kalau hasilnya minus, dialog memberi peringatan dan tetap membolehkan.
@@ -152,7 +152,7 @@ Saldo aplikasi Rp950.000, saldo asli Rp920.000. Aplikasi mencatat penyesuaian Rp
 
 ### Pilih tanggal transaksi
 
-- Sakelar **Pilih tanggal transaksi** di Atur. Kalau menyala, formulir pengeluaran dan pemasukan punya isian tanggal.
+- Sakelar **Pilih tanggal transaksi** di Pengaturan. Kalau menyala, formulir pengeluaran dan pemasukan punya isian tanggal.
 - **[Asumsi]** Awalnya menyala. Tanggal awalnya hari ini, dan tanggal yang belum terjadi tidak bisa dipilih.
 
 ### Sisa jatah kemarin
@@ -216,7 +216,7 @@ BCA Rp40.000 · GoPay Rp12.000         BCA lewat Rp15.000
 ## 7. Kunci aplikasi
 
 - PIN khusus Dompet DEN, dengan sidik jari sebagai jalan cepat. Awalnya mati.
-- Terkunci lagi 1 menit setelah keluar. Di Atur bisa diganti jadi langsung atau 5 menit.
+- Terkunci lagi 1 menit setelah keluar. Di Pengaturan bisa diganti jadi langsung atau 5 menit.
 - Angka di widget dan notifikasi tetap tampil.
 - **Lupa PIN** memakai kunci layar HP untuk membuat PIN baru, tanpa menghapus data. Artinya, orang yang tahu kunci HP juga bisa mengganti PIN ini.
 
@@ -284,7 +284,7 @@ Selalu membandingkan jumlah hari yang sama. Contoh untuk 26 Desember:
 
 - Isian dompet opsional. Kalau kosong, saldo tidak berubah.
 - Tidak masuk total Laporan dan tidak memotong jatah.
-- Dua cara bayar: bebas kapan saja, atau jadwal cicilan tetap. Dipilih di Atur.
+- Dua cara bayar: bebas kapan saja, atau jadwal cicilan tetap. Dipilih di Pengaturan.
 - Jatuh tempo opsional, dengan pengingat sehari sebelum, pada harinya, dan sehari sesudah. Tanggalnya ditandai di Kalender.
 
 | Kejadian, saldo BCA Rp1.000.000 | Saldo BCA | Sisa |

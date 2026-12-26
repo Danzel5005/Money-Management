@@ -13,7 +13,7 @@ publik, jadi HP pengguna tidak memerlukan token.
    pengguna menekan **Pasang**.
 5. Android memeriksa tanda tangan APK. APK dengan kunci lain ditolak.
 
-Status dan tombol **Cek pembaruan** ada di **Atur > Pembaruan aplikasi**. APK debug tidak
+Status dan tombol **Cek pembaruan** ada di **Pengaturan > Pembaruan dan bantuan**. APK debug tidak
 memeriksa pembaruan.
 
 ## Persiapan sekali saja: kunci tanda tangan

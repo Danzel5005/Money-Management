@@ -91,8 +91,10 @@ ikut tampil di Kalender dan diingatkan.
   bisa dipulihkan dari **Tempat sampah** selama 30 hari.
 - **Cocokkan saldo** menyamakan saldo aplikasi dengan saldo sebenarnya tanpa menambah pengeluaran.
 - **Kunci aplikasi** memakai PIN 6 angka, dan sidik jari di Android 9 ke atas. Nyalakan di
-  **Atur > Kunci aplikasi**.
-- **Bahasa** bisa diganti ke Inggris di **Atur > Tampilan**.
+  **Pengaturan > Kunci aplikasi**.
+- **Bahasa** bisa diganti ke Inggris di **Pengaturan > Tampilan**.
+- **Profil** memisahkan catatan, misalnya uang pribadi dan uang usaha. Tiap profil punya dompet,
+  pengaturan, dan PIN sendiri. Buat di **Pengaturan > Profil**, sampai delapan profil.
 
 ## Catat dari notifikasi
 
@@ -105,13 +107,16 @@ Transaksi yang terbaca masuk ke halaman Konfirmasi. Kamu yang memutuskan: terima
 atau abaikan. Transaksi yang mungkin tercatat dua kali diberi tanda.
 
 Aplikasi yang didukung: BCA mobile, myBCA, BRImo, Livin' by Mandiri, Jago, GoPay, OVO,
-DANA, dan ShopeePay.
+DANA, dan ShopeePay. Email transaksi dari Livin' by Mandiri juga terbaca lewat notifikasi Gmail.
+
+Transaksi masuk ke profil yang sedang dibuka. Saat mengubahnya di Konfirmasi, kamu bisa
+mencatatnya ke dompet profil lain.
 
 Android memberi izin ini untuk semua notifikasi di HP, bukan per aplikasi. Dompet DEN
 hanya memproses notifikasi dari aplikasi yang kamu pilih.
 
-Kalau sebuah transaksi tidak muncul, buka **Atur > Kelola notifikasi dipantau**. **Aktivitas
-terakhir** di sana menjelaskan kenapa sebuah notifikasi dicatat atau dilewati.
+Kalau sebuah transaksi tidak muncul, buka **Pengaturan > Pencatatan > Kelola notifikasi dipantau**.
+**Aktivitas terakhir** di sana menjelaskan kenapa sebuah notifikasi dicatat atau dilewati.
 
 ## Datamu tetap di HP
 
@@ -121,11 +126,13 @@ cadangan tersimpan di folder `Download/Dompet DEN`, dan semua catatan bisa dipul
 cadangan, misalnya saat ganti HP.
 
 - Cadangan dibuat otomatis tiap hari, dan tujuh berkas terbaru disimpan. Ubah jadwalnya di
-  **Atur > Kelola cadangan**.
+  **Pengaturan > Data > Kelola cadangan**.
 - Cadangan bisa dikunci dengan kata sandi. Kata sandi yang lupa tidak bisa dipulihkan.
 - Kalau pencadangan Google di HP-mu aktif, Android bisa ikut mencadangkan catatanmu.
   Data dari notifikasi dikecualikan.
 - Menghapus aplikasi juga menghapus catatannya. Simpan cadangan dulu.
+- Tiap profil punya cadangan sendiri. Berkas profil tambahan memuat nama profilnya.
+- Menghapus profil menghapus semua dompet, catatan, dan pengaturan di dalamnya.
 - Menghapus dompet menghapus saldo dan catatannya. Kamu harus mengetik nama dompetnya
   dulu, karena langkah ini tidak bisa dibatalkan.
 
@@ -150,15 +157,15 @@ Setelah selesai, izin di langkah 4 boleh dimatikan lagi.
 ### Memperbarui ke versi baru
 
 Mulai versi 2.2.0, aplikasi mengunduh versi baru sendiri saat dibuka. Kalau sudah siap,
-Beranda menampilkan kartu seperti **Versi 2.3.1 siap dipasang**.
+Beranda menampilkan kartu seperti **Versi 2.3.2 siap dipasang**.
 
-1. Simpan cadangan dulu: buka **Atur > Kelola cadangan > Simpan berkas cadangan**. Filenya masuk ke
-   `Download/Dompet DEN`.
+1. Simpan cadangan dulu: buka **Pengaturan > Data > Kelola cadangan > Simpan berkas cadangan**.
+   Filenya masuk ke `Download/Dompet DEN`.
 2. Ketuk **Pasang** di Beranda. Pada pemasangan pertama, Android meminta izin: ketuk
    **Setelan**, nyalakan izin untuk Dompet DEN, lalu ketuk **Update**.
 3. Kalau Play Protect menawarkan pemindaian, kamu yang memutuskan memindai atau tidak.
 
-Untuk memeriksa sendiri, buka **Atur > Pembaruan aplikasi > Cek pembaruan**.
+Untuk memeriksa sendiri, buka **Pengaturan > Pembaruan dan bantuan > Cek pembaruan**.
 
 Versi 2.1.0 ke bawah belum punya fitur ini. Unduh APK dari halaman rilis, buka filenya, lalu
 ketuk **Update**. Jangan hapus aplikasi yang lama. Catatanmu tetap ada.
@@ -167,7 +174,7 @@ ketuk **Update**. Jangan hapus aplikasi yang lama. Catatanmu tetap ada.
 
 1. Di HP lama, simpan berkas cadangan seperti langkah di atas.
 2. Kirim file `.json` itu ke HP baru, lalu pasang Dompet DEN di sana.
-3. Buka **Atur > Kelola cadangan > Pulihkan dari berkas** dan pilih file tadi. Semua catatan
+3. Buka **Pengaturan > Data > Kelola cadangan > Pulihkan dari berkas** dan pilih file tadi. Semua catatan
    yang sudah ada di HP baru diganti dengan isi cadangan.
 
 ### Kalau ada kendala
@@ -176,13 +183,13 @@ ketuk **Update**. Jangan hapus aplikasi yang lama. Catatanmu tetap ada.
 | --- | --- |
 | Muncul peringatan Play Protect | Pastikan APK berasal dari halaman rilis di atas. Kamu yang memutuskan lanjut atau tidak. |
 | "Aplikasi tidak terinstal" saat memperbarui | Jangan hapus aplikasi lama. Simpan cadangan, lalu [laporkan](#melaporkan-bug). |
-| Notifikasi dipantau berstatus Terputus | Buka **Atur > Kelola notifikasi dipantau**, lalu ketuk **Hubungkan ulang**. |
+| Notifikasi dipantau berstatus Terputus | Buka **Pengaturan > Pencatatan > Kelola notifikasi dipantau**, lalu ketuk **Hubungkan ulang**. |
 | Akses notifikasi tidak bisa dinyalakan di Android 13 ke atas | Buka info aplikasi Dompet DEN di Setelan Android, ketuk menu titik tiga, lalu pilih **Izinkan setelan terbatas**. |
 
 ## Melaporkan bug
 
-Di aplikasi, buka **Atur > Laporkan masalah** dan tulis apa yang terjadi. Browser membuka
-issue GitHub yang sudah terisi dengan tulisanmu, versi aplikasi, versi Android, dan
+Di aplikasi, buka **Pengaturan > Pembaruan dan bantuan > Laporkan masalah** dan tulis apa yang
+terjadi. Browser membuka issue GitHub yang sudah terisi dengan tulisanmu, versi aplikasi, versi Android, dan
 tipe HP. Data dompet tidak ikut. Kamu perlu akun GitHub untuk mengirimnya.
 
 Bisa juga langsung [buat issue di sini](https://github.com/Danzel5005/Money-Management/issues/new).
