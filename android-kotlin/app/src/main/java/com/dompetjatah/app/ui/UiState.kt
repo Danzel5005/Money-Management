@@ -1,8 +1,10 @@
 package com.dompetjatah.app.ui
 
 import com.dompetjatah.app.backup.BACKUP_DAILY
+import com.dompetjatah.app.data.Profiles
 import com.dompetjatah.app.t
 import com.dompetjatah.app.autocapture.ListenerHealth
+import com.dompetjatah.app.autocapture.parsers.GmailLivinParser
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.TYPE_TRANSFER
@@ -29,6 +31,36 @@ fun editSheet(entry: Entry): Sheet =
     if (entry.debtId != null) Sheet.DebtDetail(entry.debtId)
     else if (entry.type == TYPE_TRANSFER) Sheet.Transfer(editingId = entry.id)
     else Sheet.TransactionEntry(editingId = entry.id, entryType = entry.type)
+
+/** The pages of Pengaturan, everyday things first. */
+enum class SettingsCategory(val icon: AppIcon) {
+    Profile(AppIcon.Person),
+    Wallets(AppIcon.Wallet),
+    Recording(AppIcon.Edit),
+    Reminders(AppIcon.Bell),
+    Appearance(AppIcon.Contrast),
+    Widget(AppIcon.Tiles),
+    Security(AppIcon.Lock),
+    Data(AppIcon.Archive),
+    About(AppIcon.Info),
+    ;
+
+    val title: String
+        get() = when (this) {
+            Profile -> t("Profil")
+            Wallets -> t("Dompet")
+            Recording -> t("Pencatatan")
+            Reminders -> t("Pengingat")
+            Appearance -> t("Tampilan")
+            Widget -> t("Widget layar utama")
+            Security -> t("Kunci aplikasi")
+            Data -> t("Data")
+            About -> t("Pembaruan dan bantuan")
+        }
+}
+
+/** One profile as the screens show it. */
+data class ProfileRow(val id: Int, val name: String, val locked: Boolean)
 
 /** Which sheet is open. Mirrors `ui.modalType` in the web app. */
 sealed class Sheet {
@@ -59,6 +91,10 @@ sealed class Sheet {
     data class BillDetail(val id: String, val due: String) : Sheet()
     data object Wallets : Sheet()
     data class WalletForm(val editingId: String? = null) : Sheet()
+
+    /** Names a new profile, or renames the open one. */
+    data class ProfileForm(val rename: Boolean = false) : Sheet()
+    data object DeleteProfile : Sheet()
 
     /** Deleting a wallet deletes its money, so it asks for the wallet's name. */
     data class DeleteWallet(val id: String) : Sheet()
@@ -121,10 +157,14 @@ data class UiState(
     /** A modal opened from inside [sheet], drawn on top of it; closing it returns to [sheet]. */
     val overSheet: Sheet? = null,
     val overVisible: Boolean = false,
+    /** The open page of Pengaturan; null is the list. */
+    val settingsCategory: SettingsCategory? = null,
+    val profiles: List<ProfileRow> = emptyList(),
+    val profileId: Int = Profiles.FIRST,
     val glass: String = "liquid",
     /** Set once the person confirmed leaving; the activity finishes on it. */
     val exitRequested: Boolean = false,
-    /** Home screen widget, set in Atur: wallets shown (null = all), total row, background. */
+    /** Home screen widget, set in Pengaturan: wallets shown (null = all), total row, background. */
     val widgetWallets: Set<String>? = null,
     val widgetTotal: Boolean = true,
     val widgetBackground: String = "liquid",
@@ -209,7 +249,9 @@ fun UiState.withTopClosed(): UiState =
 sealed class UndoAction {
     data class Transfer(val transferId: String) : UndoAction()
     data class Delete(val id: String) : UndoAction()
-    data class CaptureAccept(val captureId: String, val expenseId: String) : UndoAction()
+    /** [profileId] is set when it was recorded in another profile. */
+    data class CaptureAccept(val captureId: String, val expenseId: String, val profileId: Int? = null) : UndoAction()
+    data class CaptureMove(val captureId: String, val profileId: Int) : UndoAction()
     data class CaptureIgnore(val captureId: String) : UndoAction()
 }
 
@@ -248,6 +290,9 @@ data class PendingCaptureRow(
         CAPTURE_PROVIDERS.firstOrNull { it.packageName == sourcePackage }
             ?: CaptureProvider(sourcePackage, t("Aplikasi"), "?", "lain")
 
+    /** The notification stopped before the amount, so only the form can finish it. */
+    val needsAmount: Boolean get() = amount <= 0
+
     fun confidenceLabel(): String = when {
         confidence >= 80 -> t("Yakin")
         confidence >= 60 -> t("Cukup yakin")
@@ -268,7 +313,7 @@ data class CaptureProvider(
     val tone: String,
 )
 
-/** Same nine providers, same order, same tones as `auto-capture.js`. */
+/** Same providers, same order, same tones as `auto-capture.js`. */
 val CAPTURE_PROVIDERS = listOf(
     CaptureProvider("com.gojek.gopay", "GoPay", "G", "gopay"),
     CaptureProvider("ovo.id", "OVO", "O", "ovo"),
@@ -277,6 +322,7 @@ val CAPTURE_PROVIDERS = listOf(
     CaptureProvider("com.bca", "BCA mobile", "B", "bca"),
     CaptureProvider("com.bca.mybca.omni.android", "myBCA", "B", "bca"),
     CaptureProvider("id.bmri.livin", "Livin' by Mandiri", "L", "livin"),
+    CaptureProvider(GmailLivinParser.PACKAGE, "Livin' (Gmail)", "L", "livin"),
     CaptureProvider("id.co.bri.brimo", "BRImo", "R", "brimo"),
     CaptureProvider("com.jago.digitalBanking", "Jago", "J", "jago"),
 )
@@ -318,11 +364,11 @@ object InboxRules {
 
     /** Bulk accept excludes suspected duplicates and low-confidence rows. */
     fun eligibleForBulk(rows: List<PendingCaptureRow>, minimumConfidence: Int = 60): List<PendingCaptureRow> =
-        rows.filter { !it.possibleDuplicate && it.confidence >= minimumConfidence }
+        rows.filter { !it.needsAmount && !it.possibleDuplicate && it.confidence >= minimumConfidence }
 
     fun heldBack(rows: List<PendingCaptureRow>, minimumConfidence: Int = 60): List<PendingCaptureRow> =
-        rows.filter { it.possibleDuplicate || it.confidence < minimumConfidence }
+        rows.filter { it.needsAmount || it.possibleDuplicate || it.confidence < minimumConfidence }
 
     fun signedAmount(row: PendingCaptureRow): String =
-        (if (row.type == "income") "+" else "-") + com.dompetjatah.app.domain.Money.formatRupiah(row.amount)
+        if (row.needsAmount) t("Isi nominal") else (if (row.type == "income") "+" else "-") + com.dompetjatah.app.domain.Money.formatRupiah(row.amount)
 }

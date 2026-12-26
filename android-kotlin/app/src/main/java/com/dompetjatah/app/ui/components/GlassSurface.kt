@@ -27,7 +27,7 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 
 /**
- * The one glass surface: liquid glass, hyperglass or solid, as Atur says. Screens never import the glass library: swapping
+ * The one glass surface: liquid glass, hyperglass or solid, as Pengaturan says. Screens never import the glass library: swapping
  * it later means editing this file only.
  *
  * Recipe: blur 24-30dp, a backdrop clamp that guarantees contrast, theme tint at

@@ -13,6 +13,7 @@ import android.os.Build
 import com.dompetjatah.app.DailyAlarmReceiver
 import com.dompetjatah.app.R
 import com.dompetjatah.app.data.DocumentStore
+import com.dompetjatah.app.data.Profiles
 import com.dompetjatah.app.domain.Bill
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.LoadResult
@@ -28,8 +29,14 @@ import java.util.Calendar
 class BillReminder : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        // Only our own alarm has no action, and it is one profile's; a restart concerns them all.
+        if (intent.action == null) Profiles.ofIntent(context, intent)?.let { check(it, intent) }
+        else Profiles.allContexts(context).forEach { check(it, intent) }
+    }
+
+    private fun check(context: Context, intent: Intent) {
         val bills = (DocumentStore(context).load() as? LoadResult.Loaded)?.state?.dues.orEmpty()
-        // Only our own alarm has no action. A phone started after nine missed that alarm.
+        // A phone started after nine missed that alarm.
         val missed = intent.action == Intent.ACTION_BOOT_COMPLETED && Dates.now().get(Calendar.HOUR_OF_DAY) >= HOUR
         if (intent.action == null || missed) notify(context, bills)
         schedule(context, bills)
@@ -45,7 +52,7 @@ class BillReminder : BroadcastReceiver() {
         /** After any change: takes back a notice that no longer applies, then sets the next alarm. */
         fun sync(context: Context, bills: List<Bill>) {
             if (billNotice(bills, Dates.key(Dates.now())) == null) {
-                context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION)
+                context.getSystemService(NotificationManager::class.java)?.cancel(Profiles.slot(context, NOTIFICATION))
             }
             schedule(context, bills)
         }
@@ -54,8 +61,8 @@ class BillReminder : BroadcastReceiver() {
             val manager = context.getSystemService(AlarmManager::class.java) ?: return
             val alarm = PendingIntent.getBroadcast(
                 context,
-                NOTIFICATION,
-                Intent(context, BillReminder::class.java),
+                Profiles.slot(context, NOTIFICATION),
+                Intent(context, BillReminder::class.java).putExtra(Profiles.EXTRA, Profiles.idOf(context)),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             if (bills.none { it.nextDue() != null }) {
@@ -70,12 +77,12 @@ class BillReminder : BroadcastReceiver() {
 
         private fun notify(context: Context, bills: List<Bill>) {
             val notice = billNotice(bills, Dates.key(Dates.now())) ?: return
-            postReminder(context, CHANNEL, t("Pengingat tagihan"), NOTIFICATION, notice.title, notice.text)
+            postReminder(context, CHANNEL, t("Pengingat tagihan"), Profiles.slot(context, NOTIFICATION), notice.title, notice.text)
         }
     }
 }
 
-/** One reminder that opens the app; silent when notifications are off. */
+/** One reminder that opens the app in its own profile; silent when notifications are off. */
 internal fun postReminder(context: Context, channel: String, channelName: String, id: Int, title: String, text: String) {
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
     if (!DailyAlarmReceiver.notificationsAllowed(context)) return
@@ -85,7 +92,7 @@ internal fun postReminder(context: Context, channel: String, channelName: String
     val open = PendingIntent.getActivity(
         context,
         id,
-        context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return,
+        context.packageManager.getLaunchIntentForPackage(context.packageName)?.putExtra(Profiles.EXTRA, Profiles.idOf(context)) ?: return,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     @Suppress("DEPRECATION")
@@ -93,7 +100,7 @@ internal fun postReminder(context: Context, channel: String, channelName: String
     manager.notify(
         id,
         builder.setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
+            .setContentTitle(Profiles.label(context, title))
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(open)

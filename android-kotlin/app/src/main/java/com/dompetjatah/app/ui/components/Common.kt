@@ -448,7 +448,7 @@ fun DangerButton(
     }
 }
 
-/** The "Tambah dompet / Atur kategori" style button used across Atur. */
+/** The "Tambah dompet / Pengaturan kategori" style button used across Atur. */
 @Composable
 fun SettingsActionButton(
     label: String,
@@ -631,7 +631,7 @@ fun FormError(message: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A one-line "label …… value" row used across Atur. */
+/** A one-line "label …… value" row used across Pengaturan. */
 @Composable
 fun InlineRow(
     label: String,

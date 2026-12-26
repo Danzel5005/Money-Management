@@ -12,6 +12,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import com.dompetjatah.app.backup.AutoBackup
+import com.dompetjatah.app.data.Profiles
 import java.io.File
 import java.io.IOException
 
@@ -71,7 +72,7 @@ object Downloads {
         runCatching {
             if (Build.VERSION.SDK_INT < 29) {
                 val names = legacyFolder().list().orEmpty().toList()
-                AutoBackup.expired(names).forEach { File(legacyFolder(), it).delete() }
+                AutoBackup.expired(names, Profiles.slug(context)).forEach { File(legacyFolder(), it).delete() }
                 return
             }
             val files = HashMap<String, Uri>()
@@ -84,7 +85,7 @@ object Downloads {
             )?.use {
                 while (it.moveToNext()) files[it.getString(1)] = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, it.getLong(0))
             }
-            AutoBackup.expired(files.keys.toList()).forEach { context.contentResolver.delete(files.getValue(it), null, null) }
+            AutoBackup.expired(files.keys.toList(), Profiles.slug(context)).forEach { context.contentResolver.delete(files.getValue(it), null, null) }
         }
     }
 

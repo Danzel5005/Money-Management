@@ -40,7 +40,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Home screen widget: the wallets picked in Atur, with balance, days and allowance. -->
+        <!-- Home screen widget: the wallets picked in Pengaturan, with balance, days and allowance. -->
         <receiver
             android:name=".widget.WalletWidget"
             android:exported="true"

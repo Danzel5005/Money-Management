@@ -17,7 +17,7 @@ class CaptureActivityTest {
 
     @Test
     fun everyReasonHasItsOwnWording() {
-        val labels = CaptureReason.entries.filter { it != CaptureReason.ERROR }.map { row(it.name).outcome }
+        val labels = CaptureReason.entries.filter { it != CaptureReason.ERROR && it != CaptureReason.UNRELATED }.map { row(it.name).outcome }
         assertEquals(labels.size, labels.toSet().size)
         assertFalse("a reason fell through to the error label", "Gagal dibaca" in labels)
         assertEquals("Dilewati: tidak ada nominal", row("NO_AMOUNT").outcome)

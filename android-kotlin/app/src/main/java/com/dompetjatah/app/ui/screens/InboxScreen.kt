@@ -139,7 +139,8 @@ fun InboxScreen(
             }
             return
         }
-        if (!auto.permissionGranted || auto.enabledApps.isEmpty()) {
+        // A capture moved here from another profile waits even when nothing is watched in this one.
+        if (auto.transactions.isEmpty() && (!auto.permissionGranted || auto.enabledApps.isEmpty())) {
             Onboarding(auto, onOpenPermission, onToggleApp, Modifier.fillMaxWidth())
             return
         }
@@ -394,6 +395,7 @@ private fun CaptureCard(
                 // Only what asks for a second look; a sure one needs no label.
                 val warning = when {
                     row.possibleDuplicate -> t("Mungkin tercatat dua kali")
+                    row.needsAmount -> t("Nominal tidak ada di notifikasi")
                     row.confidence < 60 -> row.confidenceLabel()
                     else -> null
                 }
@@ -604,7 +606,7 @@ private fun Onboarding(
             Spacer(Modifier.height(Spacing.s2))
             Text(
                 if (auto.permissionGranted) t("Akses sudah aktif. Pilih aplikasi yang dipantau di bawah ini.")
-                else t("Aplikasi yang dipantau bisa diubah kapan saja di Atur."),
+                else t("Aplikasi yang dipantau bisa diubah kapan saja di Pengaturan."),
                 modifier = Modifier.fillMaxWidth(),
                 style = AppTheme.typography.foot,
                 color = colors.muted,

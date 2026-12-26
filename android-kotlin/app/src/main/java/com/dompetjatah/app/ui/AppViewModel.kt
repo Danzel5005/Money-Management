@@ -6,11 +6,10 @@ import com.dompetjatah.app.t
 import com.dompetjatah.app.ui.components.DELETED_WALLET
 import com.dompetjatah.app.widget.WalletWidget
 import com.dompetjatah.app.widget.WidgetPrefs
-import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dompetjatah.app.BuildConfig
 import com.dompetjatah.app.backup.Backup
@@ -20,6 +19,7 @@ import com.dompetjatah.app.data.AppearancePrefs
 import com.dompetjatah.app.data.DocumentRepository
 import com.dompetjatah.app.data.DocumentStore
 import com.dompetjatah.app.data.NavIconStore
+import com.dompetjatah.app.data.Profiles
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Bill
 import com.dompetjatah.app.domain.Categories
@@ -91,15 +91,21 @@ import java.util.Calendar
  * session state (a sheet, a filter) or asks the repository for a document
  * change, and only a change the repository persisted is reflected here.
  */
-class AppViewModel(application: Application) : AndroidViewModel(application) {
+class AppViewModel(
+    /** The open profile's own storage, see [Profiles]. */
+    private val own: Context,
+    private val host: ProfileHost,
+) : ViewModel() {
 
-    private val store = DocumentStore(application)
+    val profileId = Profiles.idOf(own)
+
+    private val store = DocumentStore(own)
     private val repository = DocumentRepository(store)
-    private val appearance = AppearancePrefs(application)
-    private val navIcons = NavIconStore(application, appearance)
-    private val widgetPrefs = WidgetPrefs(application)
-    private val lockPrefs = LockPrefs(application)
-    private val backupPrefs = BackupPrefs(application)
+    private val appearance = AppearancePrefs(own)
+    private val navIcons = NavIconStore(own, appearance)
+    private val widgetPrefs = WidgetPrefs(own)
+    private val lockPrefs = LockPrefs(own)
+    private val backupPrefs = BackupPrefs(own)
     private var backingUp = false
     private var hiddenAt: Long? = null
 
@@ -108,6 +114,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             theme = appearance.theme,
             font = appearance.font,
             glass = appearance.glass,
+            profileId = profileId,
+            profiles = profileRows(),
             pickDate = appearance.pickDate,
             debtInstalments = appearance.debtInstalments,
             widgetWallets = widgetPrefs.walletIds,
@@ -118,7 +126,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             lock = LockUi(
                 enabled = lockPrefs.enabled,
                 fingerprint = lockPrefs.fingerprint,
-                fingerprintReady = Fingerprint.available(application),
+                fingerprintReady = Fingerprint.available(own),
                 minutes = lockPrefs.minutes,
                 task = if (lockPrefs.enabled) PinTask.Unlock else null,
             ),
@@ -135,6 +143,43 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { refreshNavIcons() }
     }
 
+    // Profiles
+
+    private fun profileRows() = Profiles.list(own).map { ProfileRow(it.id, it.name, Profiles.locked(own, it.id)) }
+
+    fun openProfile(id: Int) = host.open(id)
+
+    /** Returns what is wrong, or null when it was saved. A new profile opens at once. */
+    fun saveProfile(rename: Boolean, name: String): String? {
+        Profiles.problem(Profiles.list(own), name, if (rename) profileId else null)?.let { return it }
+        val failed = t("Penyimpanan gagal. Periksa ruang penyimpanan.")
+        if (!rename) {
+            host.open(Profiles.create(own, name) ?: return failed)
+            return null
+        }
+        if (!Profiles.rename(own, profileId, name)) return failed
+        _ui.update { it.copy(profiles = profileRows()).withTopClosed() }
+        openSheet(Sheet.Wallets)
+        toast(t("Nama profil diperbarui."))
+        return null
+    }
+
+    fun deleteProfile(): Boolean = host.deleteOpen()
+
+    /** Another profile's records; null when it has a PIN, because nothing may show without it. */
+    private fun otherRepository(id: Int): DocumentRepository? {
+        if (_ui.value.profiles.none { it.id == id } || Profiles.locked(own, id)) return null
+        return DocumentRepository(DocumentStore(Profiles.context(own, id))).takeIf { it.boot() is DocumentRepository.Boot.Ready }
+    }
+
+    fun otherState(id: Int): AppState? = otherRepository(id)?.current()
+
+    /** Removes what a capture recorded in another profile. */
+    internal fun undoInProfile(id: Int, entryId: String): Boolean {
+        val other = otherRepository(id) ?: return false
+        return other.deleteExpense(entryId).also { if (it) syncReminders(Profiles.context(own, id), other.current()) }
+    }
+
     // App lock
 
     private fun setLock(change: (LockUi) -> LockUi) = _ui.update { it.copy(lock = change(it.lock)) }
@@ -146,7 +191,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val locks = lockPrefs.enabled && left != null && LockRules.relocks(left, SystemClock.elapsedRealtime(), lockPrefs.minutes)
         setLock {
             it.copy(
-                fingerprintReady = Fingerprint.available(getApplication()),
+                fingerprintReady = Fingerprint.available(own),
                 task = if (locks) PinTask.Unlock else it.task,
                 shown = it.shown + 1,
             )
@@ -185,6 +230,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 PinTask.TurnOff -> {
                     lockPrefs.turnOff()
                     setLock { it.copy(enabled = false, task = null) }
+                    _ui.update { it.copy(profiles = profileRows()) }
                     toast(t("Kunci aplikasi dimatikan."))
                 }
                 else -> Unit
@@ -197,6 +243,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val saved = withContext(Dispatchers.Default) { lockPrefs.setPin(pin) }
             setLock { it.copy(enabled = lockPrefs.enabled, checking = false, wrong = false, task = null) }
+            _ui.update { it.copy(profiles = profileRows()) }
             toast(if (saved) t("PIN tersimpan.") else t("Penyimpanan gagal. Periksa ruang penyimpanan."))
         }
     }
@@ -230,8 +277,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // Capacitor build's localStorage before deciding anything.
         if (result is DocumentRepository.Boot.MigrationPending) {
             // The read hops to the main thread internally: WebView requires it.
-            val legacy = LegacyLocalStorage.read(getApplication())
-            val profile = withContext(Dispatchers.IO) { LegacyLocalStorage.legacyDocumentOnDisk(getApplication()) }
+            val legacy = LegacyLocalStorage.read(own)
+            val profile = withContext(Dispatchers.IO) { LegacyLocalStorage.legacyDocumentOnDisk(own) }
             val imported = withContext(Dispatchers.IO) {
                 repository.import(legacy, profile) { theme, font -> appearance.seedIfAbsent(theme, font) }
             }
@@ -286,7 +333,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Exports the untouched legacy bytes when they exist, otherwise the current document. */
     fun exportRawLegacy() {
-        val context = getApplication<Application>()
+        val context = own
         val raw = store.legacyStateFile.takeIf { it.exists() }?.readText(Charsets.UTF_8)
             ?: store.readRaw()
         val file = raw?.let { PdfExporter.writeBackup(context, "dompet-den-data-mentah.json", it) }
@@ -418,7 +465,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         action = ConfirmAction.ExitApp,
     )
 
-    /** Opens Atur with the time picker already visible, as the web app did. */
+    /** Opens Pengaturan with the time picker already visible, as the web app did. */
     fun openTimePicker(target: String, key: String) {
         val current = if (target == "draft") _ui.value.addTimeDraft else key
         val time = if (Dates.parseTime(current) != null) current else "12:00"
@@ -479,7 +526,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         openSheet(
             Sheet.TransactionEntry(
                 entryType = row?.type ?: TYPE_EXPENSE,
-                prefillAmount = row?.amount,
+                prefillAmount = row?.amount?.takeIf { it > 0 },
                 prefillCategory = row?.suggestedCategory,
                 prefillNote = row?.merchant,
                 captureId = captureId ?: row?.id,
@@ -517,9 +564,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun openTransfer(editingId: String? = null) = openSheet(Sheet.Transfer(editingId))
 
     fun openSettings() {
+        _ui.update { it.copy(settingsCategory = null) }
         openSheet(Sheet.Wallets)
         refreshNotificationPermission()
     }
+
+    fun setSettingsCategory(category: SettingsCategory?) =
+        _ui.update { it.copy(settingsCategory = category, timePicker = null) }
 
     fun confirm(
         title: String,
@@ -632,6 +683,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             is UndoAction.Transfer -> undoLastTransfer(action.transferId)
             is UndoAction.Delete -> restoreEntry(action.id)
             is UndoAction.CaptureAccept -> AutoCaptureActions.undoAccept(this, action)
+            is UndoAction.CaptureMove -> AutoCaptureActions.undoMove(this, action)
             is UndoAction.CaptureIgnore -> AutoCaptureActions.undoIgnore(this, action)
         }
     }
@@ -726,11 +778,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         /** Null keeps the record's own day, or today for a new one. */
         val date: String? = null,
         val bill: Sheet.BillDetail? = null,
+        /** A capture can be recorded in another profile; null is this one. */
+        val profileId: Int? = null,
     )
 
     /** Returns an error message, or null when the record was written. */
     fun saveExpense(input: ExpenseInput): String? {
-        val state = _ui.value.state
+        val otherId = input.profileId?.takeIf { it != profileId }
+        val target = if (otherId == null) repository
+        else otherRepository(otherId) ?: return t("Profil itu tidak bisa dibuka.")
+        val state = target.current()
         val wallet = state.wallets.firstOrNull { it.id == input.walletId }
             ?: return t("Periksa nominal, dompet, dan kategori transaksi.")
         if (!Money.isSafe(input.amount) || input.amount <= 0) {
@@ -777,7 +834,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val written = when {
             previous != null -> repository.updateExpense(entry)
             input.bill != null -> repository.setBillPaid(input.bill.id, input.bill.due, true, payment = entry)
-            else -> repository.addExpense(entry)
+            else -> target.addExpense(entry)
         }
         if (!written) {
             toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
@@ -790,12 +847,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             ).withTopClosed()
         }
         syncNotifications()
+        if (otherId != null) syncReminders(Profiles.context(own, otherId), target.current())
         if (input.captureId != null) {
             // Claimed only after the record is on disk, so a cancelled or failed
             // edit never consumes the pending row. The claim path owns the toast so
             // the undo action is only offered once the row really is claimed.
             viewModelScope.launch {
-                AutoCaptureActions.claimAfterSave(this@AppViewModel, input.captureId, entry)
+                AutoCaptureActions.claimAfterSave(this@AppViewModel, input.captureId, entry, otherId)
             }
         } else {
             toast(
@@ -1092,13 +1150,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Notifications
 
     fun refreshNotificationPermission() {
-        val context = getApplication<Application>()
+        val context = own
         _ui.update { it.copy(notificationPermission = Reminders.permission(context).notificationsAllowed) }
     }
 
     /** Requests POST_NOTIFICATIONS on 33+, then the exact-alarm settings if needed. */
     fun requestNotificationPermission(launcher: ((String) -> Unit)? = null) {
-        val context = getApplication<Application>()
+        val context = own
         if (!Reminders.hasPostNotifications(context)) {
             launcher?.invoke(android.Manifest.permission.POST_NOTIFICATIONS)
             return
@@ -1116,14 +1174,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onNotificationPermissionResult(granted: Boolean) {
-        val context = getApplication<Application>()
+        val context = own
         refreshNotificationPermission()
         if (granted) Reminders.openExactAlarmSettings(context)
         toast(if (granted) t("Izin notifikasi aktif.") else t("Izin notifikasi belum diberikan."))
     }
 
     fun openSystemNotificationSettings() {
-        Reminders.openNotificationSettings(getApplication())
+        Reminders.openNotificationSettings(own)
     }
 
     fun toggleNotifications() {
@@ -1177,7 +1235,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun createCalendarReminder() {
-        val context = getApplication<Application>()
+        val context = own
         val budget = budgetOf(repository.current())
         val start = budget.expectedExhaustionDate.clone() as Calendar
         start.set(Calendar.HOUR_OF_DAY, 20)
@@ -1200,10 +1258,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun syncNotifications() {
-        val context = getApplication<Application>()
         // Every save that changes money ends here, so the widget redraws with it.
-        WalletWidget.refresh(context)
-        val state = repository.current()
+        WalletWidget.refresh(own)
+        syncReminders(own, repository.current())
+    }
+
+    private fun syncReminders(context: Context, state: AppState) {
         runCatching { BillReminder.sync(context, state.dues) }
         runCatching { RecordReminder.sync(context, state) }
         if (state.wallets.isEmpty()) return
@@ -1223,13 +1283,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Backup
 
     fun downloadBackup() {
-        val context = getApplication<Application>()
+        val context = own
         val json = backupText(Backup.serialize(_ui.value.state))
         if (json == null) {
             toast(t("Kunci cadangan tidak bisa dibuka lagi. Matikan lalu nyalakan lagi kata sandinya."), long = true)
             return
         }
-        val file = PdfExporter.writeBackup(context, Backup.filename(), json)
+        val file = PdfExporter.writeBackup(context, Backup.filename(profile = Profiles.slug(own)), json)
         if (file == null) {
             toast(t("Cadangan tidak dapat disimpan."))
             return
@@ -1248,7 +1308,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 lastDay = backupPrefs.lastDay,
                 encrypted = backupPrefs.encrypted,
                 failed = failed,
-                needsPermission = Downloads.needsPermission(getApplication()),
+                needsPermission = Downloads.needsPermission(own),
             ),
         )
     }
@@ -1266,8 +1326,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val content = Backup.create(state).apply { remove("createdAt") }.toString()
                 val digest = MessageDigest.getInstance("SHA-256").digest(content.toByteArray()).joinToString("") { "%02x".format(it) }
                 if (digest == backupPrefs.lastContent) return@withContext true
-                val context = getApplication<Application>()
-                val file = backupText(Backup.serialize(state))?.let { PdfExporter.writeBackup(context, AutoBackup.filename(today), it) }
+                val context = own
+                val file = backupText(Backup.serialize(state))?.let { PdfExporter.writeBackup(context, AutoBackup.filename(today, Profiles.slug(own)), it) }
                 val name = file?.let { Downloads.save(context, it, "application/json") } ?: return@withContext false
                 android.util.Log.i("AutoBackup", "Saved $name")
                 backupPrefs.done(today, digest)
@@ -1314,7 +1374,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun saveToDownloads(file: java.io.File, mime: String, failed: String) {
-        val name = Downloads.save(getApplication(), file, mime)
+        val name = Downloads.save(own, file, mime)
         toast(if (name != null) t("Tersimpan di Download/{0}: {1}", Downloads.FOLDER, name) else failed, long = true)
     }
 
@@ -1363,7 +1423,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportPdf() {
-        val context = getApplication<Application>()
+        val context = own
         val ui = _ui.value
         val range = reportRangeKeys(ui)
         val walletFilter = ui.state.reportWalletId.takeIf { it != "all" }
@@ -1418,7 +1478,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportCsv() {
-        val context = getApplication<Application>()
+        val context = own
         val file = java.io.File(java.io.File(context.cacheDir, "shared"), "transaksi-${Dates.key(Dates.now())}.csv")
         val written = runCatching {
             file.parentFile?.mkdirs()
@@ -1469,7 +1529,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Opens the filled-in issue in the browser; without one the report goes to the clipboard. */
     fun sendBugReport(description: String) {
-        val app = getApplication<Application>()
+        val app = own
         val open = android.content.Intent(
             android.content.Intent.ACTION_VIEW,
             Uri.parse(BugReport.url(description, bugReportDevice)),
@@ -1487,7 +1547,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addWidgetToHome() {
-        if (!WalletWidget.requestPin(getApplication())) {
+        if (!WalletWidget.requestPin(own)) {
             toast(t("Tahan layar utama, pilih Widget, lalu cari Dompet DEN."))
         }
     }
@@ -1500,7 +1560,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 widgetBackground = widgetPrefs.background,
             )
         }
-        WalletWidget.refresh(getApplication())
+        WalletWidget.refresh(own)
     }
 
     fun setLanguage(language: String) {
@@ -1590,7 +1650,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(state = current, budget = budgetOf(current)) }
     }
 
-    internal fun context(): Context = getApplication()
+    internal fun context(): Context = own
 
     internal fun repository(): DocumentRepository = repository
 

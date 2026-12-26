@@ -12,6 +12,7 @@ import com.dompetjatah.app.autocapture.ListenerHealth
 import com.dompetjatah.app.autocapture.PendingTransaction
 import com.dompetjatah.app.autocapture.TransactionNotificationListener
 import com.dompetjatah.app.autocapture.parsers.ParserRegistry
+import com.dompetjatah.app.data.Profiles
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.newId
@@ -132,7 +133,7 @@ object AutoCaptureActions {
      * and reloads the inbox. Claiming after the save is what makes a double tap
      * harmless and a failed write keep the capture.
      */
-    fun claimAfterSave(viewModel: AppViewModel, captureId: String, entry: Entry) {
+    fun claimAfterSave(viewModel: AppViewModel, captureId: String, entry: Entry, otherProfile: Int? = null) {
         viewModel.scope().launch {
             val context = viewModel.context()
             val captureStore = store(context)
@@ -144,7 +145,8 @@ object AutoCaptureActions {
                     viewModel.toast(t("Transaksi tersimpan."))
                     return@launch
                 }
-                if (claimed.type != TYPE_INCOME && !entry.note.isNullOrBlank() && !entry.category.isNullOrBlank()) {
+                // Another profile's categories mean nothing here.
+                if (otherProfile == null && claimed.type != TYPE_INCOME && !entry.note.isNullOrBlank() && !entry.category.isNullOrBlank()) {
                     withContext(Dispatchers.IO) {
                         runCatching {
                             AutoCaptureDb(context).learnMerchant(
@@ -156,8 +158,12 @@ object AutoCaptureActions {
                 }
                 load(viewModel, silent = true)
                 viewModel.toast(
-                    if (entry.type == TYPE_INCOME) t("Pemasukan tersimpan.") else t("Pengeluaran tersimpan."),
-                    UndoAction.CaptureAccept(captureId, entry.id),
+                    when {
+                        otherProfile != null -> t("Tersimpan di profil {0}.", profileName(viewModel, otherProfile))
+                        entry.type == TYPE_INCOME -> t("Pemasukan tersimpan.")
+                        else -> t("Pengeluaran tersimpan.")
+                    },
+                    UndoAction.CaptureAccept(captureId, entry.id, otherProfile),
                 )
             } catch (error: Exception) {
                 // The transaction is already saved. Reverting would risk recording it
@@ -173,7 +179,8 @@ object AutoCaptureActions {
     fun undoAccept(viewModel: AppViewModel, action: UndoAction.CaptureAccept) {
         viewModel.scope().launch {
             val context = viewModel.context()
-            val removed = viewModel.repository().deleteExpense(action.expenseId)
+            val removed = if (action.profileId != null) viewModel.undoInProfile(action.profileId, action.expenseId)
+            else viewModel.repository().deleteExpense(action.expenseId)
             if (!removed) {
                 viewModel.toast(t("Tidak dapat membatalkan tindakan."))
                 return@launch
@@ -182,6 +189,51 @@ object AutoCaptureActions {
             viewModel.publishState()
             load(viewModel, silent = true)
             viewModel.toast(if (restored) t("Konfirmasi dibatalkan.") else t("Tidak dapat membatalkan tindakan."))
+        }
+    }
+
+    private fun profileName(viewModel: AppViewModel, id: Int) =
+        viewModel.ui.value.profiles.firstOrNull { it.id == id }?.name.orEmpty()
+
+    /** Hands a capture to another profile's Konfirmasi, without showing anything of that profile. */
+    fun move(viewModel: AppViewModel, captureId: String, profileId: Int) {
+        if (!accepting.add(captureId)) return
+        viewModel.scope().launch {
+            val context = viewModel.context()
+            try {
+                val moved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val target = store(Profiles.context(context, profileId))
+                        // Copied first: a failure in between leaves it in both, never in neither.
+                        store(context).copyTo(target, captureId) && store(context).claimForAccept(captureId) != null
+                    }.getOrDefault(false)
+                }
+                load(viewModel, silent = true)
+                if (moved) {
+                    viewModel.toast(
+                        t("Dipindahkan ke Konfirmasi profil {0}.", profileName(viewModel, profileId)),
+                        UndoAction.CaptureMove(captureId, profileId),
+                    )
+                } else {
+                    viewModel.toast(t("Transaksi gagal dipindahkan."))
+                }
+            } finally {
+                accepting.remove(captureId)
+            }
+        }
+    }
+
+    fun undoMove(viewModel: AppViewModel, action: UndoAction.CaptureMove) {
+        viewModel.scope().launch {
+            val context = viewModel.context()
+            val restored = withContext(Dispatchers.IO) {
+                runCatching {
+                    store(Profiles.context(context, action.profileId)).removePending(action.captureId) &&
+                        store(context).restore(action.captureId)
+                }.getOrDefault(false)
+            }
+            load(viewModel, silent = true)
+            viewModel.toast(if (restored) t("Transaksi dikembalikan.") else t("Tidak dapat membatalkan tindakan."))
         }
     }
 
@@ -200,6 +252,7 @@ object AutoCaptureActions {
      * on disk, so a failure never consumes the pending row.
      */
     fun acceptDirect(viewModel: AppViewModel, row: PendingCaptureRow) {
+        if (row.needsAmount) return viewModel.openExpense(row = row)
         // One action per capture until the claim finishes; a double tap or a
         // swipe followed by a tap must never write two records.
         if (!accepting.add(row.id)) return

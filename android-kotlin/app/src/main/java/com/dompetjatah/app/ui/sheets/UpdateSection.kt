@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dompetjatah.app.BuildConfig
 import com.dompetjatah.app.ui.components.Card
@@ -47,7 +48,17 @@ fun updateStatusText(state: UpdateState): String = when (state.status) {
     UpdateStatus.Error -> state.error.orEmpty()
 }
 
-/** "Pembaruan aplikasi" in Atur: installed version, what the updater is doing, and its one button. */
+@Composable
+private fun DownloadBar(percent: Int) {
+    LinearProgressIndicator(
+        progress = { percent / 100f },
+        modifier = Modifier.fillMaxWidth().height(8.dp).semantics { contentDescription = t("Kemajuan unduhan") },
+        color = AppTheme.colors.green,
+        trackColor = AppTheme.colors.surface3,
+    )
+}
+
+/** "Pembaruan aplikasi" in Pengaturan: installed version, what the updater is doing, and its one button. */
 @Composable
 fun UpdateSection() {
     val context = LocalContext.current
@@ -69,12 +80,7 @@ fun UpdateSection() {
         )
         if (state.status == UpdateStatus.Downloading) {
             Spacer(Modifier.height(Spacing.s2))
-            LinearProgressIndicator(
-                progress = { state.percent / 100f },
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = t("Kemajuan unduhan") },
-                color = colors.green,
-                trackColor = colors.surface3,
-            )
+            DownloadBar(state.percent)
         }
         Spacer(Modifier.height(Spacing.s2))
         if (state.status == UpdateStatus.Ready) {
@@ -96,11 +102,21 @@ fun UpdateSection() {
     }
 }
 
-/** On Beranda once an update is downloaded; "Nanti" hides it for that version. */
+/** On Beranda while an update downloads and once it is ready; "Nanti" hides the ready one for that version. */
 @Composable
 fun UpdateBanner(onInstall: () -> Unit) {
     val state by Updater.state.collectAsStateWithLifecycle()
     var dismissed by rememberSaveable { mutableStateOf<String?>(null) }
+    if (state.status == UpdateStatus.Downloading) {
+        Card(Modifier.padding(bottom = Spacing.s4)) {
+            Text(updateStatusText(state), style = AppTheme.typography.body, fontWeight = FontWeight.SemiBold, color = AppTheme.colors.ink)
+            Spacer(Modifier.height(Spacing.s3))
+            DownloadBar(state.percent)
+            Spacer(Modifier.height(Spacing.s2))
+            Text(t("Kamu bisa tetap memakai aplikasi."), style = AppTheme.typography.foot, color = AppTheme.colors.text2)
+        }
+        return
+    }
     if (state.status != UpdateStatus.Ready || dismissed == state.version) return
     Card(Modifier.padding(bottom = Spacing.s4)) {
         Text(

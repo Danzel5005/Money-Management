@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Which glass the app draws: set in Atur, read by every glass surface. */
+/** Which glass the app draws: set in Pengaturan, read by every glass surface. */
 enum class GlassMode(val key: String, private val text: String) {
     Liquid("liquid", "Liquid Glass"),
     Hyper("hyper", "Hyperglass"),

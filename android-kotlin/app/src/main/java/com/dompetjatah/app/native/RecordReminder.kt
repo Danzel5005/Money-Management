@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.dompetjatah.app.data.DocumentStore
+import com.dompetjatah.app.data.Profiles
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.LoadResult
@@ -17,10 +18,15 @@ import kotlin.random.Random
 class RecordReminder : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        // Only our own alarm has no action, and it is one profile's; the others are a restart or a clock change.
+        if (intent.action == null) Profiles.ofIntent(context, intent)?.let { check(it, intent) }
+        else Profiles.allContexts(context).forEach { check(it, intent) }
+    }
+
+    private fun check(context: Context, intent: Intent) {
         val state = (DocumentStore(context).load() as? LoadResult.Loaded)?.state ?: return
-        // Only our own alarm has no action; the others are a restart or a clock change.
         if (intent.action == null && wanted(state, Dates.key(Dates.now()))) {
-            postReminder(context, CHANNEL, t("Pengingat mencatat"), NOTIFICATION, t("Udah catat belum?"), t("Jajan sekecil apa pun, catat dulu biar jatahmu nggak ngarang."))
+            postReminder(context, CHANNEL, t("Pengingat mencatat"), Profiles.slot(context, NOTIFICATION), t("Udah catat belum?"), t("Jajan sekecil apa pun, catat dulu biar jatahmu nggak ngarang."))
         }
         sync(context, state)
     }
@@ -48,12 +54,12 @@ class RecordReminder : BroadcastReceiver() {
             val manager = context.getSystemService(AlarmManager::class.java) ?: return
             val alarm = PendingIntent.getBroadcast(
                 context,
-                NOTIFICATION,
-                Intent(context, RecordReminder::class.java),
+                Profiles.slot(context, NOTIFICATION),
+                Intent(context, RecordReminder::class.java).putExtra(Profiles.EXTRA, Profiles.idOf(context)),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             if (!wanted(state, Dates.key(Dates.now()))) {
-                context.getSystemService(android.app.NotificationManager::class.java)?.cancel(NOTIFICATION)
+                context.getSystemService(android.app.NotificationManager::class.java)?.cancel(Profiles.slot(context, NOTIFICATION))
             }
             if (!state.notifications.enabled || state.wallets.isEmpty()) manager.cancel(alarm)
             else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt(Dates.now()).timeInMillis, alarm)

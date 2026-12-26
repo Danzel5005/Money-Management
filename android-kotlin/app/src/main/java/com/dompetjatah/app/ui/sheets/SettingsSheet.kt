@@ -1,5 +1,6 @@
 package com.dompetjatah.app.ui.sheets
 
+import com.dompetjatah.app.BuildConfig
 import com.dompetjatah.app.Language
 import com.dompetjatah.app.categoryLabel
 import com.dompetjatah.app.t
@@ -36,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,7 +51,9 @@ import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.getWalletDisplay
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
+import com.dompetjatah.app.ui.LocalAppLayout
 import com.dompetjatah.app.ui.PinTask
+import com.dompetjatah.app.ui.SettingsCategory
 import com.dompetjatah.app.ui.Sheet
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.View
@@ -65,6 +69,7 @@ import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.components.SegmentedChoice
 import com.dompetjatah.app.ui.components.SelectField
 import com.dompetjatah.app.ui.components.SelectOption
+import com.dompetjatah.app.ui.components.pressClickable
 import com.dompetjatah.app.ui.components.SettingsActionButton
 import com.dompetjatah.app.ui.components.StatusBadge
 import com.dompetjatah.app.ui.components.SwitchRow
@@ -75,14 +80,17 @@ import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
 
 /**
- * Atur, ported from `renderWalletsModal` plus every section the web app kept
- * inside it: appearance, wallets, notifications with the custom time picker,
- * backup, calendar and auto-capture.
+ * Pengaturan: a list of categories, then the settings of one.
  */
 @Composable
 fun SettingsSheet(
     ui: UiState,
+    category: SettingsCategory?,
+    onCategory: (SettingsCategory?) -> Unit,
     onDismiss: () -> Unit,
+    onOpenProfile: (Int) -> Unit,
+    onEditProfile: (Int?) -> Unit,
+    onDeleteProfile: () -> Unit,
     onEditWallet: (String?) -> Unit,
     onDeleteWallet: (String) -> Unit,
     onManageCategories: () -> Unit,
@@ -123,297 +131,377 @@ fun SettingsSheet(
     val state = ui.state
     val budget = ui.budget ?: return
 
-    SheetScaffold(t("Atur"), onDismiss = onDismiss) {
-        // Everyday money first, then looks, then data and the app itself.
-        SheetSection(t("Dompet")) {
-            for (wallet in budget.wallets) {
-                val display = getWalletDisplay(wallet)
-                ManageRow(
-                    title = wallet.name,
-                    detail = t("Saldo {0}\nJatah {1}/hari\nSisa {2}", Money.rupiah(wallet.balance), Money.rupiah(wallet.dailyAllowance - wallet.extraToday), Money.rupiah(display.amount)),
-                    badge = { StatusBadge(display.status) },
-                ) {
-                    RowIconButton(AppIcon.Edit, t("Ubah dompet {0}", wallet.name)) { onEditWallet(wallet.id) }
-                    RowIconButton(AppIcon.Trash, t("Hapus dompet {0}", wallet.name)) { onDeleteWallet(wallet.id) }
-                }
-            }
-            Spacer(Modifier.height(Spacing.s2))
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                SettingsActionButton(t("Tambah dompet"), { onEditWallet(null) }, Modifier.weight(1f))
-                SettingsActionButton(t("Atur kategori"), onManageCategories, Modifier.weight(1f))
-            }
-        }
+    // Wide screens keep the list on the left; a phone shows the list first, then one category.
+    val wide = LocalAppLayout.current.landscape
+    val shown = category ?: if (wide) SettingsCategory.Profile else null
 
-        SheetSection(t("Pencatatan")) {
-            SwitchRow(t("Pilih tanggal transaksi"), ui.pickDate, onPickDate)
-            SheetNote(t("Kalau mati, transaksi baru selalu tercatat di hari ini."))
-            Spacer(Modifier.height(Spacing.s3))
-            FieldLabel(t("Cara bayar utang baru"))
-            Spacer(Modifier.height(Spacing.s1))
-            SegmentedChoice(
-                options = listOf(SelectOption("free", t("Bebas")), SelectOption("fixed", t("Cicilan tetap"))),
-                selected = if (ui.debtInstalments) "fixed" else "free",
-                onSelect = { onDebtInstalments(it == "fixed") },
+    SheetScaffold(
+        title = if (wide) t("Pengaturan") else shown?.title ?: t("Pengaturan"),
+        onDismiss = onDismiss,
+        onBack = if (!wide && shown != null) ({ onCategory(null) }) else null,
+        side = if (wide) ({ CategoryList(ui, shown, onCategory) }) else null,
+        page = shown,
+    ) {
+        if (wide && shown != null) {
+            Text(
+                shown.title,
+                modifier = Modifier.padding(bottom = Spacing.s3).semantics { heading() },
+                style = AppTheme.typography.title,
+                fontWeight = FontWeight.Bold,
+                color = colors.ink,
             )
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(t("Utang yang sudah dicatat tetap memakai cara lamanya."))
         }
-
-        SheetSection(t("Auto-catat dari notifikasi")) {
-            SettingsActionButton(t("Kelola notifikasi dipantau"), onOpenAutoCaptureSettings, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(t("{0} transaksi menunggu konfirmasi.", ui.autoCapture.pendingCount))
-        }
-
-        SheetSection(t("Notifikasi")) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t("Status izin"), modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
-                Text(
-                    if (ui.notificationPermission) t("Sudah diizinkan") else t("Belum diizinkan"),
-                    style = AppTheme.typography.foot,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (ui.notificationPermission) colors.green else colors.warnInk,
-                )
+        when (shown) {
+            null -> CategoryList(ui, null, onCategory)
+            SettingsCategory.Profile -> {
+                ProfileSection(ui, onOpenProfile, onEditProfile, onDeleteProfile)
             }
-            if (!ui.notificationPermission) {
-                Spacer(Modifier.height(Spacing.s2))
-                SettingsActionButton(t("Izinkan notifikasi"), onRequestNotifications, Modifier.fillMaxWidth())
-            }
-            SwitchRow(t("Jadwal pengingat"), state.notifications.enabled, onToggleNotifications)
-            // Wraps instead of squeezing, so the tenth time is as tappable as the first.
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s2),
-            ) {
-                for (time in state.notifications.times) {
-                    Row(
-                        modifier = Modifier
-                            .widthIn(min = 96.dp)
-                            .clip(RoundedCornerShape(Radius.control))
-                            .background(colors.tintChip)
-                            .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.control)),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // The whole time is the button that opens the picker, as in
-                        // `timeField()`; only the trailing X removes the slot.
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clickable(role = Role.Button) { onOpenTimePicker("existing", time) }
-                                .semantics { contentDescription = t("Jam pengingat {0}, ketuk untuk mengubah", Dates.timeLabel(time)) }
-                                .padding(horizontal = Spacing.s2),
-                            verticalAlignment = Alignment.CenterVertically,
+            SettingsCategory.Wallets -> {
+                SheetSection(null) {
+                    for (wallet in budget.wallets) {
+                        val display = getWalletDisplay(wallet)
+                        ManageRow(
+                            title = wallet.name,
+                            detail = t("Saldo {0}\nJatah {1}/hari\nSisa {2}", Money.rupiah(wallet.balance), Money.rupiah(wallet.dailyAllowance - wallet.extraToday), Money.rupiah(display.amount)),
+                            badge = { StatusBadge(display.status) },
                         ) {
-                            Text(
-                                Dates.timeLabel(time),
-                                style = AppTheme.typography.foot,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.ink,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+                            RowIconButton(AppIcon.Edit, t("Ubah dompet {0}", wallet.name)) { onEditWallet(wallet.id) }
+                            RowIconButton(AppIcon.Trash, t("Hapus dompet {0}", wallet.name)) { onDeleteWallet(wallet.id) }
                         }
-                        RowIconButton(AppIcon.Close, t("Hapus jam {0}", Dates.timeLabel(time))) { onRemoveTime(time) }
+                    }
+                    Spacer(Modifier.height(Spacing.s2))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                        SettingsActionButton(t("Tambah dompet"), { onEditWallet(null) }, Modifier.weight(1f))
+                        SettingsActionButton(t("Atur kategori"), onManageCategories, Modifier.weight(1f))
                     }
                 }
             }
-            if (state.notifications.times.isEmpty()) {
-                SheetNote(t("Belum ada jam pengingat."))
+            SettingsCategory.Recording -> {
+                SheetSection(t("Transaksi dan utang")) {
+                    SwitchRow(t("Pilih tanggal transaksi"), ui.pickDate, onPickDate)
+                    SheetNote(t("Kalau mati, transaksi baru selalu tercatat di hari ini."))
+                    Spacer(Modifier.height(Spacing.s3))
+                    FieldLabel(t("Cara bayar utang baru"))
+                    Spacer(Modifier.height(Spacing.s1))
+                    SegmentedChoice(
+                        options = listOf(SelectOption("free", t("Bebas")), SelectOption("fixed", t("Cicilan tetap"))),
+                        selected = if (ui.debtInstalments) "fixed" else "free",
+                        onSelect = { onDebtInstalments(it == "fixed") },
+                    )
+                    Spacer(Modifier.height(Spacing.s1))
+                    SheetNote(t("Utang yang sudah dicatat tetap memakai cara lamanya."))
+                }
+
+                SheetSection(t("Auto-catat dari notifikasi")) {
+                    SettingsActionButton(t("Kelola notifikasi dipantau"), onOpenAutoCaptureSettings, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(Spacing.s1))
+                    SheetNote(t("{0} transaksi menunggu konfirmasi.", ui.autoCapture.pendingCount))
+                }
             }
-            Spacer(Modifier.height(Spacing.s2))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                SettingsActionButton(Dates.timeLabel(ui.addTimeDraft), { onOpenTimePicker("draft", "") }, Modifier.width(118.dp))
-                SettingsActionButton(t("Tambah jam"), onAddTime, Modifier.weight(1f))
-            }
-            // The picker renders inside Atur, exactly where the web app put it.
-            if (timePicker != null) {
-                Spacer(Modifier.height(Spacing.s2))
-                // One set of wheels per opening; the picked value never rebuilds them.
-                key(timePicker.target, timePicker.key) {
-                    TimePickerPanel(
-                        time = timePicker.time,
-                        onHour = onPickHour,
-                        onMinute = onPickMinute,
-                        onCancel = onCancelTime,
-                        onConfirm = onConfirmTime,
+            SettingsCategory.Reminders -> {
+                SheetSection(t("Notifikasi")) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(t("Status izin"), modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
+                        Text(
+                            if (ui.notificationPermission) t("Sudah diizinkan") else t("Belum diizinkan"),
+                            style = AppTheme.typography.foot,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (ui.notificationPermission) colors.green else colors.warnInk,
+                        )
+                    }
+                    if (!ui.notificationPermission) {
+                        Spacer(Modifier.height(Spacing.s2))
+                        SettingsActionButton(t("Izinkan notifikasi"), onRequestNotifications, Modifier.fillMaxWidth())
+                    }
+                    SwitchRow(t("Jadwal pengingat"), state.notifications.enabled, onToggleNotifications)
+                    // Wraps instead of squeezing, so the tenth time is as tappable as the first.
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                    ) {
+                        for (time in state.notifications.times) {
+                            Row(
+                                modifier = Modifier
+                                    .widthIn(min = 96.dp)
+                                    .clip(RoundedCornerShape(Radius.control))
+                                    .background(colors.tintChip)
+                                    .border(1.dp, colors.fieldLine, RoundedCornerShape(Radius.control)),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // The whole time is the button that opens the picker, as in
+                                // `timeField()`; only the trailing X removes the slot.
+                                Row(
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clickable(role = Role.Button) { onOpenTimePicker("existing", time) }
+                                        .semantics { contentDescription = t("Jam pengingat {0}, ketuk untuk mengubah", Dates.timeLabel(time)) }
+                                        .padding(horizontal = Spacing.s2),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        Dates.timeLabel(time),
+                                        style = AppTheme.typography.foot,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.ink,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                                RowIconButton(AppIcon.Close, t("Hapus jam {0}", Dates.timeLabel(time))) { onRemoveTime(time) }
+                            }
+                        }
+                    }
+                    if (state.notifications.times.isEmpty()) {
+                        SheetNote(t("Belum ada jam pengingat."))
+                    }
+                    Spacer(Modifier.height(Spacing.s2))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                        SettingsActionButton(Dates.timeLabel(ui.addTimeDraft), { onOpenTimePicker("draft", "") }, Modifier.width(118.dp))
+                        SettingsActionButton(t("Tambah jam"), onAddTime, Modifier.weight(1f))
+                    }
+                    // The picker renders inside Pengaturan, exactly where the web app put it.
+                    if (timePicker != null) {
+                        Spacer(Modifier.height(Spacing.s2))
+                        // One set of wheels per opening; the picked value never rebuilds them.
+                        key(timePicker.target, timePicker.key) {
+                            TimePickerPanel(
+                                time = timePicker.time,
+                                onHour = onPickHour,
+                                onMinute = onPickMinute,
+                                onCancel = onCancelTime,
+                                onConfirm = onConfirmTime,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(Spacing.s2))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onResetTimes),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(t("Kembalikan jam bawaan"), style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.green)
+                    }
+                }
+
+                SheetSection(t("Kalender")) {
+                    SettingsActionButton(
+                        t("Perbarui pengingat kalender"),
+                        onCalendarReminder,
+                        Modifier.fillMaxWidth(),
+                        leading = { Icon(AppIcon.Calendar, size = 17.dp, color = colors.green) },
                     )
                 }
             }
-            Spacer(Modifier.height(Spacing.s2))
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onResetTimes),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(t("Kembalikan jam bawaan"), style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.green)
-            }
-        }
-
-        SheetSection(t("Kalender")) {
-            SettingsActionButton(
-                t("Perbarui pengingat kalender"),
-                onCalendarReminder,
-                Modifier.fillMaxWidth(),
-                leading = { Icon(AppIcon.Calendar, size = 17.dp, color = colors.green) },
-            )
-        }
-
-        SheetSection(t("Tampilan")) {
-            SegmentedChoice(
-                options = listOf(
-                    SelectOption("system", t("Ikuti HP")),
-                    SelectOption("light", t("Terang")),
-                    SelectOption("dark", t("Gelap")),
-                ),
-                selected = ui.theme,
-                onSelect = onTheme,
-            )
-            Spacer(Modifier.height(Spacing.s3))
-            FieldLabel(t("Bahasa"))
-            Spacer(Modifier.height(Spacing.s1))
-            SegmentedChoice(
-                options = listOf(SelectOption("id", "Indonesia"), SelectOption("en", "English")),
-                selected = if (Language.english) "en" else "id",
-                onSelect = onLanguage,
-            )
-            Spacer(Modifier.height(Spacing.s1))
-            Spacer(Modifier.height(Spacing.s2))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t("Ukuran teks"), modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
-                Text(
-                    AppearancePrefs.FONT_SCALES.keys.toList().let { keys ->
-                        listOf(t("Sangat kecil"), t("Kecil"), t("Sedang"), t("Besar"), t("Sangat besar"))[
-                            keys.indexOf(ui.font).coerceAtLeast(0),
-                        ]
-                    },
-                    style = AppTheme.typography.foot,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.ink,
-                )
-            }
-            Spacer(Modifier.height(Spacing.s1))
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
-                val labels = listOf(t("Sangat kecil"), t("Kecil"), t("Sedang"), t("Besar"), t("Sangat besar"))
-                AppearancePrefs.FONT_SCALES.entries.forEachIndexed { index, (key, scale) ->
-                    val active = ui.font == key
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(Radius.small))
-                            .background(if (active) colors.greenPale else colors.field)
-                            .border(1.dp, if (active) colors.green else colors.fieldLine, RoundedCornerShape(Radius.small))
-                            .clickable(role = Role.RadioButton) { onFont(key) }
-                            .semantics {
-                                contentDescription = t("Ukuran teks {0}", labels[index])
-                                selected = active
+            SettingsCategory.Appearance -> {
+                SheetSection(t("Tema dan bahasa")) {
+                    SegmentedChoice(
+                        options = listOf(
+                            SelectOption("system", t("Ikuti HP")),
+                            SelectOption("light", t("Terang")),
+                            SelectOption("dark", t("Gelap")),
+                        ),
+                        selected = ui.theme,
+                        onSelect = onTheme,
+                    )
+                    Spacer(Modifier.height(Spacing.s3))
+                    FieldLabel(t("Bahasa"))
+                    Spacer(Modifier.height(Spacing.s1))
+                    SegmentedChoice(
+                        options = listOf(SelectOption("id", "Indonesia"), SelectOption("en", "English")),
+                        selected = if (Language.english) "en" else "id",
+                        onSelect = onLanguage,
+                    )
+                    Spacer(Modifier.height(Spacing.s3))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(t("Ukuran teks"), modifier = Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
+                        Text(
+                            AppearancePrefs.FONT_SCALES.keys.toList().let { keys ->
+                                listOf(t("Sangat kecil"), t("Kecil"), t("Sedang"), t("Besar"), t("Sangat besar"))[
+                                    keys.indexOf(ui.font).coerceAtLeast(0),
+                                ]
                             },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("Aa", style = AppTheme.typography.body.copy(fontSize = (17 * scale).sp), color = if (active) colors.green else colors.text2)
+                            style = AppTheme.typography.foot,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.ink,
+                        )
                     }
+                    Spacer(Modifier.height(Spacing.s1))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+                        val labels = listOf(t("Sangat kecil"), t("Kecil"), t("Sedang"), t("Besar"), t("Sangat besar"))
+                        AppearancePrefs.FONT_SCALES.entries.forEachIndexed { index, (key, scale) ->
+                            val active = ui.font == key
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(Radius.small))
+                                    .background(if (active) colors.greenPale else colors.field)
+                                    .border(1.dp, if (active) colors.green else colors.fieldLine, RoundedCornerShape(Radius.small))
+                                    .clickable(role = Role.RadioButton) { onFont(key) }
+                                    .semantics {
+                                        contentDescription = t("Ukuran teks {0}", labels[index])
+                                        selected = active
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("Aa", style = AppTheme.typography.body.copy(fontSize = (17 * scale).sp), color = if (active) colors.green else colors.text2)
+                            }
+                        }
+                    }
+                }
+
+                SheetSection(t("Efek kaca")) {
+                    SegmentedChoice(
+                        options = GlassMode.entries.map { SelectOption(it.key, it.label) },
+                        selected = ui.glass,
+                        onSelect = onGlass,
+                    )
+                    Spacer(Modifier.height(Spacing.s1))
+                    SheetNote(
+                        when (GlassMode.of(ui.glass)) {
+                            GlassMode.Liquid -> if (liquidSupported) t("Bilah, jendela, dan pemilih tanggal membiaskan isi di belakangnya seperti lensa.")
+                            else t("HP ini belum mendukung Liquid Glass, jadi yang tampil Hyperglass.")
+                            GlassMode.Hyper -> t("Bilah, jendela, dan pemilih tanggal memburamkan isi di belakangnya.")
+                            GlassMode.Off -> t("Bilah, jendela, dan pemilih tanggal memakai latar polos. Paling hemat baterai.")
+                        },
+                    )
+                }
+
+                SheetSection(t("Ikon navigasi")) {
+                    for (view in View.entries) {
+                        NavIconRow(
+                            view = view,
+                            custom = ui.navIcons[view],
+                            onPick = { onPickNavIcon(view) },
+                            onReset = { onResetNavIcon(view) },
+                            onThemed = { onThemeNavIcon(view, it) },
+                        )
+                    }
+                    Spacer(Modifier.height(Spacing.s1))
+                    SheetNote(t("Gambar dipotong persegi dan hanya disimpan di HP ini. Ikon buatanmu tidak ikut tersimpan di berkas cadangan."))
+                }
+            }
+            SettingsCategory.Widget -> {
+                SheetSection(null) {
+                    SwitchRow(t("Total semua dompet"), ui.widgetTotal, { onWidgetTotal(!ui.widgetTotal) })
+                    for (wallet in ui.wallets) {
+                        val shown = ui.widgetWallets?.contains(wallet.id) ?: true
+                        SwitchRow(wallet.name, shown, { onWidgetWallet(wallet.id) })
+                    }
+                    Spacer(Modifier.height(Spacing.s2))
+                    Text(t("Latar widget"), style = AppTheme.typography.foot, color = colors.text2)
+                    Spacer(Modifier.height(Spacing.s1))
+                    SegmentedChoice(
+                        options = listOf(
+                            SelectOption("liquid", "Liquid Glass"),
+                            SelectOption("hyper", "Hyperglass"),
+                            SelectOption("solid", t("Polos")),
+                        ),
+                        selected = ui.widgetBackground,
+                        onSelect = onWidgetBackground,
+                    )
+                    Spacer(Modifier.height(Spacing.s1))
+                    SheetNote(t("Layar utama tidak bisa memburamkan gambar latar, jadi kaca di widget berupa latar tembus pandang. Mengikuti mode terang/gelap HP."))
+                    Spacer(Modifier.height(Spacing.s2))
+                    SettingsActionButton(t("Tambah widget ke layar utama"), onAddWidget, Modifier.fillMaxWidth())
+                }
+            }
+            SettingsCategory.Security -> {
+                SheetSection(null) {
+                    val lock = ui.lock
+                    SwitchRow(t("Kunci dengan PIN"), lock.enabled, {
+                        onPin(if (lock.enabled) PinTask.TurnOff else PinTask.Create(forgot = false))
+                    })
+                    if (lock.enabled) {
+                        if (lock.fingerprintReady) SwitchRow(t("Buka dengan sidik jari"), lock.fingerprint, onFingerprint)
+                        Spacer(Modifier.height(Spacing.s2))
+                        FieldLabel(t("Kunci lagi setelah keluar"))
+                        Spacer(Modifier.height(Spacing.s1))
+                        SegmentedChoice(
+                            options = listOf(SelectOption("0", t("Langsung")), SelectOption("1", t("1 menit")), SelectOption("5", t("5 menit"))),
+                            selected = lock.minutes.toString(),
+                            onSelect = { onLockMinutes(it.toInt()) },
+                        )
+                        Spacer(Modifier.height(Spacing.s2))
+                        SettingsActionButton(t("Ganti PIN"), { onPin(PinTask.Change) }, Modifier.fillMaxWidth())
+                    }
+                    Spacer(Modifier.height(Spacing.s1))
+                    SheetNote(t("Angka di widget dan notifikasi tetap tampil. Lupa PIN memakai kunci layar HP, jadi orang yang tahu kunci HP juga bisa membukanya."))
+                }
+            }
+            SettingsCategory.Data -> {
+                SheetSection(t("Cadangan")) {
+                    SettingsActionButton(t("Kelola cadangan"), onOpenBackup, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(Spacing.s1))
+                    SheetNote(
+                        t("Isinya semua dompet, transaksi, kategori, tagihan, target tabungan, utang-piutang, dan tempat sampah."),
+                    )
+                }
+
+                SheetSection(t("Tempat sampah")) {
+                    SettingsActionButton(t("Buka tempat sampah"), onOpenTrash, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(Spacing.s1))
+                    SheetNote(t("{0} transaksi bisa dipulihkan.", state.trash.size))
+                }
+            }
+            SettingsCategory.About -> {
+                UpdateSection()
+
+                SheetSection(t("Bantuan")) {
+                    SettingsActionButton(t("Laporkan masalah"), onReportBug, Modifier.fillMaxWidth())
                 }
             }
         }
+    }
+}
 
-        SheetSection(t("Efek kaca")) {
-            SegmentedChoice(
-                options = GlassMode.entries.map { SelectOption(it.key, it.label) },
-                selected = ui.glass,
-                onSelect = onGlass,
-            )
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(
-                when (GlassMode.of(ui.glass)) {
-                    GlassMode.Liquid -> if (liquidSupported) t("Bilah, jendela, dan pemilih tanggal membiaskan isi di belakangnya seperti lensa.")
-                    else t("HP ini belum mendukung Liquid Glass, jadi yang tampil Hyperglass.")
-                    GlassMode.Hyper -> t("Bilah, jendela, dan pemilih tanggal memburamkan isi di belakangnya.")
-                    GlassMode.Off -> t("Bilah, jendela, dan pemilih tanggal memakai latar polos. Paling hemat baterai.")
-                },
-            )
-        }
-
-        SheetSection(t("Ikon navigasi")) {
-            for (view in View.entries) {
-                NavIconRow(
-                    view = view,
-                    custom = ui.navIcons[view],
-                    onPick = { onPickNavIcon(view) },
-                    onReset = { onResetNavIcon(view) },
-                    onThemed = { onThemeNavIcon(view, it) },
-                )
+/** Every category with what it holds now, so most answers need no tap. */
+@Composable
+private fun CategoryList(ui: UiState, current: SettingsCategory?, onOpen: (SettingsCategory) -> Unit) {
+    val colors = AppTheme.colors
+    val showsCurrent = LocalAppLayout.current.landscape
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+        for (category in SettingsCategory.entries) {
+            val selected = category == current
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+                    .clip(RoundedCornerShape(Radius.control))
+                    .background(if (selected) colors.greenPale else Color.Transparent)
+                    .pressClickable(onClick = { onOpen(category) })
+                    .semantics { if (showsCurrent) this.selected = selected }
+                    .padding(horizontal = if (showsCurrent) Spacing.s3 else 0.dp, vertical = Spacing.s2),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            ) {
+                Icon(category.icon, size = 22.dp, color = if (selected) colors.green else colors.text2)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        category.title,
+                        style = AppTheme.typography.body,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = colors.ink,
+                    )
+                    Text(category.summary(ui), style = AppTheme.typography.foot, color = colors.text2)
+                }
+                if (!showsCurrent) Icon(AppIcon.Right, size = 16.dp, color = colors.text3)
             }
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(t("Gambar dipotong persegi dan hanya disimpan di HP ini. Ikon buatanmu tidak ikut tersimpan di berkas cadangan."))
-        }
-
-        SheetSection(t("Widget layar utama")) {
-            SwitchRow(t("Total semua dompet"), ui.widgetTotal, { onWidgetTotal(!ui.widgetTotal) })
-            for (wallet in ui.wallets) {
-                val shown = ui.widgetWallets?.contains(wallet.id) ?: true
-                SwitchRow(wallet.name, shown, { onWidgetWallet(wallet.id) })
-            }
-            Spacer(Modifier.height(Spacing.s2))
-            Text(t("Latar widget"), style = AppTheme.typography.foot, color = colors.text2)
-            Spacer(Modifier.height(Spacing.s1))
-            SegmentedChoice(
-                options = listOf(
-                    SelectOption("liquid", "Liquid Glass"),
-                    SelectOption("hyper", "Hyperglass"),
-                    SelectOption("solid", t("Polos")),
-                ),
-                selected = ui.widgetBackground,
-                onSelect = onWidgetBackground,
-            )
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(t("Layar utama tidak bisa memburamkan gambar latar, jadi kaca di widget berupa latar tembus pandang. Mengikuti mode terang/gelap HP."))
-            Spacer(Modifier.height(Spacing.s2))
-            SettingsActionButton(t("Tambah widget ke layar utama"), onAddWidget, Modifier.fillMaxWidth())
-        }
-
-        SheetSection(t("Kunci aplikasi")) {
-            val lock = ui.lock
-            SwitchRow(t("Kunci dengan PIN"), lock.enabled, {
-                onPin(if (lock.enabled) PinTask.TurnOff else PinTask.Create(forgot = false))
-            })
-            if (lock.enabled) {
-                if (lock.fingerprintReady) SwitchRow(t("Buka dengan sidik jari"), lock.fingerprint, onFingerprint)
-                Spacer(Modifier.height(Spacing.s2))
-                FieldLabel(t("Kunci lagi setelah keluar"))
-                Spacer(Modifier.height(Spacing.s1))
-                SegmentedChoice(
-                    options = listOf(SelectOption("0", t("Langsung")), SelectOption("1", t("1 menit")), SelectOption("5", t("5 menit"))),
-                    selected = lock.minutes.toString(),
-                    onSelect = { onLockMinutes(it.toInt()) },
-                )
-                Spacer(Modifier.height(Spacing.s2))
-                SettingsActionButton(t("Ganti PIN"), { onPin(PinTask.Change) }, Modifier.fillMaxWidth())
-            }
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(t("Angka di widget dan notifikasi tetap tampil. Lupa PIN memakai kunci layar HP, jadi orang yang tahu kunci HP juga bisa membukanya."))
-        }
-
-        SheetSection(t("Cadangan")) {
-            SettingsActionButton(t("Kelola cadangan"), onOpenBackup, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(
-                t("Isinya semua dompet, transaksi, kategori, tagihan, target tabungan, utang-piutang, dan tempat sampah."),
-            )
-        }
-
-        SheetSection(t("Tempat sampah")) {
-            SettingsActionButton(t("Buka tempat sampah"), onOpenTrash, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(Spacing.s1))
-            SheetNote(t("{0} transaksi bisa dipulihkan.", state.trash.size))
-        }
-
-        UpdateSection()
-
-        SheetSection(t("Bantuan")) {
-            SettingsActionButton(t("Laporkan masalah"), onReportBug, Modifier.fillMaxWidth())
         }
     }
+}
+
+private fun SettingsCategory.summary(ui: UiState): String = when (this) {
+    SettingsCategory.Profile -> ui.profiles.firstOrNull { it.id == ui.profileId }?.name.orEmpty()
+    SettingsCategory.Wallets -> t("{0} dompet", ui.wallets.size)
+    SettingsCategory.Recording -> t("Tanggal, cicilan utang, auto-catat")
+    SettingsCategory.Reminders -> if (ui.state.notifications.enabled) t("{0} jam per hari", ui.state.notifications.times.size) else t("Jadwal mati")
+    SettingsCategory.Appearance -> t("Tema, bahasa, teks, ikon")
+    SettingsCategory.Widget -> t("Isi dan latar widget")
+    SettingsCategory.Security -> if (ui.lock.enabled) t("PIN menyala") else t("PIN mati")
+    SettingsCategory.Data -> t("Cadangan dan tempat sampah")
+    SettingsCategory.About -> t("Versi {0}", BuildConfig.VERSION_NAME)
 }
 
 /** Preview, then "Pilih gambar" and "Reset"; the colour choice only once there is a picture. */

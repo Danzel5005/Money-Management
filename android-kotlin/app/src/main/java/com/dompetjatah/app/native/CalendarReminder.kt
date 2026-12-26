@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.dompetjatah.app.data.Profiles
 import java.util.Calendar
 import java.util.TimeZone
 import java.util.UUID
@@ -27,6 +28,7 @@ object CalendarReminder {
 
     private const val PREFS = "dompet-jatah-calendar"
     private const val KEY_EVENT_ID = "event_id"
+    private const val KEY_TITLE = "title"
 
     fun hasPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
@@ -54,6 +56,10 @@ object CalendarReminder {
             set(Calendar.MILLISECOND, 0)
         }
         val end = (start.clone() as Calendar).apply { add(Calendar.MINUTE, 30) }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // Each profile has its own event; after a rename the old title still finds it.
+        val title = Profiles.slug(context)?.let { Profiles.label(context, TITLE) } ?: TITLE
+        val known = prefs.getString(KEY_TITLE, null) ?: title
         return try {
             val resolver = context.contentResolver
             val calendarId = writableCalendarId(context)
@@ -66,7 +72,7 @@ object CalendarReminder {
                 CalendarContract.Events.CONTENT_URI,
                 arrayOf(CalendarContract.Events._ID, CalendarContract.Events.CALENDAR_ID),
                 "${CalendarContract.Events.TITLE} = ? AND ${CalendarContract.Events.DTSTART} BETWEEN ? AND ?",
-                arrayOf(TITLE, from.toString(), to.toString()),
+                arrayOf(known, from.toString(), to.toString()),
                 "${CalendarContract.Events.DTSTART} ASC",
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
@@ -75,7 +81,7 @@ object CalendarReminder {
             }
 
             val values = ContentValues().apply {
-                put(CalendarContract.Events.TITLE, TITLE)
+                put(CalendarContract.Events.TITLE, title)
                 put(CalendarContract.Events.DESCRIPTION, description)
                 put(CalendarContract.Events.DTSTART, start.timeInMillis)
                 put(CalendarContract.Events.DTEND, end.timeInMillis)
@@ -86,8 +92,9 @@ object CalendarReminder {
                 values.put(CalendarContract.Events.CALENDAR_ID, calendarId)
                 val uri = resolver.insert(CalendarContract.Events.CONTENT_URI, values)
                 if (uri == null) return Result.Failed
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+                prefs.edit {
                     putString(KEY_EVENT_ID, uri.lastPathSegment ?: "")
+                    putString(KEY_TITLE, title)
                 }
                 Result.Updated(created = true)
             } else {
@@ -95,6 +102,7 @@ object CalendarReminder {
                 val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
                 values.put(CalendarContract.Events.CALENDAR_ID, calendar)
                 resolver.update(uri, values, null, null)
+                prefs.edit { putString(KEY_TITLE, title) }
                 for ((duplicateId, _) in existing.drop(1)) {
                     resolver.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, duplicateId), null, null)
                 }

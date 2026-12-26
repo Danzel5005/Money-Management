@@ -109,8 +109,12 @@ import com.dompetjatah.app.ui.sheets.ConfirmationSheet
 import com.dompetjatah.app.ui.sheets.BugReportSheet
 import com.dompetjatah.app.ui.sheets.DeleteWalletSheet
 import com.dompetjatah.app.ui.sheets.GreetingSheet
+import com.dompetjatah.app.ui.sheets.DeleteProfileSheet
+import com.dompetjatah.app.ui.sheets.ProfileFormSheet
+import com.dompetjatah.app.ui.sheets.ProfileSwitch
 import com.dompetjatah.app.ui.sheets.SettingsSheet
 import com.dompetjatah.app.data.NavIconStore
+import com.dompetjatah.app.data.Profiles
 import com.dompetjatah.app.ui.sheets.DebtDetailSheet
 import com.dompetjatah.app.ui.sheets.DebtFormSheet
 import com.dompetjatah.app.ui.sheets.DebtPaymentSheet
@@ -235,13 +239,21 @@ fun DompetJatahApp(viewModel: AppViewModel) {
                 ) {
                     when {
                         ui.migrationFailed != null -> {
-                            RecoveryScreen(viewModel, ui.migrationFailed!!)
+                            RecoveryScreen(viewModel, ui, ui.migrationFailed!!)
                             ToastHost(ui, viewModel::undo)
                         }
                         !ui.ready -> LoadingScreen()
-                        ui.needsSetup -> SetupScreen(onCreate = { name, amount, allowance ->
-                            if (viewModel.createFirstWallet(name, amount, allowance)) null else t("Penyimpanan gagal.")
-                        })
+                        ui.needsSetup -> {
+                            SetupScreen(
+                                onCreate = { name, amount, allowance ->
+                                    if (viewModel.createFirstWallet(name, amount, allowance)) null else t("Penyimpanan gagal.")
+                                },
+                                switch = { ProfileSwitch(ui.profiles, ui.profileId, viewModel::openProfile, it) },
+                                // Pengaturan opens only once there is a wallet, so an unwanted profile goes from here.
+                                onDeleteProfile = if (ui.profileId == Profiles.FIRST) null else ({ viewModel.openSheet(Sheet.DeleteProfile) }),
+                            )
+                            if (ui.sheet is Sheet.DeleteProfile) DeleteProfileSheet(ui, viewModel::closeSheet, viewModel::deleteProfile)
+                        }
                         else -> MainShell(viewModel, ui, reduceMotion)
                     }
                 }
@@ -255,6 +267,7 @@ fun DompetJatahApp(viewModel: AppViewModel) {
                         onUnlock = viewModel::unlock,
                         onForgot = viewModel::pinForgotten,
                         onCancel = viewModel::cancelPin,
+                        switch = { ProfileSwitch(ui.profiles, ui.profileId, viewModel::openProfile, it) },
                     )
                 }
             }
@@ -274,7 +287,7 @@ private fun LoadingScreen() {
  * never fall through to an empty list in that case.
  */
 @Composable
-private fun RecoveryScreen(viewModel: AppViewModel, message: String) {
+private fun RecoveryScreen(viewModel: AppViewModel, ui: UiState, message: String) {
     val saveFile = rememberFileSaver(viewModel)
     Column(
         modifier = Modifier
@@ -302,6 +315,7 @@ private fun RecoveryScreen(viewModel: AppViewModel, message: String) {
         OutlineButton(t("Ekspor data mentah"), {
             saveFile { viewModel.exportRawLegacy() }
         })
+        ProfileSwitch(ui.profiles, ui.profileId, viewModel::openProfile, Modifier.padding(top = Spacing.s5))
     }
 }
 
@@ -354,7 +368,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
     // Pages skip recomposition while only sheets, toasts or pickers change.
     val candidate = ui.copy(
         view = View.Home, sheet = null, sheetVisible = false, overSheet = null, overVisible = false, toast = null,
-        timePicker = null, addTimeDraft = "", navIcons = emptyMap(), walletLogos = emptyMap(), lock = LockUi(), backup = BackupUi(),
+        timePicker = null, addTimeDraft = "", navIcons = emptyMap(), walletLogos = emptyMap(), lock = LockUi(), backup = BackupUi(), settingsCategory = null, profiles = emptyList(),
     )
     val pageUi = remember(candidate) { candidate }
 
@@ -639,7 +653,7 @@ private fun TopBar(
                         .size(48.dp)
                         .clip(RoundedCornerShape(Radius.control))
                         .pressClickable(onClick = onSettings)
-                        .semantics { contentDescription = t("Pengaturan dompet") },
+                        .semantics { contentDescription = t("Pengaturan") },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(AppIcon.Settings, size = 20.dp, color = colors.text3)
@@ -807,7 +821,12 @@ private fun SheetContent(
             ui = ui,
             sheet = sheet,
             onDismiss = viewModel::closeSheet,
-            onSubmit = { amount, walletId, category, note, date ->
+            otherState = viewModel::otherState,
+            onMove = { target ->
+                sheet.captureId?.let { AutoCaptureActions.move(viewModel, it, target) }
+                viewModel.closeSheet()
+            },
+            onSubmit = { amount, walletId, category, note, date, profileId ->
                 viewModel.saveExpense(
                     AppViewModel.ExpenseInput(
                         amount = amount,
@@ -819,6 +838,7 @@ private fun SheetContent(
                         captureId = sheet.captureId,
                         date = date,
                         bill = sheet.bill,
+                        profileId = profileId,
                     ),
                 )
             },
@@ -924,8 +944,24 @@ private fun SheetContent(
             },
             onAddWallet = { viewModel.openSheet(Sheet.WalletForm()) },
         )
+        is Sheet.ProfileForm -> ProfileFormSheet(
+            ui = ui,
+            rename = sheet.rename,
+            onDismiss = { viewModel.openSheet(Sheet.Wallets) },
+            onSave = { viewModel.saveProfile(sheet.rename, it) },
+        )
+        is Sheet.DeleteProfile -> DeleteProfileSheet(
+            ui = ui,
+            onDismiss = { viewModel.openSheet(Sheet.Wallets) },
+            onDelete = viewModel::deleteProfile,
+        )
         is Sheet.Wallets -> SettingsSheet(
             ui = ui,
+            category = ui.settingsCategory,
+            onCategory = viewModel::setSettingsCategory,
+            onOpenProfile = viewModel::openProfile,
+            onEditProfile = { viewModel.openSheet(Sheet.ProfileForm(rename = it != null)) },
+            onDeleteProfile = { viewModel.openSheet(Sheet.DeleteProfile) },
             onDismiss = viewModel::closeSheet,
             onEditWallet = { id -> viewModel.openSheet(Sheet.WalletForm(id)) },
             onDeleteWallet = { id -> viewModel.openSheet(Sheet.DeleteWallet(id)) },
@@ -1081,7 +1117,7 @@ private fun SheetContent(
             onSubmit = { viewModel.confirmAdjust(sheet.walletId, it) },
         )
         is Sheet.ParserTest -> Unit
-        // A picker is a sub-state of Atur and renders inside that sheet.
+        // A picker is a sub-state of Pengaturan and renders inside that sheet.
         is Sheet.TimePicker -> Unit
         is Sheet.Confirmation -> ConfirmationSheet(sheet, onDismiss = viewModel::closeSheet, onConfirm = viewModel::runConfirmation)
     }

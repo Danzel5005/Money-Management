@@ -14,6 +14,7 @@ import android.widget.RemoteViews
 import com.dompetjatah.app.MainActivity
 import com.dompetjatah.app.R
 import com.dompetjatah.app.data.DocumentStore
+import com.dompetjatah.app.data.Profiles
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.LoadResult
 import com.dompetjatah.app.domain.Money
@@ -23,7 +24,7 @@ import com.dompetjatah.app.domain.STATUS_OVER
 import com.dompetjatah.app.domain.budget
 import com.dompetjatah.app.domain.getWalletDisplay
 
-/** What Atur decides for every dompetjatah widget. */
+/** What Pengaturan decides for every dompetjatah widget. */
 class WidgetPrefs(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("dompet-jatah-widget", Context.MODE_PRIVATE)
 
@@ -55,6 +56,7 @@ class WidgetPrefs(context: Context) {
 /**
  * The home screen widget. It reads the saved document itself, so it is right
  * even when the app is closed; the app asks it to redraw after every change.
+ * It shows the profile that was open last.
  * The more room it is given, the more wallets it lists.
  */
 class WalletWidget : AppWidgetProvider() {
@@ -92,7 +94,8 @@ class WalletWidget : AppWidgetProvider() {
             return manager.requestPinAppWidget(ComponentName(context, WalletWidget::class.java), null, null)
         }
 
-        fun loadRows(context: Context): List<Row> {
+        fun loadRows(anyContext: Context): List<Row> {
+            val context = Profiles.activeContext(anyContext)
             val state = when (val loaded = DocumentStore(context).load()) {
                 is LoadResult.Loaded -> loaded.state
                 else -> return emptyList()
@@ -133,7 +136,7 @@ class WalletWidget : AppWidgetProvider() {
 
         private fun render(context: Context, rows: List<Row>, options: Bundle?): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_wallets)
-            val background = when (WidgetPrefs(context).background) {
+            val background = when (WidgetPrefs(Profiles.activeContext(context)).background) {
                 "solid" -> R.drawable.widget_bg_solid
                 "hyper" -> R.drawable.widget_bg_hyper
                 else -> R.drawable.widget_bg_liquid

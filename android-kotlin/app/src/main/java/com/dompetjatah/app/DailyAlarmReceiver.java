@@ -15,6 +15,7 @@ import android.os.Build;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import com.dompetjatah.app.data.Profiles;
 import com.dompetjatah.app.domain.BudgetKt;
 
 import java.text.NumberFormat;
@@ -33,7 +34,9 @@ public class DailyAlarmReceiver extends BroadcastReceiver {
     private static final int MAX_SLOTS = 24;
 
     @Override
-    public void onReceive(Context context, Intent intent) {
+    public void onReceive(Context received, Intent intent) {
+        Context context = Profiles.ofIntent(received, intent);
+        if (context == null) return;
         ensureChannel(context);
         SharedPreferences preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
         NotificationContent content = buildContent(preferences);
@@ -43,11 +46,12 @@ public class DailyAlarmReceiver extends BroadcastReceiver {
             ? new Notification.Builder(context, CHANNEL_ID)
             : new Notification.Builder(context);
         Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        if (launchIntent != null) launchIntent.putExtra(Profiles.EXTRA, Profiles.idOf(context));
         PendingIntent contentIntent = launchIntent == null ? null : PendingIntent.getActivity(
             context, id, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         builder.setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(content.title)
+            .setContentTitle(Profiles.label(context, content.title))
             .setContentText(content.summary)
             .setStyle(new Notification.BigTextStyle().bigText(content.summary + "\n" + content.details))
             .setAutoCancel(true);
@@ -165,9 +169,10 @@ public class DailyAlarmReceiver extends BroadcastReceiver {
 
             Intent alarmIntent = new Intent(context, DailyAlarmReceiver.class);
             alarmIntent.setAction(context.getPackageName() + ".DAILY_NOTIFICATION_" + index);
-            alarmIntent.putExtra("notificationId", 10 + index);
+            alarmIntent.putExtra("notificationId", Profiles.slot(context, 10 + index));
+            alarmIntent.putExtra(Profiles.EXTRA, Profiles.idOf(context));
             PendingIntent pendingIntent = PendingIntent.getBroadcast(
-                context, index, alarmIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                context, Profiles.slot(context, index), alarmIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
             if (Build.VERSION.SDK_INT >= 31 && !manager.canScheduleExactAlarms()) {
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), pendingIntent);
@@ -188,7 +193,7 @@ public class DailyAlarmReceiver extends BroadcastReceiver {
             Intent alarmIntent = new Intent(context, DailyAlarmReceiver.class);
             alarmIntent.setAction(context.getPackageName() + ".DAILY_NOTIFICATION_" + index);
             PendingIntent pendingIntent = PendingIntent.getBroadcast(
-                context, index, alarmIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                context, Profiles.slot(context, index), alarmIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
             manager.cancel(pendingIntent);
         }

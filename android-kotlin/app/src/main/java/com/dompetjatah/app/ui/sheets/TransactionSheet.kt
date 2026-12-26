@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
@@ -163,11 +165,19 @@ fun TransactionEntrySheet(
     ui: UiState,
     sheet: Sheet.TransactionEntry,
     onDismiss: () -> Unit,
-    onSubmit: (amount: Long, walletId: String, category: String, note: String, date: String?) -> String?,
+    onSubmit: (amount: Long, walletId: String, category: String, note: String, date: String?, profileId: Int) -> String?,
     onDelete: (String) -> Unit,
+    /** Another profile's records, or null when they may not be shown. */
+    otherState: (Int) -> AppState? = { null },
+    /** Hands the capture to another profile as it is. */
+    onMove: (Int) -> Unit = {},
 ) {
     val colors = AppTheme.colors
-    val state = ui.state
+    var profileId by rememberSaveable(sheet) { mutableStateOf(ui.profileId) }
+    val other = remember(profileId) { if (profileId == ui.profileId) null else otherState(profileId) }
+    val state = if (profileId == ui.profileId) ui.state else other ?: AppState()
+    // Locked by a PIN, or without a wallet yet: its own Konfirmasi has to finish it.
+    val moveOnly = profileId != ui.profileId && state.wallets.isEmpty()
     val editing: Entry? = sheet.editingId?.let { id -> state.expenses.firstOrNull { it.id == id } }
     val entryType = editing?.type ?: sheet.entryType
     val categories = state.categories.forType(entryType)
@@ -201,6 +211,36 @@ fun TransactionEntrySheet(
     }
 
     SheetScaffold(title = title, onDismiss = onDismiss, centered = editing != null) {
+        if (sheet.captureId != null && ui.profiles.size > 1) {
+            FieldLabel(t("Catat di profil"))
+            Spacer(Modifier.height(Spacing.s1))
+            SelectField(
+                value = profileId.toString(),
+                options = ui.profiles.map { SelectOption(it.id.toString(), it.name) },
+                onSelect = { chosen ->
+                    profileId = chosen.toInt()
+                    val next = if (profileId == ui.profileId) ui.state else otherState(profileId) ?: AppState()
+                    walletId = next.wallets.firstOrNull()?.id ?: ""
+                    val names = next.categories.forType(entryType)
+                    if (category !in names) category = names.firstOrNull() ?: ""
+                    error = ""
+                },
+                ariaLabel = t("Catat di profil"),
+            )
+            Spacer(Modifier.height(Spacing.s3))
+        }
+        if (moveOnly) {
+            val target = ui.profiles.firstOrNull { it.id == profileId }
+            Text(
+                if (target?.locked == true) t("Profil {0} terkunci PIN, jadi dompetnya tidak ditampilkan. Pindahkan transaksi ini, lalu konfirmasi setelah membuka profil itu.", target.name)
+                else t("Profil {0} belum punya dompet. Pindahkan transaksi ini, lalu konfirmasi setelah membuat dompet di sana.", target?.name.orEmpty()),
+                style = AppTheme.typography.sub,
+                color = colors.text2,
+            )
+            Spacer(Modifier.height(Spacing.s3))
+            PrimaryButton(t("Pindahkan ke profil itu"), { onMove(profileId) })
+            return@SheetScaffold
+        }
         FieldLabel(t("Nominal"))
         Spacer(Modifier.height(Spacing.s1))
         MoneyField(
@@ -269,7 +309,7 @@ fun TransactionEntrySheet(
                 modifier = Modifier.weight(1f),
                 enabled = !exceeds,
                 onClick = {
-                    val message = onSubmit(parsedAmount, walletId, category, note, date.takeIf { ui.pickDate })
+                    val message = onSubmit(parsedAmount, walletId, category, note, date.takeIf { ui.pickDate }, profileId)
                     if (message != null) error = message
                 },
             )

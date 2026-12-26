@@ -21,7 +21,7 @@ import java.util.List;
 public class AutoCaptureDb extends SQLiteOpenHelper {
 
     public static final String DB_NAME = "auto_capture.db";
-    public static final int DB_VERSION = 3;
+    public static final int DB_VERSION = 4;
 
     public static final String TABLE_PENDING = "pending_transactions";
     public static final String TABLE_MERCHANT = "merchant_rules";
@@ -38,33 +38,7 @@ public class AutoCaptureDb extends SQLiteOpenHelper {
 
     @Override
     public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE " + TABLE_PENDING + " ("
-                + "id TEXT PRIMARY KEY,"
-                + "source_package TEXT NOT NULL,"
-                + "amount INTEGER NOT NULL CHECK (amount > 0),"
-                + "type TEXT NOT NULL CHECK (type IN ('income','expense')),"
-                + "merchant TEXT,"
-                + "suggested_category TEXT,"
-                + "posted_at INTEGER NOT NULL,"
-                + "status TEXT NOT NULL DEFAULT 'pending'"
-                + " CHECK (status IN ('pending','accepted','ignored')),"
-                + "dedupe_key TEXT NOT NULL UNIQUE,"
-                + "content_hash TEXT,"
-                + "confidence INTEGER NOT NULL DEFAULT 0,"
-                + "parser_name TEXT,"
-                + "parser_version INTEGER NOT NULL DEFAULT 0,"
-                + "possible_duplicate INTEGER NOT NULL DEFAULT 0,"
-                + "duplicate_group_id TEXT,"
-                + "created_at INTEGER NOT NULL,"
-                + "updated_at INTEGER NOT NULL,"
-                + "confirmed_at INTEGER,"
-                + "raw_text TEXT"
-                + ")");
-        db.execSQL("CREATE INDEX idx_pending_status ON " + TABLE_PENDING
-                + "(status, posted_at DESC)");
-        db.execSQL("CREATE INDEX idx_pending_dupe_window ON " + TABLE_PENDING
-                + "(status, amount, type, posted_at)");
-        createContentHashIndex(db);
+        createPending(db);
         createCaptureLog(db);
 
         db.execSQL("CREATE TABLE " + TABLE_MERCHANT + " ("
@@ -106,6 +80,56 @@ public class AutoCaptureDb extends SQLiteOpenHelper {
             createContentHashIndex(db);
             createCaptureLog(db);
         }
+        if (oldVersion < 4) {
+            // v4 allows amount 0, "not in the notification". SQLite cannot change a CHECK, so
+            // the table is copied; doing that twice is harmless. Also adds Livin' through Gmail.
+            String old = TABLE_PENDING + "_v3";
+            db.execSQL("ALTER TABLE " + TABLE_PENDING + " RENAME TO " + old);
+            db.execSQL("DROP INDEX IF EXISTS idx_pending_status");
+            db.execSQL("DROP INDEX IF EXISTS idx_pending_dupe_window");
+            db.execSQL("DROP INDEX IF EXISTS idx_pending_content");
+            createPending(db);
+            db.execSQL("INSERT INTO " + TABLE_PENDING + " (" + PENDING_COLUMNS + ") SELECT "
+                    + PENDING_COLUMNS + " FROM " + old);
+            db.execSQL("DROP TABLE " + old);
+            seedMonitoredApps(db);
+        }
+    }
+
+    private static final String PENDING_COLUMNS = "id,source_package,amount,type,merchant,"
+            + "suggested_category,posted_at,status,dedupe_key,content_hash,confidence,parser_name,"
+            + "parser_version,possible_duplicate,duplicate_group_id,created_at,updated_at,"
+            + "confirmed_at,raw_text";
+
+    /** An amount of 0 means the notification did not show it; the user has to fill it in. */
+    private static void createPending(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE " + TABLE_PENDING + " ("
+                + "id TEXT PRIMARY KEY,"
+                + "source_package TEXT NOT NULL,"
+                + "amount INTEGER NOT NULL CHECK (amount >= 0),"
+                + "type TEXT NOT NULL CHECK (type IN ('income','expense')),"
+                + "merchant TEXT,"
+                + "suggested_category TEXT,"
+                + "posted_at INTEGER NOT NULL,"
+                + "status TEXT NOT NULL DEFAULT 'pending'"
+                + " CHECK (status IN ('pending','accepted','ignored')),"
+                + "dedupe_key TEXT NOT NULL UNIQUE,"
+                + "content_hash TEXT,"
+                + "confidence INTEGER NOT NULL DEFAULT 0,"
+                + "parser_name TEXT,"
+                + "parser_version INTEGER NOT NULL DEFAULT 0,"
+                + "possible_duplicate INTEGER NOT NULL DEFAULT 0,"
+                + "duplicate_group_id TEXT,"
+                + "created_at INTEGER NOT NULL,"
+                + "updated_at INTEGER NOT NULL,"
+                + "confirmed_at INTEGER,"
+                + "raw_text TEXT"
+                + ")");
+        db.execSQL("CREATE INDEX idx_pending_status ON " + TABLE_PENDING
+                + "(status, posted_at DESC)");
+        db.execSQL("CREATE INDEX idx_pending_dupe_window ON " + TABLE_PENDING
+                + "(status, amount, type, posted_at)");
+        createContentHashIndex(db);
     }
 
     private static void createContentHashIndex(SQLiteDatabase db) {

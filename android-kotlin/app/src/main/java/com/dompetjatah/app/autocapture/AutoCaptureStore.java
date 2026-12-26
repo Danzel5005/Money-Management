@@ -2,6 +2,7 @@ package com.dompetjatah.app.autocapture;
 
 import android.content.ContentValues;
 import android.database.Cursor;
+import android.database.DatabaseUtils;
 import android.database.sqlite.SQLiteDatabase;
 
 import java.util.ArrayList;
@@ -138,13 +139,15 @@ public class AutoCaptureStore {
      *
      * Matching amount+type+time is only a *suspicion*. The new row is always kept
      * and merely flagged, because two genuine purchases can share an amount within
-     * two minutes. Nothing is ever auto-discarded.
+     * two minutes. An unknown amount (0) matches any. Nothing is ever auto-discarded.
      */
     private PendingTransaction findCrossSourceCandidate(ParsedTransaction parsed,
                                                         String sourcePackage, long postedAt) {
-        String selection = "status = ? AND amount = ? AND type = ? AND posted_at BETWEEN ? AND ? AND source_package != ?";
+        String selection = "status = ? AND (amount = ? OR amount = 0 OR ? = 0) AND type = ?"
+                + " AND posted_at BETWEEN ? AND ? AND source_package != ?";
         String[] args = {
                 AutoCaptureDb.STATUS_PENDING,
+                String.valueOf(parsed.amount),
                 String.valueOf(parsed.amount),
                 parsed.type,
                 String.valueOf(postedAt - DUPLICATE_WINDOW_MS),
@@ -280,6 +283,30 @@ public class AutoCaptureStore {
         } finally {
             db.endTransaction();
         }
+    }
+
+    /**
+     * Copies a row into another profile's queue as waiting. Replaces the copy left there
+     * when the same capture was moved away earlier. The caller claims the row here afterwards.
+     */
+    public boolean copyTo(AutoCaptureStore target, String id) {
+        ContentValues values = new ContentValues();
+        try (Cursor cursor = helper.getReadableDatabase().query(AutoCaptureDb.TABLE_PENDING, null,
+                "id = ? AND status = ?", new String[]{id, AutoCaptureDb.STATUS_PENDING},
+                null, null, null, "1")) {
+            if (!cursor.moveToFirst()) return false;
+            DatabaseUtils.cursorRowToContentValues(cursor, values);
+        }
+        values.put("possible_duplicate", 0);
+        values.putNull("duplicate_group_id");
+        return target.helper.getWritableDatabase().insertWithOnConflict(AutoCaptureDb.TABLE_PENDING,
+                null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1;
+    }
+
+    /** Takes back {@link #copyTo}; a copy that was already handled there stays. */
+    public boolean removePending(String id) {
+        return helper.getWritableDatabase().delete(AutoCaptureDb.TABLE_PENDING, "id = ? AND status = ?",
+                new String[]{id, AutoCaptureDb.STATUS_PENDING}) == 1;
     }
 
     /** Reverts an accept that could not be completed downstream, so nothing is lost. */

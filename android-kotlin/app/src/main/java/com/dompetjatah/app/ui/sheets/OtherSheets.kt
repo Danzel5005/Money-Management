@@ -395,7 +395,7 @@ private fun BackupTypeRow(label: String, count: Int, tint: Color) {
  * The custom time picker, ported from `renderTimePicker`.
  *
  * Two snapping columns, four presets, and the same "Pakai HH:mm" primary action.
- * Placed inside the Atur sheet, which is where the web app rendered it.
+ * Placed inside the Pengaturan sheet, which is where the web app rendered it.
  */
 @Composable
 fun TimePickerPanel(
@@ -628,6 +628,7 @@ fun AutoCaptureSettingsSheet(
                 val provider = CAPTURE_PROVIDERS.firstOrNull { it.packageName == app.packageName }
                 SwitchRow(provider?.label ?: app.label, app.enabled, { onToggleApp(app.packageName) })
             }
+            SheetNote(t("Livin' (Gmail) hanya membaca bukti transaksi dari Livin'. Email lain dilewati. Nominalnya sering terpotong di notifikasi Gmail, jadi kamu isi sendiri saat konfirmasi."))
         }
 
         SheetSection(t("Aktivitas terakhir")) {

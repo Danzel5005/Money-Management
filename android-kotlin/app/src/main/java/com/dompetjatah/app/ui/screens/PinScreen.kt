@@ -77,6 +77,8 @@ fun PinScreen(
     onUnlock: () -> Unit,
     onForgot: () -> Unit,
     onCancel: () -> Unit,
+    /** The other profiles, offered on the lock itself. */
+    switch: @Composable (Modifier) -> Unit = {},
 ) {
     val colors = AppTheme.colors
     val context = LocalContext.current
@@ -209,6 +211,7 @@ fun PinScreen(
                     textAlign = TextAlign.Center,
                 )
             }
+            if (task == PinTask.Unlock) switch(Modifier.padding(top = Spacing.s4))
         }
     }
     val pad: @Composable () -> Unit = {

@@ -8,6 +8,21 @@
         <exclude domain="database" path="auto_capture.db-shm" />
         <exclude domain="sharedpref" path="auto_capture_prefs.xml" />
         <exclude domain="sharedpref" path="dompet-jatah-secrets.xml" />
+        <!-- The other profiles, see Profiles.kt. Their database is not in any backup folder. -->
+        <exclude domain="sharedpref" path="auto_capture_prefs-p2.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p2.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p3.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p3.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p4.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p4.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p5.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p5.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p6.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p6.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p7.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p7.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p8.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p8.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="auto_capture.db" />
@@ -16,5 +31,20 @@
         <exclude domain="database" path="auto_capture.db-shm" />
         <exclude domain="sharedpref" path="auto_capture_prefs.xml" />
         <exclude domain="sharedpref" path="dompet-jatah-secrets.xml" />
+        <!-- The other profiles, see Profiles.kt. Their database is not in any backup folder. -->
+        <exclude domain="sharedpref" path="auto_capture_prefs-p2.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p2.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p3.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p3.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p4.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p4.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p5.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p5.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p6.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p6.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p7.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p7.xml" />
+        <exclude domain="sharedpref" path="auto_capture_prefs-p8.xml" />
+        <exclude domain="sharedpref" path="dompet-jatah-secrets-p8.xml" />
     </device-transfer>
 </data-extraction-rules>

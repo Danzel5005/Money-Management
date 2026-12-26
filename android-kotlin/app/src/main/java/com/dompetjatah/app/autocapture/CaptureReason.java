@@ -16,6 +16,8 @@ public enum CaptureReason {
     AMBIGUOUS_AMOUNT,
     NO_DIRECTION,
     EMPTY_TEXT,
+    /** An app that carries more than transactions had something else. Never logged. */
+    UNRELATED,
     ERROR;
 
     /** The coarse outcome stored next to the reason. */

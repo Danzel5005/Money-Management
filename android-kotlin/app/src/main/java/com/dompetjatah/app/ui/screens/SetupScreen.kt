@@ -32,6 +32,7 @@ import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import androidx.compose.ui.text.style.TextAlign
+import com.dompetjatah.app.ui.components.DangerButton
 import com.dompetjatah.app.ui.components.PageHeading
 import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.FormError
@@ -51,6 +52,9 @@ import com.dompetjatah.app.ui.theme.Spacing
 fun SetupScreen(
     onCreate: (String, Long, Long?) -> String?,
     modifier: Modifier = Modifier,
+    /** The way back to another profile. */
+    switch: @Composable (Modifier) -> Unit = {},
+    onDeleteProfile: (() -> Unit)? = null,
 ) {
     val colors = AppTheme.colors
     val keyboard = LocalSoftwareKeyboardController.current
@@ -82,6 +86,7 @@ fun SetupScreen(
             }
         }
         Spacer(Modifier.height(Spacing.s8))
+        switch(Modifier.padding(bottom = Spacing.s6))
         PageHeading(
             t("Buat dompet pertamamu"),
             t("Isi saldo yang kamu punya sekarang. Dari situ aplikasi menghitung jatah harian dan berapa hari uangmu cukup."),
@@ -132,5 +137,9 @@ fun SetupScreen(
             color = colors.text4,
             textAlign = TextAlign.Center,
         )
+        if (onDeleteProfile != null) {
+            Spacer(Modifier.height(Spacing.s6))
+            DangerButton(t("Hapus profil ini"), onDeleteProfile, Modifier.fillMaxWidth())
+        }
     }
 }

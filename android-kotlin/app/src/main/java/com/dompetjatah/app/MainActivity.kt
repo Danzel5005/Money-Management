@@ -9,8 +9,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.key
+import com.dompetjatah.app.data.Profiles
 import com.dompetjatah.app.ui.AppViewModel
 import com.dompetjatah.app.ui.DompetJatahApp
+import com.dompetjatah.app.ui.ProfileHost
 import com.dompetjatah.app.ui.View
 import com.dompetjatah.app.widget.WalletWidget
 
@@ -24,14 +27,20 @@ import com.dompetjatah.app.widget.WalletWidget
  */
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: AppViewModel by viewModels()
+    private val host: ProfileHost by viewModels()
+    private val viewModel: AppViewModel get() = host.model
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
         // Default edge-to-edge: system bars stay transparent, scrims follow the theme.
         enableEdgeToEdge()
-        setContent { DompetJatahApp(viewModel) }
+        // A reminder opens its own profile, but only when it was just tapped.
+        if (savedInstanceState == null) openProfile(intent)
+        setContent {
+            val model = host.model
+            key(model.profileId) { DompetJatahApp(model) }
+        }
         holdSplash()
         handleIntent(intent)
     }
@@ -61,7 +70,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        openProfile(intent)
         handleIntent(intent)
+    }
+
+    private fun openProfile(intent: Intent) {
+        // Reopening from the recent apps repeats an old intent.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 || !intent.hasExtra(Profiles.EXTRA)) return
+        host.open(intent.getIntExtra(Profiles.EXTRA, Profiles.FIRST))
     }
 
     /** `dompetjatah://inbox` opens the Konfirmasi page, exactly like the web build. */

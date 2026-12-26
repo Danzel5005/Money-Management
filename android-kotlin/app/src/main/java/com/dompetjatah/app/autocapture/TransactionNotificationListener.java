@@ -21,7 +21,9 @@ import androidx.core.app.NotificationManagerCompat;
 
 import com.dompetjatah.app.MainActivity;
 import com.dompetjatah.app.R;
+import com.dompetjatah.app.autocapture.parsers.GmailLivinParser;
 import com.dompetjatah.app.autocapture.parsers.ParserRegistry;
+import com.dompetjatah.app.data.Profiles;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -73,11 +75,13 @@ public class TransactionNotificationListener extends NotificationListenerService
         worker.execute(() -> {
             try {
                 long cutoff = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000;
-                new AutoCaptureStore(new AutoCaptureDb(context)).purgeRawTextOlderThan(cutoff);
+                for (Context profile : Profiles.allContexts(context)) {
+                    new AutoCaptureStore(new AutoCaptureDb(profile)).purgeRawTextOlderThan(cutoff);
+                }
             } catch (RuntimeException error) {
                 Log.w(TAG, "Raw text purge skipped", error);
             }
-            catchUp(context);
+            catchUp(Profiles.activeContext(context));
         });
     }
 
@@ -128,8 +132,10 @@ public class TransactionNotificationListener extends NotificationListenerService
         if (sbn == null || !ParserRegistry.isSupported(sbn.getPackageName())) return;
         final Context context = getApplicationContext();
         worker.execute(() -> {
-            PendingTransaction captured = capture(context, sbn, false);
-            if (captured != null) showCaptureNotification(context, captured);
+            // A transaction goes to the profile that is open when it arrives.
+            Context profile = Profiles.activeContext(context);
+            PendingTransaction captured = capture(profile, sbn, false);
+            if (captured != null) showCaptureNotification(profile, captured);
         });
     }
 
@@ -137,6 +143,7 @@ public class TransactionNotificationListener extends NotificationListenerService
     private static PendingTransaction capture(Context context, StatusBarNotification sbn,
                                               boolean catchUp) {
         String packageName = sbn.getPackageName();
+        long postedAt = postedAt(sbn);
         boolean watched = false;
         try {
             // Before anything of the content is read: unwatched apps stay unread.
@@ -144,6 +151,8 @@ public class TransactionNotificationListener extends NotificationListenerService
             if (!NotificationProcessor.isEligible(packageName, db.isMonitoring(packageName))) {
                 return null;
             }
+            // Read before in another profile: after switching it must not come in twice.
+            if (loggedElsewhere(context, packageName, postedAt)) return null;
             watched = true;
 
             Notification notification = sbn.getNotification();
@@ -165,13 +174,30 @@ public class TransactionNotificationListener extends NotificationListenerService
             String legacyHash = Dedupe.contentHash(packageName, sbn.getId(), sbn.getTag(),
                     plainTitle, bigText.isEmpty() ? plainText : bigText);
             return process(context, packageName, sbn.getId(), sbn.getTag(),
-                    title, text, sbn.getPostTime(), legacyHash, catchUp);
+                    title, text, postedAt, legacyHash, catchUp);
         } catch (RuntimeException error) {
             // Never log notification content here: it may contain balances.
             Log.w(TAG, "Notification processing failed for " + packageName);
-            if (watched) note(context, packageName, sbn.getPostTime(), CaptureReason.ERROR);
+            if (watched) note(context, packageName, postedAt, CaptureReason.ERROR);
             return null;
         }
+    }
+
+    /**
+     * Gmail posts an e-mail again whenever another one arrives; only the e-mail's own
+     * time stays the same, and that is what keeps it from being captured twice.
+     */
+    private static long postedAt(StatusBarNotification sbn) {
+        long when = sbn.getNotification() == null ? 0 : sbn.getNotification().when;
+        return GmailLivinParser.PACKAGE.equals(sbn.getPackageName()) && when > 0 ? when : sbn.getPostTime();
+    }
+
+    private static boolean loggedElsewhere(Context context, String packageName, long postedAt) {
+        for (Context other : Profiles.allContexts(context)) {
+            if (Profiles.idOf(other) == Profiles.idOf(context)) continue;
+            if (new AutoCaptureStore(new AutoCaptureDb(other)).isLogged(packageName, postedAt)) return true;
+        }
+        return false;
     }
 
     /** Best effort: a failing log must not cost the user a capture or its alert. */
@@ -202,7 +228,7 @@ public class TransactionNotificationListener extends NotificationListenerService
 
         ParseResult result = ParserRegistry.parse(packageName, title, text);
         if (result.transaction == null) {
-            if (!noted) note(context, packageName, postedAt, result.reason);
+            if (!noted && result.reason != CaptureReason.UNRELATED) note(context, packageName, postedAt, result.reason);
             return null;
         }
 
@@ -228,13 +254,13 @@ public class TransactionNotificationListener extends NotificationListenerService
     private static void showCaptureNotification(Context context, PendingTransaction capture) {
         String transactionType = ParsedTransaction.TYPE_INCOME.equals(capture.type)
                 ? Text.t("Pemasukan") : Text.t("Pengeluaran");
-        String amount = "Rp" + NumberFormat.getNumberInstance(new Locale("id", "ID"))
-                .format(capture.amount);
+        String amount = capture.amount == 0 ? Text.t("nominal belum ada")
+                : (ParsedTransaction.TYPE_INCOME.equals(capture.type) ? "+" : "") + "Rp"
+                + NumberFormat.getNumberInstance(new Locale("id", "ID")).format(capture.amount);
         String merchant = capture.merchant == null || capture.merchant.trim().isEmpty()
                 ? ParserRegistry.labelFor(capture.sourcePackage) : capture.merchant.trim();
         notifyInbox(context, capture.id.hashCode(),
-                transactionType + " · "
-                        + (ParsedTransaction.TYPE_INCOME.equals(capture.type) ? "+" : "") + amount,
+                transactionType + " · " + amount,
                 merchant + " · " + ParserRegistry.labelFor(capture.sourcePackage)
                         + Text.t(". Menunggu konfirmasi."),
                 capture.possibleDuplicate);
@@ -242,7 +268,7 @@ public class TransactionNotificationListener extends NotificationListenerService
 
     /** One alert for everything catch-up found, instead of one per transaction. */
     private static void showCatchUpSummary(Context context, int count) {
-        notifyInbox(context, CATCH_UP_NOTIFICATION_ID,
+        notifyInbox(context, Profiles.slot(context, CATCH_UP_NOTIFICATION_ID),
                 count + Text.t(" transaksi baru"),
                 Text.t("Tercatat dari notifikasi yang belum sempat dibaca. Menunggu konfirmasi."),
                 false);
@@ -280,6 +306,7 @@ public class TransactionNotificationListener extends NotificationListenerService
 
         Intent openInbox = new Intent(Intent.ACTION_VIEW, Uri.parse("dompetjatah://inbox"));
         openInbox.setClass(context, MainActivity.class);
+        openInbox.putExtra(Profiles.EXTRA, Profiles.idOf(context));
         openInbox.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent contentIntent = PendingIntent.getActivity(
                 context, notificationId, openInbox,
@@ -290,7 +317,7 @@ public class TransactionNotificationListener extends NotificationListenerService
                         ? SILENT_CAPTURE_CHANNEL_ID : CAPTURE_CHANNEL_ID)
                 : new Notification.Builder(context);
         builder.setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(title)
+                .setContentTitle(Profiles.label(context, title))
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setContentIntent(contentIntent)

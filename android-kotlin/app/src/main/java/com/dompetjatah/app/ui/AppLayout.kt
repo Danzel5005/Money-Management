@@ -23,6 +23,8 @@ data class AppLayout(
     companion object {
         val contentMaxWidth = 1200.dp
         val sheetMaxWidth = 540.dp
+        val widePanelMaxWidth = 860.dp
+        val widePanelList = 272.dp
         val sidebarWidth = 250.dp
         val sidebarCollapsedWidth = 76.dp
         val topBarHeight = 56.dp

@@ -173,7 +173,8 @@ object Backup {
     }
 
     /** Same name the web app used, so a device holds one recognisable set of files. */
-    fun filename(date: Calendar = Dates.now()): String = "dompet-den-backup-${Dates.key(date)}.json"
+    fun filename(date: Calendar = Dates.now(), profile: String? = null): String =
+        "dompet-den-backup-" + (if (profile == null) "" else "$profile-") + "${Dates.key(date)}.json"
 
     /** `Date.prototype.toISOString()`: UTC, millisecond precision, trailing Z. */
     fun isoInstant(calendar: Calendar): String {

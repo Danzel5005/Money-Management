@@ -19,12 +19,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -40,6 +42,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -112,6 +115,12 @@ fun SheetScaffold(
     onDismiss: () -> Unit,
     /** A card in the middle of the screen instead of a sheet from the bottom. */
     centered: Boolean = false,
+    /** Shows a back button before the title; the phone's Back does the same. */
+    onBack: (() -> Unit)? = null,
+    /** A list that stays on the left of [content], for wide screens. */
+    side: (@Composable ColumnScope.() -> Unit)? = null,
+    /** Each page scrolls on its own, from the top. */
+    page: Any? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = AppTheme.colors
@@ -123,7 +132,7 @@ fun SheetScaffold(
     val dismissDistance = with(density) { DISMISS_DISTANCE.toPx() }
     val dismissVelocity = DISMISS_VELOCITY * density.density
 
-    BackHandler(enabled = visible) { onDismiss() }
+    BackHandler(enabled = visible) { if (onBack != null) onBack() else onDismiss() }
 
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(visible) {
@@ -193,7 +202,7 @@ fun SheetScaffold(
                 val colors = AppTheme.colors
                 Column(
                     modifier = Modifier
-                        .then(if (centered) Modifier.widthIn(max = AppLayout.sheetMaxWidth) else Modifier)
+                        .then(if (centered) Modifier.widthIn(max = if (side != null) AppLayout.widePanelMaxWidth else AppLayout.sheetMaxWidth) else Modifier)
                         .fillMaxWidth()
                         .heightIn(max = maxSheetHeight)
                         .graphicsLayer {
@@ -233,7 +242,21 @@ fun SheetScaffold(
                                 .background(colors.fieldLine),
                         )
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            Column(Modifier.weight(1f)) {
+                            if (onBack != null) {
+                                Box(
+                                    modifier = Modifier
+                                        // The arrow, not its touch area, lines up with the text below.
+                                        .offset(x = (-14).dp)
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(Radius.control))
+                                        .clickable(role = Role.Button, onClick = onBack)
+                                        .semantics { contentDescription = t("Kembali") },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(AppIcon.Left, size = 20.dp, color = colors.ink)
+                                }
+                            }
+                            Column(Modifier.weight(1f).offset(x = if (onBack != null) (-10).dp else 0.dp)) {
                                 Text(
                                     title,
                                     // Lines a one-line title up with the close button.
@@ -257,12 +280,23 @@ fun SheetScaffold(
                         }
                         Spacer(Modifier.height(Spacing.s4))
                     }
-                    val scrollState = rememberScrollState()
+                    val scrollState = key(page) { rememberScrollState() }
                     val hold = remember { DragHold() }
+                    // With a list beside it the window keeps its height from page to page.
+                    Row(Modifier.fillMaxWidth().weight(1f, fill = side != null)) {
+                    if (side != null) {
+                        Column(
+                            Modifier
+                                .width(AppLayout.widePanelList)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                                .padding(start = Spacing.s3, bottom = Spacing.s5),
+                            content = side,
+                        )
+                    }
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false)
+                            .weight(1f)
                             .pointerInput(scrollState, dismissDistance) {
                                 sheetDrag(
                                     canStart = { scrollState.value == 0 && !hold.held },
@@ -277,6 +311,7 @@ fun SheetScaffold(
                             .padding(bottom = Spacing.s5),
                     ) {
                         CompositionLocalProvider(LocalDragHold provides hold) { content() }
+                    }
                     }
                 }
             }
@@ -343,7 +378,7 @@ fun SheetActions(
 
 @Composable
 fun SheetSection(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    // More room between groups than inside one, so Atur reads as sections.
+    // More room between groups than inside one, so Pengaturan reads as sections.
     Column(modifier.fillMaxWidth().padding(bottom = Spacing.s6)) {
         if (title != null) {
             Text(
