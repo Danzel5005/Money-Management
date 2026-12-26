@@ -2,6 +2,31 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
+## 2.3.1 (26 Desember 2026)
+
+### Diperbaiki
+
+- Jam pengingat tidak lagi bertuliskan "WIB". Pengingat mengikuti jam HP, jadi tulisan itu
+  salah untuk pengguna di WITA dan WIT.
+- **Ambil kembali** di Target tabungan sekarang redup selama nominalnya kosong. Sebelumnya
+  tombol itu bisa ditekan tetapi tidak terjadi apa-apa.
+- Keterangan **Cadangan** di Atur menyebut semua isinya: dompet, transaksi, kategori, tagihan,
+  target tabungan, utang-piutang, dan tempat sampah. Isi berkasnya tidak berubah.
+- Pembaca layar menyebut nama tiap warna kartu, menyebut transaksi yang akan dipulihkan atau
+  dihapus, dan mengenali saringan kategori sebagai pilihan ganda.
+- Penanda fokus untuk keyboard terlihat utuh di tombol PIN, menu samping, dan Kalender.
+- Tombol angka di layar PIN bisa dicapai dengan Tab. Sebelumnya fokus keyboard tertinggal di
+  layar di belakangnya.
+
+### Berubah
+
+- Kalender memberi tanda selain warna: **!** untuk Hampir habis, **↗** untuk Keluar jatah, dan
+  **◀** untuk Habis. Kotak tanggalnya juga lebih lebar, jadi lebih mudah diketuk.
+- Garis tepi kolom isian dan tombol lebih jelas. Teks merah dan kuning lebih mudah dibaca di
+  atas efek kaca.
+- Urutan **Atur** disusun ulang. Dompet, pencatatan, dan pengingat sekarang paling atas.
+- Istilah disamakan: "HP", "Keluar jatah", dan jam seperti 06.00 di semua tempat.
+
 ## 2.3.0 (26 Desember 2026)
 
 ### Baru
