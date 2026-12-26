@@ -2,6 +2,26 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
+## 2.3.2 (27 Desember 2026)
+
+### Baru
+
+- **Profil**. Pisahkan catatan, misalnya uang pribadi dan uang usaha. Tiap profil punya dompet,
+  pengaturan, dan PIN sendiri. Buat di **Pengaturan > Profil**, sampai delapan profil. Catatanmu
+  yang sekarang ada di profil pertama dan tidak berubah.
+- Pengingat semua profil tetap muncul, dengan nama profilnya. Auto-catat dan widget mengikuti
+  profil yang terakhir dibuka.
+- Transaksi di Konfirmasi bisa dicatat ke dompet profil lain. Ketuk **Ubah**, lalu pilih
+  profilnya. Kalau profil itu terkunci PIN, transaksinya dipindahkan ke Konfirmasi di sana.
+- Auto-catat membaca email transaksi Livin' by Mandiri dari notifikasi Gmail. Nyalakan di
+  **Pengaturan > Pencatatan > Kelola notifikasi dipantau**. Kalau nominalnya tidak tertulis di
+  notifikasi, kamu mengisinya di Konfirmasi.
+
+### Berubah
+
+- **Atur** sekarang bernama **Pengaturan**, dan isinya dibagi per kategori. Di layar lebar,
+  daftar kategori dan isinya tampil berdampingan.
+
 ## 2.3.1 (26 Desember 2026)
 
 ### Diperbaiki
