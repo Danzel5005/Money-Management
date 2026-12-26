@@ -60,8 +60,9 @@ GitHub: tanpa `latest.json`, pengecekan pembaruan di semua HP gagal.
 
 ### Tanpa GitHub Actions
 
-Dipakai untuk 2.2.0 sampai 2.3.1, karena secret kunci belum diisi. Kuncinya tetap di komputer ini. Tag memicu
-workflow yang gagal di langkah kunci; itu tidak memengaruhi rilisnya.
+Dipakai untuk 2.2.0 sampai 2.3.1, sebelum secret kunci diisi pada 26 Desember 2026. Sekarang
+hanya cadangan kalau GitHub Actions bermasalah. Matikan dulu workflow **Release** di tab Actions,
+karena push tag juga menjalankannya.
 
 1. Commit dan push `main`, lalu jalankan `testDebugUnitTest assembleRelease` dengan kunci rilis.
 2. Salin APK menjadi `Dompet-DEN-<versi>.apk`. Pastikan `apksigner verify --print-certs`
