@@ -9,7 +9,7 @@ publik, jadi HP pengguna tidak memerlukan token.
 2. Kalau `versionCode` di sana lebih tinggi, APK (sekitar 3,5 MB) diunduh di latar belakang,
    lewat Wi-Fi maupun data seluler.
 3. Ukuran dan SHA-256 unduhan dicocokkan dengan `latest.json`. Yang tidak cocok dibuang.
-4. Beranda menampilkan kartu **Versi baru siap dipasang**. Pemasangan hanya berjalan setelah
+4. Beranda menampilkan kartu **Versi {nomor} siap dipasang**. Pemasangan hanya berjalan setelah
    pengguna menekan **Pasang**.
 5. Android memeriksa tanda tangan APK. APK dengan kunci lain ditolak.
 
@@ -60,7 +60,7 @@ GitHub: tanpa `latest.json`, pengecekan pembaruan di semua HP gagal.
 
 ### Tanpa GitHub Actions
 
-Dipakai untuk 2.2.0, karena secret kunci belum diisi. Kuncinya tetap di komputer ini. Tag memicu
+Dipakai untuk 2.2.0 sampai 2.3.1, karena secret kunci belum diisi. Kuncinya tetap di komputer ini. Tag memicu
 workflow yang gagal di langkah kunci; itu tidak memengaruhi rilisnya.
 
 1. Commit dan push `main`, lalu jalankan `testDebugUnitTest assembleRelease` dengan kunci rilis.

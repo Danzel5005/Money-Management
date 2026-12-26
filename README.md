@@ -14,7 +14,7 @@ Aplikasi Android ini berbahasa Indonesia dan Inggris, dan tidak butuh akun. Inte
 memeriksa dan mengunduh pembaruan aplikasi.
 
 **[Unduh APK versi terbaru](https://github.com/Danzel5005/Money-Management/releases/latest)**
-untuk Android 7.0 ke atas, atau [baca perubahan tiap versi](CHANGELOG.md).
+untuk Android 7.0 ke atas. Versi sekarang 2.3.1, [baca perubahan tiap versi](CHANGELOG.md).
 
 Semua angka di gambar adalah data contoh.
 
@@ -47,9 +47,10 @@ Saldonya tetap berkurang, tetapi jatah harianmu tidak ikut terpakai.
 
 ## Lihat hari yang melewati jatah
 
-<p><img src="docs/readme/pantau.png" alt="Kalender Desember 2026 dengan warna status jatah di tiap tanggal, dan Laporan 7 hari dengan grafik pengeluaran per hari" width="100%"></p>
+<p><img src="docs/readme/pantau.png" alt="Kalender Desember 2026 dengan warna dan tanda status jatah di tiap tanggal, dan Laporan 7 hari dengan grafik pengeluaran per hari" width="100%"></p>
 
-Kalender mewarnai tiap tanggal menurut status jatahnya dan menandai sampai kapan saldomu
+Kalender mewarnai tiap tanggal menurut status jatahnya, dengan tanda **!** untuk hampir habis,
+**↗** untuk keluar jatah, dan **◀** untuk habis. Garis tepi hijau menunjukkan sampai kapan saldomu
 bertahan. Laporan merangkum 7 hari, bulan ini, atau tahun ini, lengkap dengan kategori
 terbanyak, lalu membandingkannya dengan periode sebelumnya untuk jumlah hari yang sama.
 
@@ -95,7 +96,7 @@ ikut tampil di Kalender dan diingatkan.
 
 ## Catat dari notifikasi
 
-<p><img src="docs/readme/konfirmasi.png" alt="Halaman Konfirmasi berisi transaksi dari GoPay dan BCA mobile dengan tombol Konfirmasi, Edit, dan Abaikan" width="100%"></p>
+<p><img src="docs/readme/konfirmasi.png" alt="Halaman Konfirmasi berisi transaksi dari GoPay dan BCA mobile dengan tombol Konfirmasi, Ubah, dan Abaikan" width="100%"></p>
 
 Dompet DEN bisa membaca notifikasi transaksi lalu mengisikan catatannya untukmu. Fitur ini
 mati sampai kamu mengizinkannya dan memilih aplikasi yang dipantau.
@@ -149,7 +150,7 @@ Setelah selesai, izin di langkah 4 boleh dimatikan lagi.
 ### Memperbarui ke versi baru
 
 Mulai versi 2.2.0, aplikasi mengunduh versi baru sendiri saat dibuka. Kalau sudah siap,
-Beranda menampilkan kartu **Versi baru siap dipasang**.
+Beranda menampilkan kartu seperti **Versi 2.3.1 siap dipasang**.
 
 1. Simpan cadangan dulu: buka **Atur > Kelola cadangan > Simpan berkas cadangan**. Filenya masuk ke
    `Download/Dompet DEN`.
@@ -260,4 +261,4 @@ Kedua APK memakai ID `com.dompetjatah.app`, jadi tidak bisa terpasang berdamping
 Nomor versi APK Capacitor juga lebih rendah, sehingga Android menolak memasangnya di atas versi
 Kotlin. Pakai emulator atau HP lain untuk mencobanya, supaya catatanmu tidak perlu dihapus.
 
-Cara merilis versi baru ada di [UPDATER.md](UPDATER.md). Format penyimpanan dan backup dijelaskan di [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md).
+Alasan di balik tampilannya ada di [DESIGN.md](DESIGN.md). Cara merilis versi baru ada di [UPDATER.md](UPDATER.md). Format penyimpanan dan backup dijelaskan di [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md).
