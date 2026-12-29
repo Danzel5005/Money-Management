@@ -13,7 +13,11 @@ class LeftoverTest {
     private fun spent(day: String, amount: Long, category: String = "Makanan") =
         entry("$day-$amount", amount = amount, date = day, category = category)
 
-    private fun offer(wallet: Wallet, vararg entries: Entry) = leftoverOffer(wallet, entries.toList(), listOf("Khusus"), today)
+    private fun offer(wallet: Wallet, vararg entries: Entry, goals: List<Goal> = emptyList()): LeftoverOffer? {
+        val special = listOf("Khusus")
+        val budget = calculateWalletsBudget(listOf(wallet), entries.toList(), today, special, goals = goals).wallets.single()
+        return leftoverOffer(budget, entries.toList(), special, today)
+    }
     private fun allowance(wallet: Wallet, vararg entries: Entry) =
         calculateWalletsBudget(listOf(wallet), entries.toList(), today).dailyAllowance
 
@@ -68,6 +72,25 @@ class LeftoverTest {
         assertNull(offer(base.copy(dailyAllowance = 0), yesterday))
         assertNull(offer(base.copy(leftover = null), yesterday))
         assertEquals(75_000L, offer(base, spent("2026-12-25", 45_000, "Khusus"))!!.total)
+    }
+
+    @Test
+    fun `a leftover the balance cannot pay is hidden until it can`() {
+        // 30.000 left yesterday; today needs 75.000, so adding it takes 105.000.
+        val yesterday = spent("2026-12-25", 45_000)
+        fun balance(left: Long) = base.copy(amount = left + 45_000)
+        assertNull(offer(balance(40_000), yesterday))
+        assertNull(offer(balance(104_999), yesterday))
+        assertNull(offer(balance(40_000).copy(leftoverMode = LEFTOVER_SHOW), yesterday))
+        assertEquals(30_000L, offer(balance(105_000), yesterday)!!.total)
+        // Money coming in brings it back.
+        val income = entry("in", type = TYPE_INCOME, amount = 65_000, date = "2026-12-26")
+        assertEquals(30_000L, offer(balance(40_000), yesterday, income)!!.total)
+        // What was spent today no longer has to be covered.
+        assertEquals(30_000L, offer(balance(105_000), yesterday, spent("2026-12-26", 50_000))!!.total)
+        // Savings inside the wallet do not count.
+        val goal = Goal(id = "g", name = "Laptop", target = 500_000, walletId = "w1", separate = false, saved = 10_000)
+        assertNull(offer(balance(105_000), yesterday, goals = listOf(goal)))
     }
 
     @Test

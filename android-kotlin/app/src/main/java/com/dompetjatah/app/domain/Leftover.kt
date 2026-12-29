@@ -56,15 +56,21 @@ fun addedAllowance(wallet: Wallet, expenses: List<Entry>, special: List<String>)
     return extras
 }
 
-/** What to show on the wallet's card, or null when there is nothing to say. */
-fun leftoverOffer(wallet: Wallet, expenses: List<Entry>, special: List<String>, today: Calendar): LeftoverOffer? {
+/**
+ * What to show on the wallet's card, or null when there is nothing to say. That includes a leftover the
+ * free balance cannot pay on top of today's allowance; its days stay open, so it returns with the money.
+ */
+fun leftoverOffer(budget: WalletBudget, expenses: List<Entry>, special: List<String>, today: Calendar): LeftoverOffer? {
+    val wallet = budget.wallet
     val from = wallet.leftover?.from ?: return null
     val allowance = getWalletDailyAllowance(wallet, today)
     if (wallet.leftoverMode == LEFTOVER_OFF || allowance <= 0) return null
     val days = unspent(wallet, spendingByDay(wallet, expenses), special, from, today, addedAllowance(wallet, expenses, special))
     if (days.isEmpty()) return null
     val total = days.values.sum()
-    return LeftoverOffer(total, minOf(total, allowance), days.size, days.keys.singleOrNull() == Dates.key(Dates.addDays(today, -1)))
+    val addable = minOf(total, allowance)
+    if (budget.free < budget.remainingToday + addable) return null
+    return LeftoverOffer(total, addable, days.size, days.keys.singleOrNull() == Dates.key(Dates.addDays(today, -1)))
 }
 
 /** Counting starts with yesterday, so an update does not offer weeks nobody was asked about. */
