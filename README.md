@@ -16,7 +16,16 @@ memeriksa dan mengunduh pembaruan aplikasi.
 **[Unduh APK versi terbaru](https://github.com/Danzel5005/Money-Management/releases/latest)**
 untuk Android 7.0 ke atas. Versi sekarang 2.3.1, [baca perubahan tiap versi](CHANGELOG.md).
 
-Semua angka di gambar adalah data contoh.
+Semua angka di gambar dan video adalah data contoh.
+
+## Video singkat dan cara memasang
+
+<p>
+<a href="docs/readme/iklan.mp4"><img src="docs/readme/iklan.webp" alt="Cuplikan video: saldo Rp3.873.000 bertanda Aman retak, muncul tulisan Saldomu bohong, lalu struk belanja menumpuk." width="270"></a>
+</p>
+
+**[Tonton videonya, 64 detik](docs/readme/iklan.mp4)**. Setengah bagian akhirnya menunjukkan cara mengunduh dan
+memasang APK dari halaman ini.
 
 ## Satu angka untuk hari ini
 
