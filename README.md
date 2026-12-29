@@ -21,10 +21,10 @@ Semua angka di gambar dan video adalah data contoh.
 ## Video singkat dan cara memasang
 
 <p>
-<a href="docs/readme/iklan.mp4"><img src="docs/readme/iklan.webp" alt="Cuplikan video: saldo Rp3.873.000 bertanda Aman retak, muncul tulisan Saldomu bohong, lalu struk belanja menumpuk." width="270"></a>
+<a href="https://cdn.jsdelivr.net/gh/Danzel5005/Money-Management@main/docs/readme/iklan.mp4"><img src="docs/readme/iklan.webp" alt="Cuplikan video: saldo Rp3.873.000 bertanda Aman retak, muncul tulisan Saldomu bohong, lalu struk belanja menumpuk." width="270"></a>
 </p>
 
-**[Tonton videonya, 64 detik](docs/readme/iklan.mp4)**. Setengah bagian akhirnya menunjukkan cara mengunduh dan
+**[Tonton videonya, 64 detik](https://cdn.jsdelivr.net/gh/Danzel5005/Money-Management@main/docs/readme/iklan.mp4)**. Setengah bagian akhirnya menunjukkan cara mengunduh dan
 memasang APK dari halaman ini.
 
 ## Satu angka untuk hari ini
