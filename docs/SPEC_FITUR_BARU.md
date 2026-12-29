@@ -179,6 +179,7 @@ Pengaruh ke N, saldo Rp750.000 dan belum belanja hari ini: Simpan memberi 9 hari
 - Yang belum dijawab dikumpulkan jadi satu total, paling lama 7 hari ke belakang. Yang lebih lama dianggap Simpan.
 - Tambahan selalu dihitung ulang dari catatan harinya, jadi mengubah catatan lama ikut mengubah tambahannya.
 - Tambahan hanya berlaku pada hari tombolnya ditekan.
+- Sisa hanya tampil kalau saldo bebas menutup sisa jatah hari ini ditambah seluruh tambahannya. Ini berlaku di mode Tanya dan Hanya tampilkan. Selama disembunyikan sisanya belum dianggap dijawab, jadi muncul lagi begitu saldonya cukup.
 
 **[Asumsi]**
 - Hari tanpa catatan pengeluaran di dompet itu tidak ditawarkan.

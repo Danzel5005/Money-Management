@@ -2,6 +2,13 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
+## Belum dirilis
+
+### Berubah
+
+- **Sisa jatah kemarin** tidak tampil kalau saldo dompet tidak cukup untuk jatah hari ini
+  ditambah sisa itu. Begitu saldonya cukup, tawarannya muncul lagi.
+
 ## 2.3.2 (27 Desember 2026)
 
 ### Baru

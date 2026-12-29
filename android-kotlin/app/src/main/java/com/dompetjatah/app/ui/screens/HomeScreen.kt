@@ -83,8 +83,8 @@ fun HomeScreen(
         .filter { it.type == TYPE_INCOME && it.isReported }
         .sortedByDescending { it.timestamp ?: it.date }
         .take(4)
-    val offers = remember(state, ui.todayKey) {
-        state.wallets.mapNotNull { wallet ->
+    val offers = remember(state, budget, ui.todayKey) {
+        allWallets.mapNotNull { wallet ->
             leftoverOffer(wallet, state.expenses, state.categories.specialExpense, Dates.now())?.let { wallet.id to it }
         }.toMap()
     }
