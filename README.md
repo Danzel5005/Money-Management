@@ -14,7 +14,7 @@ Aplikasi Android ini berbahasa Indonesia dan Inggris, dan tidak butuh akun. Inte
 memeriksa dan mengunduh pembaruan aplikasi.
 
 **[Unduh APK versi terbaru](https://github.com/Danzel5005/Money-Management/releases/latest)**
-untuk Android 7.0 ke atas. Versi sekarang 2.3.2, [baca perubahan tiap versi](CHANGELOG.md).
+untuk Android 7.0 ke atas. [Baca perubahan tiap versi](CHANGELOG.md).
 
 Semua angka di gambar dan video adalah data contoh.
 
