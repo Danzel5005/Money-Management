@@ -88,7 +88,7 @@ fun TransferSheet(
     }
 
     if (state.wallets.size < 2) {
-        SheetScaffold(t("Butuh dua dompet"), onDismiss = onDismiss) {
+        SheetScaffold(t("Butuh dua dompet"), onDismiss = onDismiss, centered = true) {
             Text(
                 t("Transfer memindahkan saldo dari satu dompetmu ke dompet lain. Tambah satu dompet lagi untuk memulai."),
                 style = AppTheme.typography.sub,

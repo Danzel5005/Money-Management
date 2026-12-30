@@ -117,7 +117,7 @@ fun ProfileFormSheet(ui: UiState, rename: Boolean, onDismiss: () -> Unit, onSave
     val current = ui.profiles.firstOrNull { it.id == ui.profileId }?.name.orEmpty()
     var name by rememberSaveable(rename) { mutableStateOf(if (rename) current else "") }
     var error by rememberSaveable(rename) { mutableStateOf("") }
-    SheetScaffold(if (rename) t("Ubah nama profil") else t("Profil baru"), onDismiss) {
+    SheetScaffold(if (rename) t("Ubah nama profil") else t("Profil baru"), onDismiss, centered = true) {
         FieldLabel(t("Nama profil"))
         Spacer(Modifier.height(Spacing.s1))
         AppTextField(name, { name = it; error = "" }, placeholder = t("Contoh: Usaha"), maxLength = 24, label = t("Nama profil"))

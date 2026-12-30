@@ -12,6 +12,7 @@ import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Goal
 import com.dompetjatah.app.domain.Greeting
 import com.dompetjatah.app.domain.ItemRules
+import com.dompetjatah.app.domain.PercentReset
 import com.dompetjatah.app.domain.NotificationSettings
 import com.dompetjatah.app.domain.TrashItem
 import com.dompetjatah.app.domain.Wallet
@@ -42,6 +43,7 @@ object Backup {
         val goals: List<Goal>,
         val debts: List<Debt>,
         val items: ItemRules,
+        val percentReset: PercentReset,
         val categories: Categories,
         val notifications: NotificationSettings,
         val greeting: Greeting,
@@ -59,6 +61,7 @@ object Backup {
             goals = goals,
             debts = debts,
             items = items,
+            percentReset = percentReset,
             categories = categories,
             notifications = notifications,
             greeting = greeting,
@@ -86,6 +89,7 @@ object Backup {
         json.put("goals", JSONArray(state.goals.map { it.toJson() }))
         json.put("debts", JSONArray(state.debts.map { it.toJson() }))
         if (!state.items.isEmpty) json.put("items", state.items.toJson())
+        json.put("percentReset", state.percentReset.toJson())
         json.put("categories", state.categories.toJson())
         json.put("notifications", state.notifications.toJson())
         json.put("greeting", state.greeting.toJson())
@@ -134,6 +138,7 @@ object Backup {
             goals = Goal.listFrom(data),
             debts = Debt.listFrom(data),
             items = ItemRules.from(data),
+            percentReset = PercentReset.from(data),
             categories = Categories(
                 expense = if (!expenseCategories.isNullOrEmpty()) expenseCategories else DEFAULT_CATEGORIES,
                 income = if (!incomeCategories.isNullOrEmpty()) incomeCategories else DEFAULT_INCOME_CATEGORIES_LIST,
@@ -200,7 +205,7 @@ object Backup {
     }
 
     private val KNOWN_KEYS = setOf(
-        "app", "version", "createdAt", "wallets", "expenses", "bills", "trash", "goals", "debts", "items", "categories",
+        "app", "version", "createdAt", "wallets", "expenses", "bills", "trash", "goals", "debts", "items", "percentReset", "categories",
         "notifications", "greeting", "homeWalletId", "reportWalletId", "sidebarCollapsed",
     )
 

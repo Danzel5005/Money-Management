@@ -97,7 +97,7 @@ import kotlinx.coroutines.flow.filter
 fun ConfirmationSheet(sheet: Sheet.Confirmation, onDismiss: () -> Unit, onConfirm: (ConfirmAction) -> Unit) {
     val colors = AppTheme.colors
     val haptic = rememberHaptic()
-    SheetScaffold(sheet.title, onDismiss = onDismiss) {
+    SheetScaffold(sheet.title, onDismiss = onDismiss, centered = true) {
         Text(
             sheet.message,
             modifier = Modifier.fillMaxWidth(),
@@ -186,7 +186,7 @@ fun GreetingSheet(
     var header by rememberSaveable { mutableStateOf(state.greeting.header) }
     var footer by rememberSaveable { mutableStateOf(state.greeting.footer) }
 
-    SheetScaffold(t("Teks sambutan"), onDismiss = onDismiss) {
+    SheetScaffold(t("Teks sambutan"), onDismiss = onDismiss, centered = true) {
         FieldLabel(t("Judul"))
         Spacer(Modifier.height(Spacing.s1))
         AppTextField(header, { header = it }, placeholder = DEFAULT_GREETING_HEADER, maxLength = 60, label = t("Judul sambutan"))
@@ -727,7 +727,7 @@ fun BackupPasswordSheet(sheet: Sheet.BackupPassword, working: Boolean, onDismiss
     var password by remember(sheet) { mutableStateOf("") }
     var repeated by remember(sheet) { mutableStateOf("") }
     var error by remember(sheet) { mutableStateOf("") }
-    SheetScaffold(if (creating) t("Kata sandi cadangan") else t("Buka cadangan"), onDismiss = onDismiss) {
+    SheetScaffold(if (creating) t("Kata sandi cadangan") else t("Buka cadangan"), onDismiss = onDismiss, centered = true) {
         SheetNote(
             if (creating) t("Kata sandi yang lupa tidak bisa dipulihkan. Tanpa kata sandi ini, berkas cadangan tidak bisa dibuka oleh siapa pun, termasuk kamu. Simpan di tempat aman.")
             else t("Berkas ini dikunci. Masukkan kata sandi yang dipakai saat membuatnya."),

@@ -259,6 +259,27 @@ data class WalletsBudget(
     val status: String,
 )
 
+/** Where the current period of "Tersisa" begins: a date key, or a date and time after a manual restart. */
+fun PercentReset.start(today: Calendar): String {
+    fun on(month: Calendar) = Dates.key(
+        month.get(Calendar.YEAR),
+        month.get(Calendar.MONTH) + 1,
+        minOf(day, month.getActualMaximum(Calendar.DAY_OF_MONTH)),
+    )
+    val scheduled = on(today).takeIf { it <= Dates.key(today) } ?: on(Dates.addMonthsClamped(today, -1))
+    // Pay that came up to a week early replaces the scheduled date instead of resetting twice.
+    return restarted?.takeIf { daysUntil(scheduled, it) <= 7 } ?: scheduled
+}
+
+/** What is left of the money at [start] plus everything that came in since: balance / (balance + spent since). */
+fun AppState.moneyLeft(totalBalance: Long, start: String): Float {
+    // shortcut: spending in the same minute as a manual restart counts as before it, until entries keep seconds.
+    val spent = expenses
+        .filter { it.type == TYPE_EXPENSE && it.isReported && "${it.date}T${it.time ?: "00:00"}" > start }
+        .sumOf { it.amount }
+    return (totalBalance.toFloat() / maxOf(totalBalance + spent, 1L)).coerceIn(0f, 1f)
+}
+
 /** The one budget Beranda, Kalender, Laporan, the widget and the reminders all show. */
 fun AppState.budget(date: Calendar): WalletsBudget =
     calculateWalletsBudget(wallets, expenses, date, categories.specialExpense, bills, goals)

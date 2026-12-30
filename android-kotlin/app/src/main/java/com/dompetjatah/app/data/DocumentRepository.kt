@@ -16,6 +16,7 @@ import com.dompetjatah.app.domain.saveDebt
 import com.dompetjatah.app.domain.trashDebt
 import com.dompetjatah.app.domain.Greeting
 import com.dompetjatah.app.domain.ItemRules
+import com.dompetjatah.app.domain.PercentReset
 import com.dompetjatah.app.domain.itemKey
 import com.dompetjatah.app.domain.Goal
 import com.dompetjatah.app.domain.Leftover
@@ -456,6 +457,8 @@ class DocumentRepository(private val store: DocumentStore) {
     fun setGreeting(header: String, footer: String): Boolean = mutate { state ->
         state.copy(greeting = Greeting(header = header, footer = footer))
     }
+
+    fun setPercentReset(reset: PercentReset): Boolean = mutate { state -> state.copy(percentReset = reset) }
 
     fun setItemRules(change: (ItemRules) -> ItemRules): Boolean = mutate { state -> state.copy(items = change(state.items)) }
 

@@ -343,4 +343,32 @@ class BudgetTest {
         assertNull(Normalise.migrateLegacyState(org.json.JSONObject()))
         assertNull(Normalise.migrateLegacyState(org.json.JSONObject().put("expenses", org.json.JSONArray())))
     }
+
+    @Test
+    fun `the percentage left counts this period only`() {
+        val old = entry("old", amount = 98_000_000, date = "2026-11-20")
+        val spent = entry("a", amount = 1_000_000, date = "2026-12-05")
+        val pay = entry("b", type = TYPE_INCOME, amount = 1_000_000, date = "2026-12-10")
+        val state = AppState(expenses = listOf(old, spent, pay))
+        // 2 million at the start, 1 spent, 1 earned: 2 of 3 million left.
+        assertEquals(2f / 3f, state.moneyLeft(2_000_000, PercentReset().start(date(2026, 12, 20))), 0.0001f)
+        assertEquals(1f, state.moneyLeft(2_000_000, PercentReset().start(date(2027, 1, 1))), 0f)
+        assertEquals(0f, state.moneyLeft(-5_000, "2026-12-01"), 0f)
+        // A manual restart leaves out what was spent earlier that day.
+        assertEquals(1f, state.moneyLeft(2_000_000, "2026-12-05T12:00"), 0f)
+        assertEquals(2f / 3f, state.moneyLeft(2_000_000, "2026-12-05T11:59"), 0.0001f)
+    }
+
+    @Test
+    fun `the percentage period starts on the chosen day or at a manual restart`() {
+        assertEquals("2026-11-25", PercentReset(25).start(date(2026, 12, 24)))
+        assertEquals("2026-12-25", PercentReset(25).start(date(2026, 12, 25)))
+        assertEquals("2027-02-28", PercentReset(31).start(date(2027, 3, 30)))
+        val early = PercentReset(25, "2026-12-23T08:10")
+        assertEquals("2026-12-23T08:10", early.start(date(2026, 12, 23)))
+        assertEquals("2026-12-23T08:10", early.start(date(2027, 1, 24)))
+        assertEquals("2027-01-25", early.start(date(2027, 1, 25)))
+        assertEquals("2026-12-25", PercentReset(25, "2026-12-10T08:10").start(date(2026, 12, 25)))
+        assertEquals("2026-12-28T09:00", PercentReset(25, "2026-12-28T09:00").start(date(2026, 12, 30)))
+    }
 }

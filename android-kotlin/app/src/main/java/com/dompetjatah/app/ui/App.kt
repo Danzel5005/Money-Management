@@ -993,6 +993,7 @@ private fun SheetContent(
             onEditWallet = { id -> viewModel.openSheet(Sheet.WalletForm(id)) },
             onDeleteWallet = { id -> viewModel.openSheet(Sheet.DeleteWallet(id)) },
             onManageCategories = { viewModel.openSheet(Sheet.Categories("expense")) },
+            onPercentReset = viewModel::setPercentReset,
             onToggleNotifications = viewModel::toggleNotifications,
             onAddTime = { viewModel.addNotificationTime(ui.addTimeDraft) },
             onRemoveTime = viewModel::removeNotificationTime,

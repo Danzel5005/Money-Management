@@ -34,6 +34,8 @@ import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
 import com.dompetjatah.app.domain.leftoverOffer
+import com.dompetjatah.app.domain.moneyLeft
+import com.dompetjatah.app.domain.start
 import com.dompetjatah.app.domain.TYPE_INCOME
 import com.dompetjatah.app.domain.WalletBudget
 import com.dompetjatah.app.ui.AppIcon
@@ -88,8 +90,8 @@ fun HomeScreen(
             leftoverOffer(wallet, state.expenses, state.categories.specialExpense, Dates.now())?.let { wallet.id to it }
         }.toMap()
     }
-    // Of everything that ever came in, the part that has not been spent.
-    val remaining = (budget.totalBalance.toFloat() / maxOf(budget.totalBalance + budget.totalSpent, 1L)).coerceIn(0f, 1f)
+    val percentStart = state.percentReset.start(Dates.now())
+    val remaining = remember(state, budget, percentStart) { state.moneyLeft(budget.totalBalance, percentStart) }
     val overBudget = allWallets.filter { it.status == "over" }
 
     Column(modifier.fillMaxWidth()) {
@@ -121,6 +123,7 @@ fun HomeScreen(
                     remainingDays = budget.remainingDays,
                     expectedExhaustionDate = Dates.short(budget.expectedExhaustionDate),
                     remaining = remaining,
+                    since = Dates.short(Dates.parseKey(percentStart) ?: Dates.now()),
                 )
 
                 Spacer(Modifier.height(Spacing.s6))
@@ -220,6 +223,7 @@ private fun BalanceCard(
     remainingDays: Int,
     expectedExhaustionDate: String,
     remaining: Float,
+    since: String,
 ) {
     val dim = AppTheme.colors.inkOnGreenDim
     Column(
@@ -268,7 +272,7 @@ private fun BalanceCard(
         }
         Spacer(Modifier.height(Spacing.s2))
         Text(
-            t("{0}% uangmu masih tersisa", (remaining * 100).toInt()),
+            t("Tersisa {0}% sejak {1}", (remaining * 100).toInt(), since),
             style = AppTheme.typography.foot,
             color = dim,
         )

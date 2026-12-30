@@ -1,6 +1,7 @@
 package com.dompetjatah.app.backup
 
 import com.dompetjatah.app.domain.ItemRules
+import com.dompetjatah.app.domain.PercentReset
 import com.dompetjatah.app.domain.Normalise
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Categories
@@ -184,6 +185,15 @@ class BackupTest {
         assertEquals(rules, Backup.restoredState(parsed.document).items)
         assertEquals(rules, Normalise.normaliseState(state.toJson()).items)
         assertFalse("items" in parsed.document.extra)
+    }
+
+    @Test
+    fun `the percentage reset survives a backup and the saved document`() {
+        val reset = PercentReset(25, "2026-12-23T08:10")
+        val state = sampleState().copy(percentReset = reset)
+        val parsed = Backup.parse(Backup.serialize(state)) as Backup.ParseResult.Ok
+        assertEquals(reset, Backup.restoredState(parsed.document).percentReset)
+        assertEquals(reset, Normalise.normaliseState(state.toJson()).percentReset)
     }
 
     @Test

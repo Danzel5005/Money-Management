@@ -70,6 +70,7 @@ fun TransactionChoiceSheet(
     SheetScaffold(
         title = t("Tambah transaksi"),
         onDismiss = onDismiss,
+        centered = true,
     ) {
         ChoiceRow(
             icon = AppIcon.Out,

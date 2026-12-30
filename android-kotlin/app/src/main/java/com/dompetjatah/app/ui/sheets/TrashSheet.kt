@@ -73,7 +73,7 @@ fun ReconcileSheet(ui: UiState, sheet: Sheet.Reconcile, onDismiss: () -> Unit, o
     val balance = getWalletBalance(wallet, ui.expenses)
     var actual by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(maxOf(balance, 0L))) }
     val difference = Money.parseInput(actual) - balance
-    SheetScaffold(t("Cocokkan saldo {0}", wallet.name), onDismiss = onDismiss) {
+    SheetScaffold(t("Cocokkan saldo {0}", wallet.name), onDismiss = onDismiss, centered = true) {
         SheetNote(t("Saldo di aplikasi {0}. Isi saldo yang sebenarnya, misalnya yang tampil di aplikasi bank.", Money.rupiah(balance)))
         Spacer(Modifier.height(Spacing.s3))
         FieldLabel(t("Saldo sebenarnya"))

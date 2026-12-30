@@ -151,7 +151,7 @@ fun BillDetailSheet(
     val colors = AppTheme.colors
     val bill = ui.state.bills.firstOrNull { it.id == sheet.id } ?: return
     val paid = bill.isPaid(sheet.due)
-    SheetScaffold(title = bill.name, onDismiss = onDismiss) {
+    SheetScaffold(title = bill.name, onDismiss = onDismiss, centered = true) {
         Text(
             Money.rupiah(bill.amount),
             style = AppTheme.typography.body.copy(fontFeatureSettings = "tnum"),

@@ -33,6 +33,7 @@ import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Greeting
 import com.dompetjatah.app.domain.ItemRules
+import com.dompetjatah.app.domain.PercentReset
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.Normalise
 import com.dompetjatah.app.domain.NotificationSettings
@@ -1207,6 +1208,11 @@ class AppViewModel(
         repository.setGreeting("", "")
         _ui.update { it.copy(state = repository.current(), sheet = null, sheetVisible = false) }
         toast(t("Teks sambutan kembali ke bawaan."))
+    }
+
+    fun setPercentReset(reset: PercentReset) {
+        if (!repository.setPercentReset(reset)) toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
+        publishState()
     }
 
     // Notifications

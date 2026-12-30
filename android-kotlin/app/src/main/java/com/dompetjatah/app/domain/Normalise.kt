@@ -43,6 +43,7 @@ object Normalise {
                 goals = Goal.listFrom(saved),
                 debts = Debt.listFrom(saved),
                 items = ItemRules.from(saved),
+                percentReset = PercentReset.from(saved),
                 categories = migrateCategories(saved, fallbackFromArray = true),
                 notifications = saved.optJSONObject("notifications")?.let { NotificationSettings.fromJson(it) }
                     ?: NotificationSettings(),
@@ -141,7 +142,7 @@ object Normalise {
     }
 
     private val KNOWN_STATE_KEYS = setOf(
-        "wallets", "expenses", "bills", "trash", "goals", "debts", "items", "categories", "notifications", "greeting",
+        "wallets", "expenses", "bills", "trash", "goals", "debts", "items", "percentReset", "categories", "notifications", "greeting",
         "homeWalletId", "reportWalletId", "sidebarCollapsed", "selectedDate",
     )
 }

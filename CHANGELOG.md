@@ -19,6 +19,12 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
 ### Berubah
 
+- Persen di kartu **Total saldo** hanya menghitung uang bulan ini: saldo di awal bulan ditambah
+  pemasukan sejak itu. Sebelumnya semua pengeluaran sejak awal ikut dihitung, jadi persennya terus
+  mengecil. Persennya kembali ke 100% tiap tanggal 1. Tanggalnya bisa diganti di
+  **Pengaturan > Dompet**, dan **Mulai ulang sekarang** mengembalikannya ke 100% kapan saja.
+- Dialog pendek, seperti konfirmasi, menu tombol +, dan **Cocokkan saldo**, tampil di tengah layar.
+  Formulir panjang dan daftar tetap dari bawah.
 - Catatan transaksi bisa sampai 160 huruf, sebelumnya 80.
 - **Sisa jatah kemarin** tidak tampil kalau saldo dompet tidak cukup untuk jatah hari ini
   ditambah sisa itu. Begitu saldonya cukup, tawarannya muncul lagi.

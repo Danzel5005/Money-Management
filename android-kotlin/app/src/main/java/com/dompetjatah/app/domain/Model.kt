@@ -277,6 +277,21 @@ data class Greeting(
 }
 
 /** Everything the app persists, in the order the web app writes it. */
+/** When "Tersisa" on Beranda goes back to 100%. */
+data class PercentReset(
+    val day: Int = 1,
+    /** "2026-12-23T08:10", set by "Mulai ulang sekarang". */
+    val restarted: String? = null,
+) {
+    fun toJson(): JSONObject = JSONObject().put("day", day).putOpt("restarted", restarted)
+
+    companion object {
+        fun from(root: JSONObject): PercentReset = root.optJSONObject("percentReset")?.let { json ->
+            PercentReset(json.optInt("day", 1).coerceIn(1, 31), json.optStringOrNull("restarted")?.takeIf { Dates.parseKey(it) != null })
+        } ?: PercentReset()
+    }
+}
+
 data class AppState(
     val wallets: List<Wallet> = emptyList(),
     val expenses: List<Entry> = emptyList(),
@@ -285,6 +300,7 @@ data class AppState(
     val goals: List<Goal> = emptyList(),
     val debts: List<Debt> = emptyList(),
     val items: ItemRules = ItemRules(),
+    val percentReset: PercentReset = PercentReset(),
     val categories: Categories = Categories(),
     val notifications: NotificationSettings = NotificationSettings(),
     val greeting: Greeting = Greeting(),
@@ -306,6 +322,7 @@ data class AppState(
         json.put("goals", JSONArray(goals.map { it.toJson() }))
         json.put("debts", JSONArray(debts.map { it.toJson() }))
         if (!items.isEmpty) json.put("items", items.toJson())
+        json.put("percentReset", percentReset.toJson())
         json.put("categories", categories.toJson())
         json.put("notifications", notifications.toJson())
         json.put("greeting", greeting.toJson())
@@ -318,7 +335,7 @@ data class AppState(
 
     companion object {
         private val KNOWN = setOf(
-            "wallets", "expenses", "bills", "trash", "goals", "debts", "items", "categories", "notifications", "greeting",
+            "wallets", "expenses", "bills", "trash", "goals", "debts", "items", "percentReset", "categories", "notifications", "greeting",
             "homeWalletId", "reportWalletId", "sidebarCollapsed", "selectedDate",
         )
 
@@ -331,6 +348,7 @@ data class AppState(
             goals = Goal.listFrom(json),
             debts = Debt.listFrom(json),
             items = ItemRules.from(json),
+            percentReset = PercentReset.from(json),
             categories = json.optJSONObject("categories")?.let { Categories.fromJson(it) } ?: Categories(),
             notifications = json.optJSONObject("notifications")?.let { NotificationSettings.fromJson(it) }
                 ?: NotificationSettings(),

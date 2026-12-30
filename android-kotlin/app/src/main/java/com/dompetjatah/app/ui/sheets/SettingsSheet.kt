@@ -47,6 +47,8 @@ import com.dompetjatah.app.domain.LEFTOVER_OFF
 import com.dompetjatah.app.domain.LEFTOVER_SHOW
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
+import com.dompetjatah.app.domain.PercentReset
+import com.dompetjatah.app.domain.start
 import com.dompetjatah.app.domain.Wallet
 import com.dompetjatah.app.domain.getWalletDisplay
 import com.dompetjatah.app.ui.AppIcon
@@ -95,6 +97,7 @@ fun SettingsSheet(
     onEditWallet: (String?) -> Unit,
     onDeleteWallet: (String) -> Unit,
     onManageCategories: () -> Unit,
+    onPercentReset: (PercentReset) -> Unit,
     onToggleNotifications: () -> Unit,
     onAddTime: () -> Unit,
     onRemoveTime: (String) -> Unit,
@@ -178,6 +181,7 @@ fun SettingsSheet(
                         SettingsActionButton(t("Atur kategori"), onManageCategories, Modifier.weight(1f))
                     }
                 }
+                PercentResetSection(state.percentReset, onPercentReset)
             }
             SettingsCategory.Recording -> {
                 SheetSection(t("Transaksi dan utang")) {
@@ -460,6 +464,34 @@ fun SettingsSheet(
     }
 }
 
+@Composable
+private fun PercentResetSection(reset: PercentReset, onChange: (PercentReset) -> Unit) {
+    val now = Dates.now()
+    val start = reset.start(now)
+    val since = Dates.short(Dates.parseKey(start) ?: now)
+    SheetSection(t("Persentase sisa uang")) {
+        FieldLabel(t("Kembali ke 100% setiap bulan"))
+        Spacer(Modifier.height(Spacing.s1))
+        SelectField(
+            value = reset.day.toString(),
+            options = (1..31).map { SelectOption(it.toString(), t("Tanggal {0}", it)) },
+            onSelect = { onChange(PercentReset(it.toInt())) },
+            ariaLabel = t("Kembali ke 100% setiap bulan"),
+        )
+        Spacer(Modifier.height(Spacing.s2))
+        SettingsActionButton(
+            t("Mulai ulang sekarang"),
+            { onChange(reset.copy(restarted = "${Dates.key(Dates.now())}T${Dates.currentTimeKey()}")) },
+            Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(Spacing.s1))
+        SheetNote(
+            if (start == reset.restarted) t("Dihitung sejak {0}, {1}. Pilih lagi tanggalnya untuk membatalkan.", since, Dates.timeLabel(start.substringAfter('T')))
+            else t("Dihitung sejak {0}. Ketuk Mulai ulang sekarang kalau gajian datang di tanggal lain.", since),
+        )
+    }
+}
+
 /** Every category with what it holds now, so most answers need no tap. */
 @Composable
 private fun CategoryList(ui: UiState, current: SettingsCategory?, onOpen: (SettingsCategory) -> Unit) {
@@ -709,6 +741,7 @@ fun CategoryFormSheet(
     SheetScaffold(
         title = if (sheet.editingName != null) t("Ubah kategori") else t("Kategori baru"),
         onDismiss = onDismiss,
+        centered = true,
     ) {
         FieldLabel(t("Nama kategori"))
         Spacer(Modifier.height(Spacing.s1))

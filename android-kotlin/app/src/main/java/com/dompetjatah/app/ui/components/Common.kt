@@ -357,7 +357,7 @@ fun PrimaryButton(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = Spacing.s4),
+            .padding(horizontal = Spacing.s3),
         contentAlignment = Alignment.Center,
     ) {
         Text(

@@ -35,6 +35,7 @@ reads and what makes "read failed" distinguishable from "fresh install".
   "goals": [ Goal ],           // 2.3.0 and later; absent means empty
   "debts": [ Debt ],           // 2.3.0 and later; absent means empty
   "items": Items,              // 2.4.0 and later; absent until something is decided
+  "percentReset": { "day": 1..31, "restarted": "yyyy-MM-ddTHH:mm"? }, // 2.4.0 and later; absent means day 1
   "categories": { "expense": [String], "income": [String], "specialExpense": [String] },
   "notifications": { "enabled": Boolean, "times": ["HH:mm"] },
   "greeting": { "header": String, "footer": String },
@@ -234,6 +235,7 @@ raw bytes are never overwritten by the failure path.
   "goals": [ … ],
   "debts": [ … ],
   "items": { … },
+  "percentReset": { … },
   "categories": { … },
   "notifications": { … },
   "greeting": { … },
