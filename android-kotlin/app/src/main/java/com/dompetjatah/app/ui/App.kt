@@ -644,8 +644,7 @@ private fun PageHost(
             )
             View.Calendar -> CalendarScreen(
                 ui = ui,
-                onPrevMonth = { viewModel.shiftCalendarMonth(-1) },
-                onNextMonth = { viewModel.shiftCalendarMonth(1) },
+                onMonth = viewModel::showCalendarMonth,
                 onSelectDate = viewModel::selectDate,
                 onAddTransaction = { viewModel.openExpense() },
                 onEditExpense = viewModel::openEditEntry,

@@ -20,7 +20,7 @@ Native: `android-kotlin/app/src/main/java/com/dometjatah/app/ui/`.
 | Element | Web reference | Kotlin today | Target | Phase |
 |---|---|---|---|---|
 | Page change | `.pager.slide-in-right/left` 260ms `cubic-bezier(.22,.61,.36,1)`: 26px + opacity .35→1 | No animation (`when (ui.view)` swap) | `AnimatedContent` directional, 26dp + alpha .35→1, 260ms; per-page scroll position kept | 1 |
-| Calendar month | `month-in-next/prev` 240ms: 28px + opacity .3→1, grid only | No animation | Only the grid slides 28dp + alpha, 240ms | 1 |
+| Calendar month | `month-in-next/prev` 240ms: 28px + opacity .3→1, grid only | No animation | The grid follows the finger and settles like the pages (`Motion.pageSettle`); arrows slide it in 240ms | 1 |
 | Sheet | `modal-in` 14px+scale .97; mobile `sheet-in` 280ms translateY 24px; close 160ms | Centered Dialog appears instantly; drag snaps back with 160ms tween | Enter from bottom 280ms, exit 160ms, scrim fade, drag follows finger, release spring + velocity | 0/1 |
 | Buttons, rows, cards | `:active { scale(.97) }` 100ms; FAB `.94` | Partial: primary/outline/danger/settings buttons and FAB; rows/cards none | Press scale .97 everywhere (FAB .94), 100ms | 1/3 |
 | Select menu | `select-open` 160ms: fade + -6px + scale .985; chevron 180ms rotate | Appears instantly; chevron static | Same | 1 |

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,15 +71,15 @@ import com.dompetjatah.app.ui.components.pressClickable
  * Kalender, ported from `renderCalendar`.
  *
  * Gesture contract: swiping horizontally inside the calendar card changes month
- * (left = next, right = previous). Tapping a date must never be swallowed, so
- * the drag handler only claims the pointer after a clear horizontal move and a
- * tap is handled by the day cell itself.
+ * (left = next, right = previous), and the grid follows the finger. Tapping a date
+ * must never be swallowed, so a drag only claims the pointer after a clear
+ * horizontal move and a tap is handled by the day cell itself.
  */
 @Composable
 fun CalendarScreen(
     ui: UiState,
-    onPrevMonth: () -> Unit,
-    onNextMonth: () -> Unit,
+    /** Months counted from year 0. */
+    onMonth: (Int) -> Unit,
     onSelectDate: (String) -> Unit,
     onAddTransaction: () -> Unit,
     onEditExpense: (String) -> Unit,
@@ -91,6 +92,9 @@ fun CalendarScreen(
     val budget = ui.budget ?: return
     val year = ui.calendarYear
     val month = ui.calendarMonth
+    val shown = year * 12 + month
+    val prev = { onMonth(shown - 1) }
+    val next = { onMonth(shown + 1) }
     val todayKey = ui.todayKey
     val selectedKey = ui.selectedDate ?: todayKey
     val expectedEndKey = Dates.key(budget.expectedExhaustionDate)
@@ -160,25 +164,27 @@ fun CalendarScreen(
             gap = Spacing.s3,
             firstShare = 0.52f,
             first = {
-                Box(Modifier.fillMaxWidth().monthSwipe(onPrevMonth, onNextMonth)) {
+                Box(Modifier.fillMaxWidth().monthSwipe(prev, next)) {
                     // Narrow sides, so a day is still 44dp wide on a 360dp phone.
                     Card(contentPadding = Spacing.s2) {
                     Column(Modifier.padding(vertical = Spacing.s2)) {
                         Row(
                             Modifier.fillMaxWidth().padding(start = Spacing.s2, end = Spacing.s2, bottom = Spacing.s4),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            IconButton(AppIcon.Left, t("Bulan sebelumnya"), onPrevMonth)
+                            IconButton(AppIcon.Left, t("Bulan sebelumnya"), prev)
                             Text(
                                 Dates.monthLabel(Calendar.getInstance().apply { clear(); set(year, month, 1) }),
+                                // Takes only what the arrows leave, so large text wraps instead of squeezing one.
+                                modifier = Modifier.weight(1f).padding(horizontal = Spacing.s1),
                                 style = AppTheme.typography.sub,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.ink,
+                                textAlign = TextAlign.Center,
                             )
-                            IconButton(AppIcon.Right, t("Bulan berikutnya"), onNextMonth)
+                            IconButton(AppIcon.Right, t("Bulan berikutnya"), next)
                         }
-                        MonthGrid(year, month) { day, key, shownYear, shownMonth, cellModifier ->
+                        MonthGrid(shown, onMonth) { day, key, shownYear, shownMonth, cellModifier ->
                             val entries = byDate[key] ?: emptyList()
                             val totalAmount = entries.sumOf { it.amount }
                             val dayCalendar = Calendar.getInstance().apply {
@@ -334,6 +340,8 @@ private fun DayCell(
         isFuture -> colors.text4 to colors.tintFuture
         else -> colors.text2 to colors.tintNeutral
     }
+    // Grows with the text, so days with and without a mark stay equally tall.
+    val markHeight = with(LocalDensity.current) { 15.sp.toDp() }
     Box(
         // The gap between days belongs to the tap area, and the focus ring sits in it.
         modifier = modifier
@@ -341,7 +349,11 @@ private fun DayCell(
             .pressClickable(onClick = onClick)
             .semantics { contentDescription = label }
             .padding(2.dp)
-            .aspectRatio(1f)
+            // Square, but taller when large text needs it: the status mark must never be cut off.
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minHeight = constraints.maxWidth))
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            }
             .clip(RoundedCornerShape(10.dp))
             .background(tint)
             .then(
@@ -367,7 +379,7 @@ private fun DayCell(
             maxLines = 1,
         )
         Row(
-            Modifier.heightIn(min = 15.dp),
+            Modifier.heightIn(min = markHeight),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {

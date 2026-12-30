@@ -245,7 +245,13 @@ private fun DatePickerPanel(
                 )
                 MonthArrow(AppIcon.Right, t("Bulan berikutnya"), canNext, next)
             }
-            MonthGrid(month / 12, month % 12, mondayFirst = true, rowGap = 0.dp) { day, key, year, shownMonth, cell ->
+            MonthGrid(
+                month = month,
+                onMonth = { month = it },
+                range = (min?.let(::monthIndex) ?: ALL_MONTHS.first)..(max?.let(::monthIndex) ?: ALL_MONTHS.last),
+                mondayFirst = true,
+                rowGap = 0.dp,
+            ) { day, key, year, shownMonth, cell ->
                 PickerDay(
                     day = day,
                     selected = key == picked,

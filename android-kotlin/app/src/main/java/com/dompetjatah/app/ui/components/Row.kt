@@ -279,14 +279,18 @@ fun ExpenseList(
 @Composable
 fun LegendItem(label: String, color: Color, modifier: Modifier = Modifier, outlined: Boolean = false, symbol: String? = null) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .then(if (outlined) Modifier.background(Color.Transparent) else Modifier.background(color))
-                .then(if (outlined) Modifier.border(1.dp, color, RoundedCornerShape(3.dp)) else Modifier),
-        )
-        if (symbol != null) Text(symbol, style = AppTheme.typography.foot, fontWeight = FontWeight.Bold, color = color)
+        // A status is known by its mark, as in the grid; the dot is only for what has none.
+        if (symbol != null) {
+            Text(symbol, style = AppTheme.typography.foot, fontWeight = FontWeight.Bold, color = color)
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .then(if (outlined) Modifier.background(Color.Transparent) else Modifier.background(color))
+                    .then(if (outlined) Modifier.border(1.dp, color, RoundedCornerShape(3.dp)) else Modifier),
+            )
+        }
         Text(label, style = AppTheme.typography.foot, color = AppTheme.colors.text3)
     }
 }

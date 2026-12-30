@@ -380,21 +380,8 @@ class AppViewModel(
         _ui.update { it.copy(state = repository.current(), saveFailed = repository.saveFailed) }
     }
 
-    fun shiftCalendarMonth(delta: Int) {
-        _ui.update {
-            val next = Dates.addMonthsClamped(
-                Calendar.getInstance().apply {
-                    clear()
-                    set(it.calendarYear, it.calendarMonth, 1)
-                },
-                delta,
-            )
-            it.copy(
-                calendarYear = next.get(Calendar.YEAR),
-                calendarMonth = next.get(Calendar.MONTH),
-            )
-        }
-    }
+    /** [month] counts from year 0. */
+    fun showCalendarMonth(month: Int) = _ui.update { it.copy(calendarYear = month / 12, calendarMonth = month % 12) }
 
     fun selectDate(dateKey: String) {
         _ui.update { it.copy(selectedDate = dateKey) }
