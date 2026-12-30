@@ -42,7 +42,7 @@ import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.components.Card
-import com.dompetjatah.app.ui.components.rememberCounted
+import com.dompetjatah.app.ui.components.RollingAmount
 import com.dompetjatah.app.ui.components.EmptyInline
 import com.dompetjatah.app.ui.components.ExpenseList
 import com.dompetjatah.app.ui.components.PageHeading
@@ -235,10 +235,11 @@ private fun BalanceCard(
     ) {
         Text(t("Total saldo"), style = AppTheme.typography.sub, fontWeight = FontWeight.Medium, color = dim)
         Spacer(Modifier.height(Spacing.s1))
-        Text(
-            text = Money.rupiah(rememberCounted(totalBalance)),
-            style = AppTheme.typography.large.copy(fontFeatureSettings = "tnum"),
+        RollingAmount(
+            amount = totalBalance,
+            style = AppTheme.typography.large,
             color = Color.White,
+            maxLines = Int.MAX_VALUE,
         )
         Spacer(Modifier.height(Spacing.s1))
         Text(

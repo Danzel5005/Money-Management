@@ -200,25 +200,6 @@ fun Modifier.pressClickable(
         .background(Color.Black.copy(alpha = highlight))
 }
 
-/** Short count from the previous value to a new one, used for saldo. */
-@Composable
-fun rememberCounted(amount: Long): Long {
-    val reduce = LocalReduceMotion.current
-    var from by remember { mutableStateOf(amount) }
-    var to by remember { mutableStateOf(amount) }
-    val progress = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(amount) {
-        if (amount != to) {
-            from = (from + (to - from) * progress.value).toLong()
-            to = amount
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(motionDuration(Motion.base, reduce), easing = Motion.easeOut))
-            from = amount
-        }
-    }
-    return (from + (to - from) * progress.value).toLong()
-}
-
 /** The mark that goes with a status, so it never depends on colour alone. */
 fun statusSymbol(status: String): String = when (status) {
     STATUS_OVER -> "\u2197"

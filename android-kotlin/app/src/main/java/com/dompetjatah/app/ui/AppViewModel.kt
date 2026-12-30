@@ -1478,6 +1478,7 @@ class AppViewModel(
         _ui.update {
             it.copy(
                 state = state,
+                epoch = it.epoch + 1,
                 budget = budgetOf(state),
                 selectedDate = state.selectedDate ?: Dates.key(Dates.now()),
                 sheet = null,

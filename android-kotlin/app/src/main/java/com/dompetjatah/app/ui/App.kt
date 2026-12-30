@@ -57,6 +57,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -163,6 +164,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import com.dompetjatah.app.ui.components.BrandMark
+import com.dompetjatah.app.ui.components.LocalCovered
+import com.dompetjatah.app.ui.components.LocalDataEpoch
 import com.dompetjatah.app.ui.components.LocalOverlay
 import com.dompetjatah.app.ui.components.PagePager
 import com.dompetjatah.app.ui.components.Sidebar
@@ -373,6 +376,10 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
         timePicker = null, addTimeDraft = "", navIcons = emptyMap(), walletLogos = emptyMap(), lock = LockUi(), backup = BackupUi(), settingsCategory = null, profiles = emptyList(),
     )
     val pageUi = remember(candidate) { candidate }
+    // Only what waits to be seen reads this, so opening a sheet redraws no page.
+    val covered = remember { mutableStateOf(false) }
+    val coveredNow = (ui.sheet != null && ui.sheetVisible) || ui.lock.task != null
+    SideEffect { covered.value = coveredNow }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = AppLayout.of(maxWidth.value, maxHeight.value)
@@ -387,6 +394,8 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
             LocalGlassBackdrop provides if (liquid) backdrop else null,
             LocalAppLayout provides layout,
             LocalOverlay provides overlay,
+            LocalCovered provides covered,
+            LocalDataEpoch provides ui.epoch,
         ) {
             Box(Modifier.fillMaxSize().imePadding()) {
                 val collapsed = ui.state.sidebarCollapsed

@@ -155,6 +155,8 @@ sealed class ConfirmAction {
 data class UiState(
     val ready: Boolean = false,
     val state: AppState = AppState(),
+    /** Goes up when a backup replaced everything, so amounts jump instead of roll. */
+    val epoch: Int = 0,
     val budget: WalletsBudget? = null,
     val view: View = View.Home,
     val sheet: Sheet? = null,

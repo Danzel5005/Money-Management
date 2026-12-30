@@ -272,13 +272,11 @@ private fun WalletCard(
                 }
                 Spacer(Modifier.height(Spacing.s1))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = Money.rupiah(wallet.balance),
+                    RollingAmount(
+                        amount = wallet.balance,
                         modifier = Modifier.weight(1f),
-                        style = AppTheme.typography.title.copy(fontFeatureSettings = "tnum"),
+                        style = AppTheme.typography.title,
                         color = if (wallet.balance < 0) CardNegative else Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     Icon(AppIcon.Right, size = 20.dp, color = CardLabel)
                 }
@@ -356,12 +354,11 @@ private fun CardFigure(label: String, amount: Long) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            text = Money.rupiah(amount),
-            style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.SemiBold,
+        RollingAmount(
+            amount = amount,
+            style = AppTheme.typography.foot.copy(fontWeight = FontWeight.SemiBold),
             color = Color.White,
-            maxLines = 1,
+            alignEnd = true,
         )
     }
 }
