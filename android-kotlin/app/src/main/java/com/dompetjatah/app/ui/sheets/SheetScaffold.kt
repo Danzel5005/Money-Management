@@ -58,6 +58,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -66,6 +67,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dompetjatah.app.ui.AppIcon
@@ -363,16 +365,26 @@ private suspend fun PointerInputScope.sheetDrag(
     }
 }
 
+/** Buttons side by side in equal widths, or stacked when large text would break a word in one. */
 @Composable
 fun SheetActions(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(top = Spacing.s2),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-    ) {
-        content()
+    Layout(content, modifier.fillMaxWidth().padding(top = Spacing.s2)) { buttons, constraints ->
+        val gap = Spacing.s2.roundToPx()
+        val column = (constraints.maxWidth - gap * (buttons.size - 1)) / buttons.size.coerceAtLeast(1)
+        val stacked = buttons.any { it.minIntrinsicWidth(Constraints.Infinity) > column }
+        val width = if (stacked) constraints.maxWidth else column
+        val placed = buttons.map { it.measure(Constraints.fixedWidth(width)) }
+        val height = if (stacked) placed.sumOf { it.height } + gap * (placed.size - 1) else placed.maxOfOrNull { it.height } ?: 0
+        layout(constraints.maxWidth, height) {
+            var offset = 0
+            for (button in placed) {
+                if (stacked) button.placeRelative(0, offset) else button.placeRelative(offset, 0)
+                offset += gap + if (stacked) button.height else width
+            }
+        }
     }
 }
 

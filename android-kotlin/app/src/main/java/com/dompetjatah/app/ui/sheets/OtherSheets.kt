@@ -747,7 +747,6 @@ fun BackupPasswordSheet(sheet: Sheet.BackupPassword, working: Boolean, onDismiss
         Spacer(Modifier.height(Spacing.s2))
         SheetActions {
             OutlineButton(t("Batal"), onDismiss, Modifier.weight(1f))
-            Spacer(Modifier.size(Spacing.s2))
             PrimaryButton(
                 when {
                     working -> t("Sebentar…")

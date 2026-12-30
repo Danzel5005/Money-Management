@@ -318,7 +318,6 @@ fun TransactionEntrySheet(
                     modifier = Modifier.weight(1f),
                     leading = { Icon(AppIcon.Trash, size = 17.dp, color = colors.red) },
                 )
-                Spacer(Modifier.size(Spacing.s2))
             }
             PrimaryButton(
                 t("Simpan"),

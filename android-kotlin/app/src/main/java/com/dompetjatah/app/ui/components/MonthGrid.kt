@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,19 +53,25 @@ fun MonthGrid(
     val reduce = LocalReduceMotion.current
     val slide = with(LocalDensity.current) { 28.dp.roundToPx() }
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(bottom = Spacing.s1)) {
-            for (index in 0 until 7) {
-                Text(
-                    Dates.DAYS_SHORT[if (mondayFirst) (index + 1) % 7 else index],
-                    modifier = Modifier.weight(1f),
-                    style = AppTheme.typography.foot,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AppTheme.colors.text4,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Visible,
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = Spacing.s1)) {
+            val style = AppTheme.typography.foot
+            // Three letters are about 2.2 em wide, so large text stops growing where names would touch.
+            val size = with(LocalDensity.current) { minOf(style.fontSize.toPx(), maxWidth.toPx() / 7 / 2.4f).toSp() }
+            Row {
+                for (index in 0 until 7) {
+                    Text(
+                        Dates.DAYS_SHORT[if (mondayFirst) (index + 1) % 7 else index],
+                        modifier = Modifier.weight(1f),
+                        style = style,
+                        fontSize = size,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AppTheme.colors.text4,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Visible,
+                    )
+                }
             }
         }
         AnimatedContent(

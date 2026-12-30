@@ -2,7 +2,7 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
-## Belum dirilis
+## 2.4.0 (30 Desember 2026)
 
 ### Baru
 
@@ -28,6 +28,11 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 - Catatan transaksi bisa sampai 160 huruf, sebelumnya 80.
 - **Sisa jatah kemarin** tidak tampil kalau saldo dompet tidak cukup untuk jatah hari ini
   ditambah sisa itu. Begitu saldonya cukup, tawarannya muncul lagi.
+
+### Diperbaiki
+
+- Di layar kecil dengan teks besar, nama hari di kalender tidak lagi bertumpuk, tulisan tombol dialog
+  tidak terpenggal di tengah kata, dan tahun di kolom tanggal tidak terpotong.
 
 ## 2.3.2 (27 Desember 2026)
 

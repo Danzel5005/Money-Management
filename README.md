@@ -42,6 +42,11 @@ setiap dompet punya jatah harian, dan yang ditampilkan adalah sisanya.
 Pada contoh ini saldonya Rp3.873.000 dan jatahnya Rp75.000 per hari. Setelah sisa jatah hari
 ini disisihkan, uangnya cukup untuk 50 hari lagi.
 
+Kartu **Total saldo** juga menunjukkan berapa persen uang bulan ini yang tersisa: saldo di awal bulan
+ditambah pemasukan sejak itu, dikurangi yang sudah terpakai. Persennya kembali ke 100% tiap tanggal 1.
+Kalau gajianmu di tanggal lain, pilih tanggalnya di **Pengaturan > Dompet**, atau ketuk
+**Mulai ulang sekarang** di sana.
+
 Setiap dompet mendapat status dari angka itu:
 
 | Status | Artinya |
@@ -68,8 +73,9 @@ diolah sendiri, ekspor laporannya ke PDF atau seluruh transaksinya ke CSV yang b
 Excel dan Google Sheets.
 
 **Barang terbanyak** di Laporan menghitung barang dari catatanmu. Tulis "kopi 18rb, roti 12rb", lalu
-lihat total tiap barang, berapa kali dibeli, dan kapan terakhir dibeli. Barang tanpa harga hanya
-dihitung berapa kali dibeli. Kalau ada yang salah terbaca, coret atau gabungkan dengan barang lain.
+lihat total tiap barang, berapa kali dibeli, dan kapan terakhir dibeli. Catatan lama ikut terbaca, dan
+nama barang yang pernah ditulis muncul sebagai saran. Barang tanpa harga hanya dihitung berapa kali
+dibeli. Kalau ada yang salah terbaca, coret atau gabungkan dengan barang lain.
 
 Tagihan dan cicilan ditandai di kalender pada tanggal jatuh temponya. Tambahkan lewat
 **Tambah tagihan** di halaman Kalender, untuk sekali bayar atau tiap bulan. Saat membayar,
@@ -170,7 +176,7 @@ Setelah selesai, izin di langkah 4 boleh dimatikan lagi.
 ### Memperbarui ke versi baru
 
 Mulai versi 2.2.0, aplikasi mengunduh versi baru sendiri saat dibuka. Kalau sudah siap,
-Beranda menampilkan kartu seperti **Versi 2.3.2 siap dipasang**.
+Beranda menampilkan kartu seperti **Versi 2.4.0 siap dipasang**.
 
 1. Simpan cadangan dulu: buka **Pengaturan > Data > Kelola cadangan > Simpan berkas cadangan**.
    Filenya masuk ke `Download/Dompet DEN`.

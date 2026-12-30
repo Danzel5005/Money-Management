@@ -116,7 +116,7 @@ fun DateField(
                 open = true
             }
             .semantics { contentDescription = t("{0}, {1}, ketuk untuk mengubah", label, shown) }
-            .padding(horizontal = Spacing.s3),
+            .padding(horizontal = Spacing.s3, vertical = Spacing.s1),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
     ) {
@@ -126,7 +126,7 @@ fun DateField(
             modifier = Modifier.weight(1f),
             style = AppTheme.typography.body,
             color = colors.ink,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Icon(AppIcon.Chevron, size = 16.dp, color = colors.text3)
