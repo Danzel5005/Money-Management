@@ -372,7 +372,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
     val scrolls = View.entries.map { rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) } }
     // Pages skip recomposition while only sheets, toasts or pickers change.
     val candidate = ui.copy(
-        view = View.Home, sheet = null, sheetVisible = false, overSheet = null, overVisible = false, toast = null,
+        view = View.Home, sheet = null, sheetVisible = false, saved = false, overSheet = null, overVisible = false, toast = null,
         timePicker = null, addTimeDraft = "", navIcons = emptyMap(), walletLogos = emptyMap(), lock = LockUi(), backup = BackupUi(), settingsCategory = null, profiles = emptyList(),
     )
     val pageUi = remember(candidate) { candidate }
@@ -811,6 +811,21 @@ private fun SheetLayer(current: Sheet?, visible: Boolean, content: @Composable (
     }
 }
 
+/** What a form shows: frozen once it has saved, or its own new record would count against the balance. */
+private class FormView(var ui: UiState, var saved: Boolean = false)
+
+@Composable
+private fun rememberFormView(sheet: Sheet, ui: UiState): FormView {
+    val visible = com.dompetjatah.app.ui.sheets.LocalSheetVisible.current
+    val form = remember(sheet) { FormView(ui) }
+    // Kept as it was while the sheet slides away, too.
+    if (visible) {
+        form.saved = ui.saved
+        if (!ui.saved) form.ui = ui
+    }
+    return form
+}
+
 @Composable
 private fun SheetContent(
     viewModel: AppViewModel,
@@ -830,36 +845,41 @@ private fun SheetContent(
             onGoals = { viewModel.openSheet(Sheet.Goals) },
             onDebts = { viewModel.openSheet(Sheet.Debts) },
         )
-        is Sheet.TransactionEntry -> TransactionEntrySheet(
-            ui = ui,
-            sheet = sheet,
-            onDismiss = viewModel::closeSheet,
-            otherState = viewModel::otherState,
-            onMove = { target ->
-                sheet.captureId?.let { AutoCaptureActions.move(viewModel, it, target) }
-                viewModel.closeSheet()
-            },
-            onSubmit = { amount, walletId, category, note, date, profileId ->
-                viewModel.saveExpense(
-                    AppViewModel.ExpenseInput(
-                        amount = amount,
-                        walletId = walletId,
-                        category = category,
-                        note = note,
-                        entryType = ui.expenses.firstOrNull { it.id == sheet.editingId }?.type ?: sheet.entryType,
-                        editingId = sheet.editingId,
-                        captureId = sheet.captureId,
-                        date = date,
-                        bill = sheet.bill,
-                        profileId = profileId,
-                    ),
-                )
-            },
-            onDelete = { id ->
-                viewModel.confirmDelete(id)
-            },
-            onIgnoreItem = viewModel::ignoreItem,
-        )
+        is Sheet.TransactionEntry -> {
+            val form = rememberFormView(sheet, ui)
+            TransactionEntrySheet(
+                ui = form.ui,
+                saved = form.saved,
+                sheet = sheet,
+                onDismiss = viewModel::closeSheet,
+                otherState = viewModel::otherState,
+                onMove = { target ->
+                    sheet.captureId?.let { AutoCaptureActions.move(viewModel, it, target) }
+                    viewModel.closeSheet()
+                },
+                onSubmit = { amount, walletId, category, note, date, profileId ->
+                    viewModel.saveExpense(
+                        AppViewModel.ExpenseInput(
+                            amount = amount,
+                            walletId = walletId,
+                            category = category,
+                            note = note,
+                            entryType = ui.expenses.firstOrNull { it.id == sheet.editingId }?.type ?: sheet.entryType,
+                            editingId = sheet.editingId,
+                            captureId = sheet.captureId,
+                            date = date,
+                            bill = sheet.bill,
+                            profileId = profileId,
+                        ),
+                        fromForm = true,
+                    )
+                },
+                onDelete = { id ->
+                    viewModel.confirmDelete(id)
+                },
+                onIgnoreItem = viewModel::ignoreItem,
+            )
+        }
         is Sheet.Items -> ItemsSheet(
             ui = ui,
             onDismiss = viewModel::closeSheet,
@@ -958,28 +978,32 @@ private fun SheetContent(
             onMark = { viewModel.markBill(sheet.id, sheet.due, it) },
             onEdit = { viewModel.openBillForm(sheet.id) },
         )
-        is Sheet.Transfer -> TransferSheet(
-            ui = ui,
-            sheet = sheet,
-            onDismiss = viewModel::closeSheet,
-            onSubmit = { from, to, amount, fee, date, note ->
-                viewModel.saveTransfer(
-                    AppViewModel.TransferInput(
-                        fromWalletId = from,
-                        toWalletId = to,
-                        amount = amount,
-                        fee = fee,
-                        date = date,
-                        note = note,
-                        editingId = sheet.editingId,
-                    ),
-                )
-            },
-            onDelete = { id ->
-                viewModel.confirmDelete(id)
-            },
-            onAddWallet = { viewModel.openSheet(Sheet.WalletForm()) },
-        )
+        is Sheet.Transfer -> {
+            val form = rememberFormView(sheet, ui)
+            TransferSheet(
+                ui = form.ui,
+                saved = form.saved,
+                sheet = sheet,
+                onDismiss = viewModel::closeSheet,
+                onSubmit = { from, to, amount, fee, date, note ->
+                    viewModel.saveTransfer(
+                        AppViewModel.TransferInput(
+                            fromWalletId = from,
+                            toWalletId = to,
+                            amount = amount,
+                            fee = fee,
+                            date = date,
+                            note = note,
+                            editingId = sheet.editingId,
+                        ),
+                    )
+                },
+                onDelete = { id ->
+                    viewModel.confirmDelete(id)
+                },
+                onAddWallet = { viewModel.openSheet(Sheet.WalletForm()) },
+            )
+        }
         is Sheet.ProfileForm -> ProfileFormSheet(
             ui = ui,
             rename = sheet.rename,

@@ -52,6 +52,7 @@ import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.FormError
 import com.dompetjatah.app.ui.components.MoneyField
 import com.dompetjatah.app.ui.components.PrimaryButton
+import com.dompetjatah.app.ui.components.SaveButton
 import com.dompetjatah.app.ui.components.SelectField
 import com.dompetjatah.app.ui.components.SelectOption
 import com.dompetjatah.app.ui.theme.AppTheme
@@ -69,6 +70,7 @@ import com.dompetjatah.app.ui.components.pressClickable
 @Composable
 fun TransferSheet(
     ui: UiState,
+    saved: Boolean,
     sheet: Sheet.Transfer,
     onDismiss: () -> Unit,
     onSubmit: (from: String, to: String, amount: Long, fee: Long, date: String, note: String) -> String?,
@@ -268,20 +270,20 @@ fun TransferSheet(
             }
         }
         Spacer(Modifier.height(Spacing.s2))
-        FormError(error.ifEmpty { if (validation.isNotEmpty() && parsedAmount > 0) validation else balanceError })
+        FormError(if (saved) "" else error.ifEmpty { if (validation.isNotEmpty() && parsedAmount > 0) validation else balanceError })
         Spacer(Modifier.height(Spacing.s3))
 
         SheetActions {
             if (editing != null) {
                 DangerButton(
                     t("Hapus"),
-                    onClick = { onDelete(editing.id) },
+                    onClick = { if (!saved) onDelete(editing.id) },
                     modifier = Modifier.weight(1f),
                     leading = { Icon(AppIcon.Trash, size = 17.dp, color = colors.red) },
                 )
             }
-            PrimaryButton(
-                t("Simpan"),
+            SaveButton(
+                saved = saved,
                 modifier = Modifier.weight(1f),
                 enabled = parsedAmount > 0 && validation.isEmpty() && balances.sufficient,
                 onClick = {

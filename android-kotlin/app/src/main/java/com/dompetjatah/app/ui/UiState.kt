@@ -161,6 +161,8 @@ data class UiState(
     val view: View = View.Home,
     val sheet: Sheet? = null,
     val sheetVisible: Boolean = false,
+    /** The open form has written its record and shows "Tercatat" until it closes. */
+    val saved: Boolean = false,
     /** A modal opened from inside [sheet], drawn on top of it; closing it returns to [sheet]. */
     val overSheet: Sheet? = null,
     val overVisible: Boolean = false,
@@ -250,7 +252,8 @@ data class LockUi(
 
 /** Closes the modal on top: the stacked one if there is one, else the sheet. */
 fun UiState.withTopClosed(): UiState =
-    if (overSheet != null) copy(overSheet = null, overVisible = false) else copy(sheet = null, sheetVisible = false)
+    if (overSheet != null) copy(overSheet = null, overVisible = false, saved = false)
+    else copy(sheet = null, sheetVisible = false, saved = false)
 
 /** Undo target attached to a toast; mirrors the web's `ui.undoAction`. */
 sealed class UndoAction {
