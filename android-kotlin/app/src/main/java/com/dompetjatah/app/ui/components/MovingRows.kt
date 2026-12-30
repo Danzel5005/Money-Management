@@ -2,18 +2,14 @@
 
 package com.dompetjatah.app.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -128,19 +124,20 @@ fun <T> MovingRows(items: List<T>, id: (T) -> String, modifier: Modifier = Modif
         }
         Column(faded) {
             for (row in rows) key(row.id) {
-                val visible = remember { MutableTransitionState(row.id in state.settled) }
-                visible.targetState = !row.leaving
-                AnimatedVisibility(
-                    visibleState = visible,
-                    modifier = Modifier.animateBounds(this@LookaheadScope, boundsTransform = move),
-                    enter = fadeIn(tween(Motion.base, easing = Motion.easeOut)),
-                    exit = fadeOut(tween(Motion.rowOut, easing = Motion.easeOut)),
-                ) {
-                    Box(if (row.leaving) Modifier.inert() else Modifier) { content(row.item) }
+                // Kept at its full height until it is gone, so nothing slides over it.
+                val shown = remember { Animatable(if (row.id in state.settled) 1f else 0f) }
+                LaunchedEffect(row.leaving) {
+                    // A new row waits until the others have mostly moved out of its place.
+                    if (row.leaving) shown.animateTo(0f, tween(Motion.rowOut, easing = Motion.easeOut))
+                    else shown.animateTo(1f, tween(Motion.base, delayMillis = Motion.press, easing = Motion.easeOut))
+                    if (row.leaving) state.rows = state.rows.filterNot { it.leaving && it.id == row.id }
                 }
-                if (row.leaving && visible.isIdle) {
-                    LaunchedEffect(Unit) { state.rows = state.rows.filterNot { it.leaving && it.id == row.id } }
-                }
+                Box(
+                    Modifier
+                        .animateBounds(this@LookaheadScope, boundsTransform = move)
+                        .graphicsLayer { alpha = shown.value }
+                        .then(if (row.leaving) Modifier.inert() else Modifier),
+                ) { content(row.item) }
             }
         }
     }
@@ -193,7 +190,8 @@ fun Modifier.comesIn(intro: Intro?, index: Int): Modifier = if (intro == null) t
 
 /** A day heading or a record, in the order they are read. */
 private sealed class DatedRow {
-    data class Day(val date: String, val first: Boolean, val total: Long) : DatedRow()
+    /** [type] says what [total] is of, also while the day fades out of a list that shows another type. */
+    data class Day(val date: String, val first: Boolean, val total: Long, val type: String) : DatedRow()
     data class Record(val entry: Entry, val first: Boolean) : DatedRow()
 
     val id: String get() = when (this) {
@@ -218,11 +216,10 @@ fun DatedEntries(
     oneWallet: Boolean = false,
 ) {
     val colors = AppTheme.colors
-    val signed = type == TYPE_INCOME || type == TYPE_EXPENSE
-    val rows = remember(shown, all) {
+    val rows = remember(shown, all, type) {
         val totals = all.groupBy { it.date }.mapValues { (_, entries) -> entries.sumOf { it.amount } }
         shown.groupBy { it.date }.entries.flatMapIndexed { day, (date, entries) ->
-            listOf(DatedRow.Day(date, first = day == 0, total = totals[date] ?: 0L)) +
+            listOf(DatedRow.Day(date, first = day == 0, total = totals[date] ?: 0L, type)) +
                 entries.mapIndexed { index, entry -> DatedRow.Record(entry, first = index == 0) }
         }
     }
@@ -248,12 +245,12 @@ fun DatedEntries(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (signed) {
+                        if (row.type == TYPE_INCOME || row.type == TYPE_EXPENSE) {
                             Text(
-                                (if (type == TYPE_INCOME) "+" else "-") + Money.rupiah(row.total),
+                                (if (row.type == TYPE_INCOME) "+" else "-") + Money.rupiah(row.total),
                                 style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (type == TYPE_INCOME) colors.green else colors.text2,
+                                color = if (row.type == TYPE_INCOME) colors.green else colors.text2,
                             )
                         }
                     }
