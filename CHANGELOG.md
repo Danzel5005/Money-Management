@@ -2,6 +2,22 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
+## 2.5.0-beta.2 (30 Desember 2026)
+
+Versi percobaan. Berisi semua yang ada di 2.5.0-beta.1, ditambah perbaikan Kalender.
+
+### Berubah
+
+- Geser kalender ke kiri atau kanan, dan bulannya ikut bergerak bersama jarimu seperti saat berpindah
+  halaman. Sebelumnya bulannya hanya memudar setelah jari dilepas. Berlaku juga saat memilih tanggal.
+- Keterangan di bawah kalender memakai lambang yang sama dengan tanggalnya: **!** hampir habis,
+  **↗** keluar jatah, dan **◀** habis, tanpa bulatan warna di sampingnya.
+
+### Diperbaiki
+
+- Di layar kecil dengan teks besar, lambang status di tanggal tidak lagi hilang, dan tombol bulan
+  berikutnya tidak menyempit.
+
 ## 2.5.0-beta.1 (30 Desember 2026)
 
 Versi percobaan. Ditawarkan otomatis ke HP yang menyalakan **Ikut versi beta** di
