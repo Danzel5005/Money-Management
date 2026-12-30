@@ -116,6 +116,10 @@ const val MAX_INSTALMENTS = 360
 /** Everything with a due date: bills, and debts that have one. */
 val AppState.dues: List<Bill> get() = bills + debts.mapNotNull { it.asBill() }
 
+/** Bills and instalments of [month], "YYYY-MM", paid or not. Money others owe the user is not one of them. */
+fun AppState.dueIn(month: String): Long =
+    (bills + debts.filter { it.owed }.mapNotNull { it.asBill() }).filter { it.isDueIn(month) }.sumOf { it.amount }
+
 /** A record needs the money to be there, as any expense does. */
 private fun shortOf(state: AppState, record: Entry): String? {
     val wallet = state.wallets.firstOrNull { it.id == record.walletId } ?: return null

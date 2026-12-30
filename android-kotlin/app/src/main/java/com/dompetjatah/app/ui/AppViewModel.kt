@@ -1583,6 +1583,7 @@ class AppViewModel(
     fun reportRangeKeys(ui: UiState = _ui.value): Pair<String, String> = when (ui.reportRange) {
         "today" -> Dates.key(Dates.now()) to Dates.key(Dates.now())
         "month" -> "${Dates.key(Dates.now()).take(7)}-01" to Dates.key(Dates.now())
+        "year" -> "${Dates.key(Dates.now()).take(4)}-01-01" to Dates.key(Dates.now())
         else -> (ui.reportFrom.ifEmpty { "${Dates.key(Dates.now()).take(7)}-01" }) to
             (ui.reportTo.ifEmpty { Dates.key(Dates.now()) })
     }

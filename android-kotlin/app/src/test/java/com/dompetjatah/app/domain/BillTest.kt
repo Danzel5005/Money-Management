@@ -32,6 +32,21 @@ class BillTest {
     }
 
     @Test
+    fun `the month total counts what is due that month, paid or not, but not receivables`() {
+        fun debt(id: String, owed: Boolean) =
+            Debt(id = id, name = id, owed = owed, amount = 600_000, date = "2026-10-01", dueDate = "2026-11-30", times = 3)
+        val state = AppState(
+            bills = listOf(bill("2026-12-31", paid = listOf("2027-02")), bill("2026-12-10", monthly = false, name = "Pajak")),
+            debts = listOf(debt("utang", owed = true), debt("piutang", owed = false)),
+        )
+        assertEquals(0L, state.dueIn("2026-10"))
+        assertEquals(200_000L, state.dueIn("2026-11"))
+        assertEquals(900_000L, state.dueIn("2026-12"))
+        assertEquals(550_000L, state.dueIn("2027-01"))
+        assertEquals(350_000L, state.dueIn("2027-02"))
+    }
+
+    @Test
     fun `a bill due once has one date`() {
         val bill = bill("2026-12-10", monthly = false)
         assertTrue(bill.isDueOn("2026-12-10"))

@@ -34,6 +34,7 @@ import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
 import com.dompetjatah.app.Language
 import com.dompetjatah.app.domain.addedAllowance
+import com.dompetjatah.app.domain.dueIn
 import com.dompetjatah.app.domain.dues
 import com.dompetjatah.app.domain.freeBalance
 import com.dompetjatah.app.domain.setAside
@@ -154,6 +155,7 @@ fun CalendarScreen(
 
     val selectedExpenses = (byDate[selectedKey] ?: emptyList()).sortedByDescending { it.timestamp ?: it.date }
     val dues = remember(state.bills, state.debts, Language.english) { state.dues }
+    val monthDue = remember(state.bills, state.debts, shown) { state.dueIn(Dates.key(year, month + 1, 1).take(7)) }
     val selectedBills = dues.filter { it.isDueOn(selectedKey) }
     val selectedCalendar = Dates.parseKey(selectedKey)
 
@@ -222,6 +224,25 @@ fun CalendarScreen(
                                 onClick = { onSelectDate(key) },
                                 modifier = cellModifier,
                             )
+                        }
+                        if (monthDue > 0) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = Spacing.s2, vertical = Spacing.s2),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                            ) {
+                                Text(
+                                    t("Total tagihan dan cicilan"),
+                                    modifier = Modifier.weight(1f),
+                                    style = AppTheme.typography.foot,
+                                    color = colors.text3,
+                                )
+                                Text(
+                                    Money.rupiah(monthDue),
+                                    style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.ink,
+                                )
+                            }
                         }
                         Spacer(Modifier.height(Spacing.s2))
                         FlowRow(

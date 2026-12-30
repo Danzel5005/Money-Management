@@ -37,6 +37,9 @@ data class Bill(
 
     fun isDueOn(day: String): Boolean = due(indexOf(day)) == day
 
+    /** [month] is "YYYY-MM". */
+    fun isDueIn(month: String): Boolean = due(indexOf("$month-01")) != null
+
     fun isPaid(due: String): Boolean = due.take(7) in paid
 
     /** The oldest unpaid due date, or null once everything is paid. */

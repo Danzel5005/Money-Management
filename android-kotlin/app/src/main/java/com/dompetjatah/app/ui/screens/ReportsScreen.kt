@@ -506,6 +506,7 @@ private fun ExportCard(
             options = listOf(
                 SelectOption("today", t("Hari ini")),
                 SelectOption("month", t("Bulan ini")),
+                SelectOption("year", t("Tahun ini")),
                 SelectOption("custom", t("Tanggal khusus")),
             ),
             onSelect = onSetRange,

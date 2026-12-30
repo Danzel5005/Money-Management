@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -99,6 +100,9 @@ val LocalSheetVisible = compositionLocalOf { true }
 
 /** True while rendering inside a sheet, where a nested glass effect would be glass-on-glass. */
 val LocalInsideSheet = compositionLocalOf { false }
+
+/** A little below the middle, closer to the thumb. */
+private val LOW_CENTER = BiasAlignment(0f, 0.4f)
 
 private val DISMISS_DISTANCE = 120.dp
 /** dp/s; converted to px/s so a flick threshold feels the same at any density. */
@@ -196,7 +200,11 @@ fun SheetScaffold(
                         else -> Modifier
                     },
                 ),
-            contentAlignment = if (centered) Alignment.Center else Alignment.BottomCenter,
+            contentAlignment = when {
+                landscape || side != null -> Alignment.Center
+                centered -> LOW_CENTER
+                else -> Alignment.BottomCenter
+            },
         ) {
             val maxSheetHeight = if (centered) maxHeight - Spacing.s4 else maxHeight * 0.92f
             val hostHeight = constraints.maxHeight

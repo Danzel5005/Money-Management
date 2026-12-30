@@ -702,6 +702,7 @@ internal val ENGLISH = mapOf(
     "Periode saldo bertahan" to "Balance still lasts",
     "Tagihan" to "Bill",
     "Tagihan lunas" to "Paid bill",
+    "Total tagihan dan cicilan" to "Total bills and instalments",
     "Total pengeluaran" to "Total expenses",
     "Belum ada catatan" to "No records yet",
     "Tidak ada pengeluaran di tanggal ini." to "No expenses on this date.",
