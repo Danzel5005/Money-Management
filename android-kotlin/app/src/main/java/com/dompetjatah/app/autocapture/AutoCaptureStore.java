@@ -225,6 +225,17 @@ public class AutoCaptureStore {
         return entries;
     }
 
+    /** Every shop named by spending the user accepted. */
+    public List<String> acceptedMerchants() {
+        List<String> names = new ArrayList<>();
+        try (Cursor cursor = helper.getReadableDatabase().query(true, AutoCaptureDb.TABLE_PENDING,
+                new String[]{"merchant"}, "status = ? AND type = 'expense' AND merchant IS NOT NULL",
+                new String[]{AutoCaptureDb.STATUS_ACCEPTED}, null, null, null, null)) {
+            while (cursor.moveToNext()) names.add(cursor.getString(0));
+        }
+        return names;
+    }
+
     public PendingTransaction byId(String id) {
         try (Cursor cursor = helper.getReadableDatabase().query(
                 AutoCaptureDb.TABLE_PENDING, null, "id = ?", new String[]{id},

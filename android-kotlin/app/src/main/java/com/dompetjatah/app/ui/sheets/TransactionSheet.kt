@@ -32,6 +32,8 @@ import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
 import com.dompetjatah.app.domain.getWalletBalance
+import com.dompetjatah.app.domain.itemKey
+import com.dompetjatah.app.domain.itemsIn
 import com.dompetjatah.app.domain.savingsUsed
 import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
@@ -165,6 +167,7 @@ fun TransactionEntrySheet(
     ui: UiState,
     sheet: Sheet.TransactionEntry,
     onDismiss: () -> Unit,
+    onIgnoreItem: (key: String, on: Boolean) -> Unit,
     onSubmit: (amount: Long, walletId: String, category: String, note: String, date: String?, profileId: Int) -> String?,
     onDelete: (String) -> Unit,
     /** Another profile's records, or null when they may not be shown. */
@@ -286,10 +289,22 @@ fun TransactionEntrySheet(
         AppTextField(
             value = note,
             onValueChange = { note = it },
-            placeholder = t("Contoh: makan siang"),
-            maxLength = 80,
+            placeholder = if (entryType == TYPE_EXPENSE) t("Contoh: kopi 18rb, roti 12rb") else t("Contoh: gaji bulan ini"),
+            maxLength = NOTE_LENGTH,
             label = t("Catatan, opsional"),
         )
+        // Bills and corrections have a name, not a list of items; another profile has its own names.
+        if (entryType == TYPE_EXPENSE && sheet.bill == null && editing?.kind == null && editing?.linkedTransferId == null && profileId == ui.profileId) {
+            val index = rememberItems(ui)
+            // The shop is only remembered once the capture is saved.
+            val rules = state.items.let { if (sheet.captureId == null) it else it.copy(stores = it.stores + itemKey(sheet.prefillNote.orEmpty())) }
+            ItemSuggestions(note, index, NOTE_LENGTH) { note = it }
+            NoteItems(
+                remember(note, parsedAmount, rules, index) { itemsIn(note, parsedAmount, rules, index.known) },
+                parsedAmount,
+                onIgnoreItem,
+            )
+        }
         Spacer(Modifier.height(Spacing.s2))
         FormError(error.ifEmpty { if (exceeds) exceedsMessage(available, wallet?.name ?: t("Dompet")) else "" })
         Spacer(Modifier.height(Spacing.s3))
@@ -316,6 +331,9 @@ fun TransactionEntrySheet(
         }
     }
 }
+
+/** Room for a short shopping list. */
+private const val NOTE_LENGTH = 160
 
 private fun exceedsMessage(available: Long, walletName: String): String =
     t("Nominal melebihi saldo tersedia {0} di {1}. ", Money.rupiah(available), walletName) +

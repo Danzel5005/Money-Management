@@ -15,6 +15,8 @@ import com.dompetjatah.app.domain.removePayment
 import com.dompetjatah.app.domain.saveDebt
 import com.dompetjatah.app.domain.trashDebt
 import com.dompetjatah.app.domain.Greeting
+import com.dompetjatah.app.domain.ItemRules
+import com.dompetjatah.app.domain.itemKey
 import com.dompetjatah.app.domain.Goal
 import com.dompetjatah.app.domain.Leftover
 import com.dompetjatah.app.domain.LoadResult
@@ -276,7 +278,14 @@ class DocumentRepository(private val store: DocumentStore) {
 
     // Transactions
 
-    fun addExpense(entry: Entry): Boolean = mutate { state -> state.copy(expenses = state.expenses + entry) }
+    /** [store] is the shop a notification named, so its name is never counted as an item. */
+    fun addExpense(entry: Entry, store: String? = null): Boolean = mutate { state ->
+        val key = itemKey(store.orEmpty())
+        state.copy(
+            expenses = state.expenses + entry,
+            items = if (key.isEmpty()) state.items else state.items.copy(stores = state.items.stores + key),
+        )
+    }
 
     fun updateExpense(entry: Entry): Boolean = mutate { state ->
         state.copy(expenses = state.expenses.map { if (it.id == entry.id) entry else it })
@@ -446,6 +455,14 @@ class DocumentRepository(private val store: DocumentStore) {
 
     fun setGreeting(header: String, footer: String): Boolean = mutate { state ->
         state.copy(greeting = Greeting(header = header, footer = footer))
+    }
+
+    fun setItemRules(change: (ItemRules) -> ItemRules): Boolean = mutate { state -> state.copy(items = change(state.items)) }
+
+    /** Shops of the captures accepted before items were tracked; writes only when one is new. */
+    fun addStores(names: List<String>): Boolean = mutate { state ->
+        val stores = state.items.stores + names.map(::itemKey).filter { it.isNotEmpty() }
+        if (stores.size == state.items.stores.size) null else state.copy(items = state.items.copy(stores = stores))
     }
 
     fun setNotifications(settings: NotificationSettings): Boolean = mutate { state ->

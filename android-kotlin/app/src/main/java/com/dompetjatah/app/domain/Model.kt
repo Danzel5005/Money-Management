@@ -284,6 +284,7 @@ data class AppState(
     val trash: List<TrashItem> = emptyList(),
     val goals: List<Goal> = emptyList(),
     val debts: List<Debt> = emptyList(),
+    val items: ItemRules = ItemRules(),
     val categories: Categories = Categories(),
     val notifications: NotificationSettings = NotificationSettings(),
     val greeting: Greeting = Greeting(),
@@ -304,6 +305,7 @@ data class AppState(
         json.put("trash", JSONArray(trash.map { it.toJson() }))
         json.put("goals", JSONArray(goals.map { it.toJson() }))
         json.put("debts", JSONArray(debts.map { it.toJson() }))
+        if (!items.isEmpty) json.put("items", items.toJson())
         json.put("categories", categories.toJson())
         json.put("notifications", notifications.toJson())
         json.put("greeting", greeting.toJson())
@@ -316,7 +318,7 @@ data class AppState(
 
     companion object {
         private val KNOWN = setOf(
-            "wallets", "expenses", "bills", "trash", "goals", "debts", "categories", "notifications", "greeting",
+            "wallets", "expenses", "bills", "trash", "goals", "debts", "items", "categories", "notifications", "greeting",
             "homeWalletId", "reportWalletId", "sidebarCollapsed", "selectedDate",
         )
 
@@ -328,6 +330,7 @@ data class AppState(
             trash = TrashItem.listFrom(json),
             goals = Goal.listFrom(json),
             debts = Debt.listFrom(json),
+            items = ItemRules.from(json),
             categories = json.optJSONObject("categories")?.let { Categories.fromJson(it) } ?: Categories(),
             notifications = json.optJSONObject("notifications")?.let { NotificationSettings.fromJson(it) }
                 ?: NotificationSettings(),

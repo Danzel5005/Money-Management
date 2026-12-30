@@ -34,6 +34,7 @@ reads and what makes "read failed" distinguishable from "fresh install".
   "trash": [ TrashItem ],      // 2.3.0 and later; absent means empty
   "goals": [ Goal ],           // 2.3.0 and later; absent means empty
   "debts": [ Debt ],           // 2.3.0 and later; absent means empty
+  "items": Items,              // 2.4.0 and later; absent until something is decided
   "categories": { "expense": [String], "income": [String], "specialExpense": [String] },
   "notifications": { "enabled": Boolean, "times": ["HH:mm"] },
   "greeting": { "header": String, "footer": String },
@@ -151,6 +152,18 @@ An entry with the same `id` as the debt, or as a payment, moves the wallet's bal
 none when no wallet was chosen or the wallet was deleted. A deleted debt is kept whole in the
 `debt` field of its trash item.
 
+### Items
+
+2.4.0 and later, in the root object `items`. Older versions keep it untouched. The items themselves
+are never stored: they are read from the notes each time. Only decisions about names are, and every
+name is lower case with single spaces.
+
+| Field | Type | Rule |
+|---|---|---|
+| `ignored` | [String] | Names that are not items. |
+| `merged` | { String: String } | A name and the one it counts as. Never a chain. |
+| `stores` | [String] | Shop names from notifications. A note that is only this is not an item. |
+
 ### Categories
 
 `expense` and `income` keep their order; the chip row renders that order.
@@ -220,6 +233,7 @@ raw bytes are never overwritten by the failure path.
   "trash": [ … ],
   "goals": [ … ],
   "debts": [ … ],
+  "items": { … },
   "categories": { … },
   "notifications": { … },
   "greeting": { … },

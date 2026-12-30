@@ -82,6 +82,10 @@ sealed class Sheet {
     data class DebtDetail(val id: String) : Sheet()
     data class DebtForm(val editingId: String? = null) : Sheet()
     data class DebtPay(val id: String) : Sheet()
+
+    /** Everything bought, read from the notes. */
+    data object Items : Sheet()
+    data class ItemDetail(val key: String) : Sheet()
     data object Goals : Sheet()
     data class GoalDetail(val id: String) : Sheet()
     data class GoalForm(val editingId: String? = null) : Sheet()
@@ -143,6 +147,7 @@ sealed class ConfirmAction {
     data class DeleteCategory(val type: String, val name: String) : ConfirmAction()
     data object DeletePendingCaptures : ConfirmAction()
     data class RestoreBackup(val raw: String) : ConfirmAction()
+    data object JoinBeta : ConfirmAction()
     data object ExitApp : ConfirmAction()
 }
 

@@ -29,21 +29,27 @@ import com.dompetjatah.app.ui.components.Card
 import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.components.SettingsActionButton
+import com.dompetjatah.app.ui.components.SwitchRow
+import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Spacing
 import com.dompetjatah.app.update.UpdateState
 import com.dompetjatah.app.update.UpdateStatus
 import com.dompetjatah.app.update.Updater
+import com.dompetjatah.app.update.isBetaVersion
+import com.dompetjatah.app.update.versionLabel
 import java.util.Date
 
-fun updateStatusText(state: UpdateState): String = when (state.status) {
+fun updateStatusText(state: UpdateState, installed: String = BuildConfig.VERSION_NAME): String = when (state.status) {
     UpdateStatus.Idle -> t("Pembaruan diperiksa otomatis saat aplikasi dibuka.")
     UpdateStatus.Disabled -> t("Pembaruan otomatis hanya aktif di APK rilis.")
     UpdateStatus.Checking -> t("Memeriksa pembaruan…")
-    UpdateStatus.Downloading -> t("Mengunduh versi {0}: {1}%", state.version, state.percent)
-    UpdateStatus.Ready -> t("Versi {0} siap dipasang.", state.version)
-    UpdateStatus.Installing -> t("Memasang versi {0}. Aplikasi akan tertutup.", state.version)
-    UpdateStatus.UpToDate -> t("Aplikasi sudah versi terbaru.")
+    UpdateStatus.Downloading -> t("Mengunduh versi {0}: {1}%", versionLabel(state.version), state.percent)
+    UpdateStatus.Ready -> t("Versi {0} siap dipasang.", versionLabel(state.version))
+    UpdateStatus.Installing -> t("Memasang versi {0}. Aplikasi akan tertutup.", versionLabel(state.version))
+    UpdateStatus.UpToDate ->
+        if (isBetaVersion(installed) && !state.beta) t("Versi beta tetap terpasang sampai versi stabil yang lebih baru terbit.")
+        else t("Aplikasi sudah versi terbaru.")
     UpdateStatus.NotPublished -> t("Belum ada pembaruan otomatis di GitHub.")
     UpdateStatus.Error -> state.error.orEmpty()
 }
@@ -67,7 +73,7 @@ fun UpdateSection() {
     SheetSection(t("Pembaruan aplikasi")) {
         Row {
             Text(t("Versi saat ini"), Modifier.weight(1f), style = AppTheme.typography.foot, color = colors.text2)
-            Text(BuildConfig.VERSION_NAME, style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.ink)
+            Text(versionLabel(BuildConfig.VERSION_NAME), style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.ink)
         }
         Spacer(Modifier.height(Spacing.s2))
         Text(
@@ -102,6 +108,49 @@ fun UpdateSection() {
     }
 }
 
+/** The choice between stable and beta versions, and the way back for someone who left the beta. */
+@Composable
+fun BetaSection(onBeta: (Boolean) -> Unit, onOpenBackup: () -> Unit, onReleasePage: () -> Unit) {
+    val state by Updater.state.collectAsStateWithLifecycle()
+    BetaChoice(state, isBetaVersion(BuildConfig.VERSION_NAME), onBeta, onOpenBackup, onReleasePage)
+}
+
+@Composable
+internal fun BetaChoice(
+    state: UpdateState,
+    betaInstalled: Boolean,
+    onBeta: (Boolean) -> Unit,
+    onOpenBackup: () -> Unit,
+    onReleasePage: () -> Unit,
+) {
+    SheetSection(t("Versi beta")) {
+        // Android is already replacing the app; the choice waits for the new version.
+        SwitchRow(t("Ikut versi beta"), state.beta, { if (state.status != UpdateStatus.Installing) onBeta(!state.beta) })
+        SheetNote(t("Fitur baru datang lebih dulu, tetapi bisa bermasalah. Berlaku untuk semua profil."))
+        if (state.beta || !betaInstalled) return@SheetSection
+        Spacer(Modifier.height(Spacing.s4))
+        FieldLabel(t("Mau kembali ke versi stabil sekarang?"))
+        Spacer(Modifier.height(Spacing.s1))
+        SheetNote(t("Android tidak bisa turun versi, jadi aplikasinya harus dipasang ulang. Menghapus aplikasi juga menghapus catatan di HP ini, jadi ikuti urutannya."))
+        val steps = listOf(
+            t("Simpan berkas cadangan. Kalau punya beberapa profil, ulangi di tiap profil."),
+            t("Pastikan berkasnya ada di folder Download/Dompet DEN."),
+            t("Hapus aplikasi ini, lalu pasang versi stabil dari halaman rilis."),
+            t("Pulihkan dari berkas cadangan. PIN, ikon buatanmu, dan pilihan notifikasi dipantau diatur ulang sendiri."),
+        )
+        steps.forEachIndexed { index, step ->
+            Row(Modifier.padding(top = Spacing.s2), horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                Text("${index + 1}.", style = AppTheme.typography.foot.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold, color = AppTheme.colors.ink)
+                Text(step, Modifier.weight(1f), style = AppTheme.typography.foot, color = AppTheme.colors.text2)
+            }
+        }
+        Spacer(Modifier.height(Spacing.s3))
+        SettingsActionButton(t("Kelola cadangan"), onOpenBackup, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(Spacing.s2))
+        SettingsActionButton(t("Buka halaman rilis"), onReleasePage, Modifier.fillMaxWidth())
+    }
+}
+
 /** On Beranda while an update downloads and once it is ready; "Nanti" hides the ready one for that version. */
 @Composable
 fun UpdateBanner(onInstall: () -> Unit) {
@@ -120,7 +169,7 @@ fun UpdateBanner(onInstall: () -> Unit) {
     if (state.status != UpdateStatus.Ready || dismissed == state.version) return
     Card(Modifier.padding(bottom = Spacing.s4)) {
         Text(
-            t("Versi {0} siap dipasang", state.version),
+            t("Versi {0} siap dipasang", versionLabel(state.version)),
             style = AppTheme.typography.body,
             fontWeight = FontWeight.SemiBold,
             color = AppTheme.colors.ink,

@@ -67,6 +67,10 @@ Semua transaksi bisa dicari dan disaring menurut jenis, dompet, tanggal, dan kat
 diolah sendiri, ekspor laporannya ke PDF atau seluruh transaksinya ke CSV yang bisa dibuka di
 Excel dan Google Sheets.
 
+**Barang terbanyak** di Laporan menghitung barang dari catatanmu. Tulis "kopi 18rb, roti 12rb", lalu
+lihat total tiap barang, berapa kali dibeli, dan kapan terakhir dibeli. Barang tanpa harga hanya
+dihitung berapa kali dibeli. Kalau ada yang salah terbaca, coret atau gabungkan dengan barang lain.
+
 Tagihan dan cicilan ditandai di kalender pada tanggal jatuh temponya. Tambahkan lewat
 **Tambah tagihan** di halaman Kalender, untuk sekali bayar atau tiap bulan. Saat membayar,
 pengeluarannya bisa langsung dicatat. Pengingatnya datang sehari sebelum, pada harinya, dan
@@ -176,7 +180,18 @@ Beranda menampilkan kartu seperti **Versi 2.3.2 siap dipasang**.
 
 Untuk memeriksa sendiri, buka **Pengaturan > Pembaruan dan bantuan > Cek pembaruan**.
 
-Versi 2.1.0 ke bawah belum punya fitur ini. Unduh APK dari halaman rilis, buka filenya, lalu
+### Mencoba versi beta
+
+Versi beta berisi fitur baru yang masih diuji, jadi bisa bermasalah. Simpan cadangan dulu, lalu
+nyalakan **Pengaturan > Pembaruan dan bantuan > Ikut versi beta**.
+
+Kalau dimatikan lagi, versi beta tetap terpasang sampai versi stabil berikutnya terbit, karena
+Android tidak bisa turun versi. Untuk kembali saat itu juga, aplikasinya harus dihapus dan dipasang
+ulang. Langkahnya muncul di bawah tombol tadi. Simpan cadangan sebelum menghapus.
+
+### Memperbarui dari 2.1.0 ke bawah
+
+Versi 2.1.0 ke bawah belum bisa mengunduh versi baru sendiri. Unduh APK dari halaman rilis, buka filenya, lalu
 ketuk **Update**. Jangan hapus aplikasi yang lama. Catatanmu tetap ada.
 
 ### Pindah ke HP baru

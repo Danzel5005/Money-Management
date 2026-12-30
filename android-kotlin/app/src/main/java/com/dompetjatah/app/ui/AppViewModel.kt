@@ -12,6 +12,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dompetjatah.app.BuildConfig
+import com.dompetjatah.app.autocapture.AutoCaptureDb
+import com.dompetjatah.app.autocapture.AutoCaptureStore
+import com.dompetjatah.app.update.UpdateManifest
+import com.dompetjatah.app.update.Updater
 import com.dompetjatah.app.backup.Backup
 import com.dompetjatah.app.native.BugReport
 import com.dompetjatah.app.native.Downloads
@@ -28,6 +32,7 @@ import com.dompetjatah.app.domain.DEFAULT_NOTIFICATION_TIMES
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
 import com.dompetjatah.app.domain.Greeting
+import com.dompetjatah.app.domain.ItemRules
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.Normalise
 import com.dompetjatah.app.domain.NotificationSettings
@@ -44,6 +49,7 @@ import com.dompetjatah.app.domain.Goal
 import com.dompetjatah.app.domain.KIND_DEBT
 import com.dompetjatah.app.domain.debtProblem
 import com.dompetjatah.app.domain.dues
+import com.dompetjatah.app.domain.indexItems
 import com.dompetjatah.app.domain.paymentProblem
 import com.dompetjatah.app.domain.removePayment
 import com.dompetjatah.app.domain.transactionsCsv
@@ -317,6 +323,7 @@ class AppViewModel(
         }
         syncNotifications()
         refreshAutoCapture()
+        rememberStores()
         autoBackup()
         viewModelScope.launch { refreshNavIcons() }
     }
@@ -831,10 +838,13 @@ class AppViewModel(
             walletId = fresh.walletId, amount = fresh.amount, category = fresh.category, note = fresh.note,
             date = date, timestamp = if (date == previous.date) previous.timestamp else fresh.timestamp,
         ) ?: fresh
+        // The shop a notification named is not something that was bought.
+        val store = input.captureId?.takeIf { input.entryType == TYPE_EXPENSE }
+            ?.let { id -> _ui.value.autoCapture.transactions.firstOrNull { it.id == id }?.merchant }
         val written = when {
             previous != null -> repository.updateExpense(entry)
             input.bill != null -> repository.setBillPaid(input.bill.id, input.bill.due, true, payment = entry)
-            else -> target.addExpense(entry)
+            else -> target.addExpense(entry, store)
         }
         if (!written) {
             toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
@@ -1003,8 +1013,10 @@ class AppViewModel(
             is ConfirmAction.DeletePendingCaptures -> deleteAllPendingCaptures()
             is ConfirmAction.RestoreBackup -> {
                 restoreBackup(action.raw)
+                rememberStores()
                 viewModelScope.launch { refreshNavIcons() }
             }
+            is ConfirmAction.JoinBeta -> Updater.setBeta(own, true)
             is ConfirmAction.ExitApp -> _ui.update { it.copy(exitRequested = true) }
         }
         _ui.update { it.withTopClosed() }
@@ -1126,6 +1138,56 @@ class AppViewModel(
         _ui.update { it.copy(state = repository.current()) }
         toast(if (editingName == null) t("Kategori ditambahkan.") else t("Kategori diperbarui."))
         return null
+    }
+
+    // Items
+
+    /** Says that a name is not an item, or takes that back. */
+    fun ignoreItem(key: String, on: Boolean) = changeItems { it.ignore(key, on) }
+
+    fun mergeItem(from: String, into: String) = changeItems { it.merge(from, into) }
+
+    fun splitItem(key: String) = changeItems { it.split(key) }
+
+    private fun changeItems(change: (ItemRules) -> ItemRules) {
+        if (!repository.setItemRules(change)) toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
+        publishState()
+    }
+
+    /** Captures accepted before items were tracked, or a restored backup without them. */
+    private fun rememberStores() {
+        viewModelScope.launch {
+            val names = withContext(Dispatchers.IO) {
+                runCatching { AutoCaptureStore(AutoCaptureDb(own)).acceptedMerchants() }.getOrDefault(emptyList())
+            }
+            repository.addStores(names)
+            publishState()
+            // The first reading of a long history is slow; done here, no screen waits for it.
+            val state = repository.current()
+            withContext(Dispatchers.Default) { indexItems(state.expenses, state.items) }
+        }
+    }
+
+    // Beta
+
+    fun chooseBeta(on: Boolean) {
+        if (!on) return Updater.setBeta(own, false)
+        confirm(
+            title = t("Ikut versi beta?"),
+            message = t("Kamu mendapat fitur baru lebih dulu, tetapi versinya belum teruji penuh. Simpan cadangan sebelum memasangnya.") + "\n\n" +
+                t("Kamu bisa berhenti kapan saja. Android tidak bisa turun versi, jadi versi beta tetap terpasang sampai versi stabil yang lebih baru terbit."),
+            confirmLabel = t("Ikut versi beta"),
+            danger = false,
+            action = ConfirmAction.JoinBeta,
+            onTop = true,
+        )
+    }
+
+    /** For going back to the stable version by hand. */
+    fun openReleasePage() {
+        val open = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("${UpdateManifest.REPOSITORY}/releases/latest"))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { own.startActivity(open) }.onFailure { toast(t("Tidak ada peramban di HP ini.")) }
     }
 
     // Greeting

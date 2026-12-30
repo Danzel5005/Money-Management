@@ -1,5 +1,7 @@
 package com.dompetjatah.app.backup
 
+import com.dompetjatah.app.domain.ItemRules
+import com.dompetjatah.app.domain.Normalise
 import com.dompetjatah.app.domain.AppState
 import com.dompetjatah.app.domain.Categories
 import com.dompetjatah.app.domain.DEFAULT_CATEGORIES
@@ -172,6 +174,16 @@ class BackupTest {
         assertEquals(2_500L, transfer.optLong("fee"))
         assertEquals("bank", transfer.optString("fromWalletId"))
         assertEquals("cash", transfer.optString("toWalletId"))
+    }
+
+    @Test
+    fun `what was decided about items survives a backup and the saved document`() {
+        val rules = ItemRules(ignored = setOf("bayar budi"), merged = mapOf("kpoi" to "kopi"), stores = setOf("indomaret"))
+        val state = sampleState().copy(items = rules)
+        val parsed = Backup.parse(Backup.serialize(state)) as Backup.ParseResult.Ok
+        assertEquals(rules, Backup.restoredState(parsed.document).items)
+        assertEquals(rules, Normalise.normaliseState(state.toJson()).items)
+        assertFalse("items" in parsed.document.extra)
     }
 
     @Test

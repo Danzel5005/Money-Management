@@ -31,7 +31,7 @@ object Profiles {
     private const val KEY_ACTIVE = "active"
 
     /** The app's own context, never a profile's. */
-    private fun app(context: Context): Context =
+    internal fun app(context: Context): Context =
         context.applicationContext.let { if (it is ProfileContext) it.baseContext else it }
 
     private fun prefs(context: Context) = app(context).getSharedPreferences(PREFS, Context.MODE_PRIVATE)

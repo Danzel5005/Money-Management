@@ -1,6 +1,7 @@
 name: Release
 
 # Push tag v* (mis. v2.2.0) → tes, build, unggah ke draft, lalu terbitkan.
+# Tag beta (mis. v2.5.0-beta.1) terbit sebagai prerelease dan hanya sampai ke jalur beta.
 # Draft tidak terlihat oleh aplikasi, jadi rilis yang gagal di tengah jalan tidak
 # pernah sampai ke pengguna. Panduan: UPDATER.md
 on:
@@ -11,7 +12,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  # Satu antrean: dua rilis bersamaan bisa memakai versionCode yang sama.
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -73,15 +75,28 @@ jobs:
 
       - name: versionCode harus naik
         run: |
-          URL="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
-          STATUS="$(curl -sSL --retry 3 -o "$RUNNER_TEMP/previous.json" -w '%{http_code}' "$URL")"
-          # 404: rilis terakhir (2.1.0) belum punya latest.json.
-          if [ "$STATUS" = 404 ]; then exit 0; fi
-          [ "$STATUS" = 200 ] || { echo "::error::latest.json rilis lama tidak terbaca (HTTP $STATUS)."; exit 1; }
-          OLD="$(jq -e .versionCode "$RUNNER_TEMP/previous.json")"
           NEW="$(jq -e .versionCode "$RUNNER_TEMP/latest.json")"
-          [ "$NEW" -gt "$OLD" ] || {
-            echo "::error::versionCode $NEW harus lebih besar dari $OLD, kalau tidak aplikasi mengabaikan rilis ini."; exit 1; }
+          # Kedua jalur, karena HP bisa pindah dari beta ke stabil dan sebaliknya.
+          for CHANNEL in latest/download download/jalur-beta; do
+            URL="https://github.com/$GITHUB_REPOSITORY/releases/$CHANNEL/latest.json"
+            STATUS="$(curl -sSL --retry 3 -o "$RUNNER_TEMP/previous.json" -w '%{http_code}' "$URL")"
+            # 404: belum pernah ada beta.
+            if [ "$STATUS" = 404 ]; then continue; fi
+            [ "$STATUS" = 200 ] || { echo "::error::$URL tidak terbaca (HTTP $STATUS)."; exit 1; }
+            OLD="$(jq -e .versionCode "$RUNNER_TEMP/previous.json")"
+            [ "$NEW" -gt "$OLD" ] || {
+              echo "::error::versionCode $NEW harus lebih besar dari $OLD ($CHANNEL), kalau tidak aplikasi mengabaikan rilis ini."; exit 1; }
+          done
+
+      # GitHub tidak punya alamat tetap untuk prerelease terbaru, jadi latest.json beta
+      # disalin ke satu rilis bertag tetap. Dibuat sebelum terbit: kalau gagal, belum ada
+      # yang sampai ke pengguna dan workflow masih bisa diulang.
+      - name: Siapkan rilis jalur-beta
+        if: contains(github.ref_name, '-beta.')
+        run: |
+          gh release view jalur-beta >/dev/null 2>&1 ||
+            gh release create jalur-beta --prerelease --latest=false --title "Jalur beta" \
+              --notes "Dibaca aplikasi untuk mencari versi beta terbaru. Jangan dihapus. APK-nya ada di rilis beta masing-masing."
 
       - name: Unggah ke draft, terbitkan setelah lengkap
         run: |
@@ -94,4 +109,12 @@ jobs:
           for FILE in "Dompet-DEN-$VERSION.apk" latest.json; do
             grep -Fxq "$FILE" <<< "$ASSETS" || { echo "::error::Berkas $FILE tidak ada di rilis."; exit 1; }
           done
-          gh release edit "$TAG" --draft=false --latest
+          case "$TAG" in
+            *-beta.*) gh release edit "$TAG" --draft=false --prerelease --latest=false ;;
+            *) gh release edit "$TAG" --draft=false --latest ;;
+          esac
+
+      # Terakhir, supaya APK-nya pasti sudah bisa diunduh.
+      - name: Arahkan jalur beta ke versi ini
+        if: contains(github.ref_name, '-beta.')
+        run: gh release upload jalur-beta --clobber "$RUNNER_TEMP/latest.json"

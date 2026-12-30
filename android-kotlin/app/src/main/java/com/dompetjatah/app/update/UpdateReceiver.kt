@@ -69,7 +69,7 @@ class UpdateReceiver : BroadcastReceiver() {
         manager.notify(
             NOTIFICATION,
             builder.setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(t("Dompet DEN sudah versi {0}", BuildConfig.VERSION_NAME))
+                .setContentTitle(t("Dompet DEN sudah versi {0}", versionLabel(BuildConfig.VERSION_NAME)))
                 .setContentText(t("Ketuk untuk membuka."))
                 .setContentIntent(open)
                 .setAutoCancel(true)

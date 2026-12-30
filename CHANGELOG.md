@@ -4,8 +4,22 @@ Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
 ## Belum dirilis
 
+### Baru
+
+- **Barang terbanyak** di Laporan. Aplikasi membaca barang dari catatan pengeluaran, misalnya
+  "kopi 18rb, roti 12rb" atau "2 kopi, telur 1kg", termasuk catatan lama. Buka **Lihat semua
+  barang** untuk melihat total, berapa kali dibeli, dan kapan terakhir dibeli.
+- Saat menulis catatan, nama barang yang pernah dicatat muncul sebagai saran. Barang yang terbaca
+  tampil di bawah catatan. Ketuk yang bukan barang untuk mencoretnya, dan aplikasi mengingatnya.
+- Nama yang berbeda untuk barang yang sama bisa digabung, misalnya "telur" dan "telur ayam".
+- Barang tanpa harga tetap dihitung berapa kali dibeli, tetapi tidak masuk total belanja.
+- **Ikut versi beta** di **Pengaturan > Pembaruan dan bantuan**, untuk mencoba fitur baru lebih
+  dulu. Mati sampai kamu menyalakannya. Kalau dimatikan lagi, versi beta tetap terpasang sampai
+  versi stabil berikutnya terbit.
+
 ### Berubah
 
+- Catatan transaksi bisa sampai 160 huruf, sebelumnya 80.
 - **Sisa jatah kemarin** tidak tampil kalau saldo dompet tidak cukup untuk jatah hari ini
   ditambah sisa itu. Begitu saldonya cukup, tawarannya muncul lagi.
 

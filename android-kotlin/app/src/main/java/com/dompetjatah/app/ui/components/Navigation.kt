@@ -195,9 +195,17 @@ fun AppTextField(
     val colors = AppTheme.colors
     val interaction = rememberPress()
     val focused by interaction.collectIsFocusedAsState()
+    // As in MoneyField: text set from outside, such as a chosen suggestion, leaves the caret after it.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val shown = if (field.text == value) field else TextFieldValue(value, TextRange(value.length))
     androidx.compose.foundation.text.BasicTextField(
-        value = value,
-        onValueChange = { if (it.length <= maxLength) onValueChange(it) },
+        value = shown,
+        onValueChange = {
+            if (it.text.length <= maxLength) {
+                field = it
+                if (it.text != value) onValueChange(it.text)
+            }
+        },
         singleLine = singleLine,
         textStyle = AppTheme.typography.body.copy(color = colors.ink),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.green),

@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Entry
+import com.dompetjatah.app.domain.ItemStats
 import com.dompetjatah.app.domain.Money
 import com.dompetjatah.app.domain.TYPE_EXPENSE
 import com.dompetjatah.app.domain.TYPE_INCOME
@@ -56,7 +58,10 @@ import com.dompetjatah.app.ui.components.PrimaryButton
 import com.dompetjatah.app.ui.components.SegmentedChoice
 import com.dompetjatah.app.ui.components.SelectField
 import com.dompetjatah.app.ui.components.SelectOption
+import com.dompetjatah.app.ui.components.SettingsActionButton
 import com.dompetjatah.app.ui.components.StatusBadge
+import com.dompetjatah.app.ui.sheets.ItemRow
+import com.dompetjatah.app.ui.sheets.rememberItems
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Spacing
 import java.util.Calendar
@@ -79,6 +84,8 @@ fun ReportsScreen(
     onExportCsv: () -> Unit,
     onAddTransaction: () -> Unit,
     onEditExpense: (String) -> Unit,
+    onItems: () -> Unit,
+    onItem: (String) -> Unit,
     onSetRange: (String) -> Unit,
     onFrom: (String) -> Unit,
     onTo: (String) -> Unit,
@@ -125,6 +132,9 @@ fun ReportsScreen(
     val categories = state.categories.expense.map { category ->
         category to periodExpenses.filter { it.category == category }.sumOf { it.amount }
     }.filter { it.second > 0 }.sortedByDescending { it.second }
+
+    val index = rememberItems(ui)
+    val periodItems = remember(index, ids, periodStartKey, todayKey) { index.within { it.walletId in ids && inPeriod(it) } }
 
     val chartItems: List<Pair<String, Long>> = when (ui.reportPeriod) {
         "year" -> (0..today.get(Calendar.MONTH)).map { index ->
@@ -226,6 +236,13 @@ fun ReportsScreen(
                 Spacer(Modifier.height(Spacing.s3))
 
                 CategoryCard(categories)
+                Spacer(Modifier.height(Spacing.s3))
+
+                ItemsCard(
+                    items = periodItems,
+                    onItem = onItem,
+                    onAll = onItems.takeIf { index.items.isNotEmpty() || state.items.ignored.isNotEmpty() },
+                )
                 Spacer(Modifier.height(Spacing.s3))
 
                 PerWalletCard(scopedWallets)
@@ -394,6 +411,26 @@ private fun CategoryCard(categories: List<Pair<String, Long>>) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** The items the notes of this period name; the full list has every period. */
+@Composable
+private fun ItemsCard(items: List<ItemStats>, onItem: (String) -> Unit, onAll: (() -> Unit)?) {
+    Card(contentPadding = Spacing.s4) {
+        CardTitle(t("Barang terbanyak"))
+        Spacer(Modifier.height(Spacing.s2))
+        if (items.isEmpty()) {
+            EmptyInline(AppIcon.Cart, t("Belum ada barang"), t("Tulis barangnya di catatan pengeluaran, misalnya \"kopi 18rb, roti 12rb\"."))
+        }
+        items.take(5).forEachIndexed { position, item ->
+            if (position > 0) Hairline()
+            ItemRow(item, t("{0} kali", item.count), { onItem(item.key) }, rank = position + 1)
+        }
+        if (onAll != null) {
+            Spacer(Modifier.height(Spacing.s2))
+            SettingsActionButton(t("Lihat semua barang"), onAll, Modifier.fillMaxWidth())
         }
     }
 }

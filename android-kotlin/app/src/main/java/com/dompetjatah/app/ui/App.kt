@@ -122,6 +122,8 @@ import com.dompetjatah.app.ui.sheets.DebtsSheet
 import com.dompetjatah.app.ui.sheets.GoalDetailSheet
 import com.dompetjatah.app.ui.sheets.GoalFormSheet
 import com.dompetjatah.app.ui.sheets.GoalsSheet
+import com.dompetjatah.app.ui.sheets.ItemDetailSheet
+import com.dompetjatah.app.ui.sheets.ItemsSheet
 import com.dompetjatah.app.ui.sheets.TransactionChoiceSheet
 import com.dompetjatah.app.ui.sheets.TransactionEntrySheet
 import com.dompetjatah.app.ui.sheets.ReconcileSheet
@@ -548,6 +550,8 @@ private fun PageHost(
                     onExportCsv = { saveFile(viewModel::exportCsv) },
                     onAddTransaction = { viewModel.openExpense() },
                     onEditExpense = viewModel::openEditEntry,
+                    onItems = { viewModel.openSheet(Sheet.Items) },
+                    onItem = { viewModel.openSheet(Sheet.ItemDetail(it)) },
                     onSetRange = viewModel::setReportRange,
                     onFrom = { viewModel.setReportDates(it, ui.reportTo) },
                     onTo = { viewModel.setReportDates(ui.reportFrom, it) },
@@ -845,6 +849,29 @@ private fun SheetContent(
             onDelete = { id ->
                 viewModel.confirmDelete(id)
             },
+            onIgnoreItem = viewModel::ignoreItem,
+        )
+        is Sheet.Items -> ItemsSheet(
+            ui = ui,
+            onDismiss = viewModel::closeSheet,
+            onOpen = { viewModel.openSheet(Sheet.ItemDetail(it)) },
+            onRestore = { viewModel.ignoreItem(it, false) },
+        )
+        is Sheet.ItemDetail -> ItemDetailSheet(
+            ui = ui,
+            key = sheet.key,
+            onBack = { viewModel.openSheet(Sheet.Items) },
+            onDismiss = viewModel::closeSheet,
+            onEdit = viewModel::openEditEntry,
+            onIgnore = {
+                viewModel.ignoreItem(sheet.key, true)
+                viewModel.openSheet(Sheet.Items)
+            },
+            onMerge = {
+                viewModel.mergeItem(sheet.key, it)
+                viewModel.openSheet(Sheet.ItemDetail(it))
+            },
+            onSplit = viewModel::splitItem,
         )
         is Sheet.Debts -> DebtsSheet(
             ui = ui,
@@ -975,6 +1002,8 @@ private fun SheetContent(
             onOpenBackup = { viewModel.openSheet(Sheet.Backup) },
             onOpenTrash = { viewModel.openSheet(Sheet.Trash) },
             onReportBug = { viewModel.openSheet(Sheet.BugReport) },
+            onBeta = viewModel::chooseBeta,
+            onReleasePage = viewModel::openReleasePage,
             onCalendarReminder = viewModel::createCalendarReminder,
             onOpenAutoCaptureSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
             onTheme = viewModel::setTheme,

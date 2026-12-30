@@ -78,6 +78,7 @@ import androidx.compose.ui.semantics.selected
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
+import com.dompetjatah.app.update.versionLabel
 
 /**
  * Pengaturan: a list of categories, then the settings of one.
@@ -103,6 +104,8 @@ fun SettingsSheet(
     onOpenBackup: () -> Unit,
     onOpenTrash: () -> Unit,
     onReportBug: () -> Unit,
+    onBeta: (Boolean) -> Unit,
+    onReleasePage: () -> Unit,
     onCalendarReminder: () -> Unit,
     onOpenAutoCaptureSettings: () -> Unit,
     onTheme: (String) -> Unit,
@@ -447,6 +450,7 @@ fun SettingsSheet(
             }
             SettingsCategory.About -> {
                 UpdateSection()
+                BetaSection(onBeta, onOpenBackup, onReleasePage)
 
                 SheetSection(t("Bantuan")) {
                     SettingsActionButton(t("Laporkan masalah"), onReportBug, Modifier.fillMaxWidth())
@@ -501,7 +505,7 @@ private fun SettingsCategory.summary(ui: UiState): String = when (this) {
     SettingsCategory.Widget -> t("Isi dan latar widget")
     SettingsCategory.Security -> if (ui.lock.enabled) t("PIN menyala") else t("PIN mati")
     SettingsCategory.Data -> t("Cadangan dan tempat sampah")
-    SettingsCategory.About -> t("Versi {0}", BuildConfig.VERSION_NAME)
+    SettingsCategory.About -> t("Versi {0}", versionLabel(BuildConfig.VERSION_NAME))
 }
 
 /** Preview, then "Pilih gambar" and "Reset"; the colour choice only once there is a picture. */

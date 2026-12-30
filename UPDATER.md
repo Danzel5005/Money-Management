@@ -13,6 +13,9 @@ publik, jadi HP pengguna tidak memerlukan token.
    pengguna menekan **Pasang**.
 5. Android memeriksa tanda tangan APK. APK dengan kunci lain ditolak.
 
+HP yang menyalakan **Ikut versi beta** juga membaca `latest.json` beta, lalu mengambil versi yang
+lebih tinggi dari keduanya. Lihat [Versi beta](#versi-beta).
+
 Status dan tombol **Cek pembaruan** ada di **Pengaturan > Pembaruan dan bantuan**. APK debug tidak
 memeriksa pembaruan.
 
@@ -38,7 +41,8 @@ tidak ada versi baru yang bisa dipasang di atas aplikasi yang sudah terpasang.
 3. Periksa daftar berkas yang tampil, lalu ketik nomor versi sekali lagi untuk merilis.
 
 Skrip menaikkan `versionName` dan `versionCode`, menjalankan tes, meng-commit perubahan pada
-berkas yang sudah dikenal Git, lalu mengirim `main` dan tag ke GitHub. Skrip ini perlu Node.js.
+berkas yang sudah dikenal Git, lalu mengirim branch dan tag ke GitHub. Skrip ini perlu Node.js 18
+ke atas.
 
 ### Cara manual
 
@@ -57,6 +61,32 @@ Workflow memeriksa tag, tes, tanda tangan, dan `versionCode`, lalu mengunggah AP
 `latest.json` ke draft. Setelah keduanya lengkap, rilis **langsung terbit** dan ditawarkan ke
 semua HP. Coba dulu APK-nya di HP sendiri sebelum membuat tag. Jangan membuat rilis manual di
 GitHub: tanpa `latest.json`, pengecekan pembaruan di semua HP gagal.
+
+### Versi beta
+
+Branch menentukan jalurnya: `main` untuk stabil, `beta` untuk beta. Versi beta bernama
+`2.5.0-beta.1`, `2.5.0-beta.2`, dan seterusnya, lalu berakhir sebagai `2.5.0`.
+
+1. Buat branch dari `main`: `git switch -c beta`. Kalau sudah ada, `git switch beta`, lalu
+   `git merge main`.
+2. Tambahkan bagian `## 2.5.0-beta.1 (tanggal)` di `CHANGELOG.md`, lalu jalankan `rilis.bat`.
+   Skrip mengenali branch `beta` dan menawarkan nomor beta berikutnya.
+3. Setelah fiturnya siap, gabungkan ke `main` (`git switch main`, `git merge beta`), tulis bagian
+   `## 2.5.0 (tanggal)`, lalu jalankan `rilis.bat`. HP yang ikut beta juga pindah ke versi ini.
+
+Perbaikan stabil seperti 2.4.1 boleh terbit selama beta 2.5.0 berjalan. HP yang masih ikut beta
+tidak ditawari versi itu supaya fitur betanya tidak hilang, jadi masukkan perbaikannya ke beta juga.
+
+Beta terbit sebagai prerelease, sehingga tidak pernah menjadi rilis "latest" dan tidak sampai ke HP
+lain. GitHub tidak punya alamat tetap untuk prerelease terbaru, jadi workflow menyalin `latest.json`
+ke rilis bertag **`jalur-beta`**. Rilis itu dibuat otomatis pada beta pertama. Jangan dihapus.
+
+`versionCode` harus lebih tinggi dari rilis stabil **dan** beta terakhir. `rilis.bat` mengurusnya.
+Kalau menaikkannya manual, periksa kedua `latest.json`.
+
+Kalau hanya langkah **Arahkan jalur beta** yang gagal, APK-nya sudah terbit tetapi belum ditawarkan.
+Unduh `latest.json` dari rilis beta itu, lalu jalankan
+`gh release upload jalur-beta latest.json --clobber`.
 
 ### Tanpa GitHub Actions
 
@@ -78,6 +108,7 @@ karena push tag juga menjalankannya.
 - **Versi yang terbit ternyata rusak:** terbitkan versi yang lebih tinggi. Android menolak turun
   versi.
 - Jangan mengganti berkas pada rilis yang sudah terbit. SHA-256 di `latest.json` tidak cocok lagi.
+  Satu-satunya pengecualian adalah `latest.json` di `jalur-beta`.
 
 ## Yang tidak boleh diubah
 
@@ -87,6 +118,7 @@ karena push tag juga menjalankannya.
 | Kunci tanda tangan | SHA-256 `0b4442eb...` | Android menolak pembaruan |
 | `UpdateManifest.REPOSITORY` | repo di atas | Aplikasi berhenti menerima pembaruan |
 | Nama APK | `Dompet-DEN-<versi>.apk` | Unduhan gagal |
+| Tag `jalur-beta` | `latest.json` beta terbaru | HP yang ikut beta tidak menemukan beta baru |
 
 `UpdateManifestTest` dan workflow gagal kalau nilai ini berubah.
 

@@ -8,6 +8,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.os.SystemClock
 import com.dompetjatah.app.BuildConfig
+import com.dompetjatah.app.data.Profiles
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -32,6 +33,8 @@ data class UpdateState(
     val error: String? = null,
     /** Wall clock of the last answer from GitHub; 0 before the first one. */
     val checkedAt: Long = 0,
+    /** This phone also gets beta versions. */
+    val beta: Boolean = false,
 ) {
     val busy: Boolean
         get() = status == UpdateStatus.Checking || status == UpdateStatus.Downloading || status == UpdateStatus.Installing
@@ -63,6 +66,8 @@ object Updater {
     private const val CHECK_INTERVAL = 4 * 60 * 60 * 1000L
     private const val TIMEOUT = 20_000
     private const val MAX_MANIFEST = 16 * 1024
+    private const val PREFS = "pembaruan"
+    private const val KEY_BETA = "beta"
 
     // One thread: the steps of an update never overlap.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -81,6 +86,7 @@ object Updater {
 
     /** On every return to the app; asks GitHub at most once per [CHECK_INTERVAL]. */
     fun onAppVisible(context: Context) {
+        _state.update { it.copy(beta = betaChosen(context)) }
         UpdateReceiver.clearAnnouncement(context)
         val now = SystemClock.elapsedRealtime()
         if (lastCheck == 0L || now - lastCheck >= CHECK_INTERVAL) check(context)
@@ -89,28 +95,63 @@ object Updater {
     fun check(context: Context) {
         val before = _state.value
         if (before.busy || before.status == UpdateStatus.Ready || before.status == UpdateStatus.Disabled) return
-        lastCheck = SystemClock.elapsedRealtime()
         _state.value = before.copy(status = UpdateStatus.Checking, error = null)
-        val folder = File(context.applicationContext.cacheDir, "update")
-        scope.launch {
-            try {
-                val manifest = open(UpdateManifest.URL) { UpdateManifest.parse(readText(it)) }
-                    ?: throw IOException("latest.json is not valid")
-                _state.update { it.copy(checkedAt = System.currentTimeMillis()) }
-                if (manifest.versionCode <= BuildConfig.VERSION_CODE) {
-                    folder.deleteRecursively()
-                    _state.update { it.copy(status = UpdateStatus.UpToDate, version = null) }
-                    return@launch
-                }
-                _state.update { it.copy(status = UpdateStatus.Downloading, version = manifest.versionName, percent = 0) }
-                apk = download(manifest, folder)
-                _state.update { it.copy(status = UpdateStatus.Ready, percent = 100) }
-            } catch (error: IOException) {
-                // The next return to the app tries again.
-                lastCheck = 0L
-                _state.update { afterFailure(it, error) }
-            }
+        scope.launch { lookForUpdate(context) }
+    }
+
+    /** One choice for the whole app, not per profile. Someone who installed a beta by hand is in it already. */
+    private fun prefs(context: Context) = Profiles.app(context).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun betaChosen(context: Context) = prefs(context).getBoolean(KEY_BETA, isBetaVersion(BuildConfig.VERSION_NAME))
+
+    /** Joins or leaves the beta, then looks again: what was downloaded came from the other channel. */
+    fun setBeta(context: Context, on: Boolean) {
+        if (_state.value.status == UpdateStatus.Installing) return
+        prefs(context).edit().putBoolean(KEY_BETA, on).apply()
+        _state.update {
+            it.copy(beta = on, status = if (it.busy || it.status == UpdateStatus.Disabled) it.status else UpdateStatus.Checking, error = null)
         }
+        if (_state.value.status == UpdateStatus.Disabled) return
+        // Waits for a running check, which may still finish with the old choice.
+        scope.launch {
+            apk = null
+            _state.update { it.copy(status = UpdateStatus.Checking, version = null, error = null) }
+            lookForUpdate(context)
+        }
+    }
+
+    private fun lookForUpdate(context: Context) {
+        lastCheck = SystemClock.elapsedRealtime()
+        val folder = File(context.applicationContext.cacheDir, "update")
+        try {
+            val onBeta = betaChosen(context)
+            val stable = readManifest(UpdateManifest.URL)
+            val beta = if (onBeta) readBeta() else null
+            _state.update { it.copy(checkedAt = System.currentTimeMillis()) }
+            val manifest = pickUpdate(stable, beta, onBeta, BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME)
+            if (manifest == null) {
+                folder.deleteRecursively()
+                _state.update { it.copy(status = UpdateStatus.UpToDate, version = null) }
+                return
+            }
+            _state.update { it.copy(status = UpdateStatus.Downloading, version = manifest.versionName, percent = 0) }
+            apk = download(manifest, folder)
+            _state.update { it.copy(status = UpdateStatus.Ready, percent = 100) }
+        } catch (error: IOException) {
+            // The next return to the app tries again.
+            lastCheck = 0L
+            _state.update { afterFailure(it, error) }
+        }
+    }
+
+    private fun readManifest(url: String): UpdateManifest =
+        open(url) { UpdateManifest.parse(readText(it)) } ?: throw IOException("latest.json is not valid")
+
+    /** Null while no beta was ever released. */
+    private fun readBeta(): UpdateManifest? = try {
+        readManifest(UpdateManifest.BETA_URL)
+    } catch (error: HttpError) {
+        if (error.code == HttpURLConnection.HTTP_NOT_FOUND) null else throw error
     }
 
     /** Android asks for the install permission the first time, then may add its own checks. */

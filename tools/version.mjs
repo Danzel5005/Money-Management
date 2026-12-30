@@ -2,8 +2,23 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const gradle = new URL("../android-kotlin/app/build.gradle", import.meta.url);
-const NAME = /(versionName\s+")(\d+\.\d+\.\d+)(")/;
+const NAME = /(versionName\s+")(\d+\.\d+\.\d+(?:-beta\.\d+)?)(")/;
 const CODE = /(versionCode\s+)(\d+)/;
+
+/** Versi stabil "2.5.0" atau beta "2.5.0-beta.1". */
+export const VERSION = /^\d+\.\d+\.\d+(-beta\.\d+)?$/;
+export const isBeta = (version) => version.includes("-beta.");
+
+/** Beta dari 2.5.0 selalu di bawah 2.5.0. Sama dengan compareVersions di UpdateManifest.kt. */
+export function newer(a, b) {
+  const parts = (version) => {
+    const [core, beta] = version.split("-beta.");
+    return [...core.split(".").map(Number), beta === undefined ? Infinity : Number(beta)];
+  };
+  const [x, y] = [parts(a), parts(b)];
+  const i = x.findIndex((n, k) => n !== y[k]);
+  return i >= 0 && x[i] > y[i];
+}
 
 export function readVersion() {
   const text = readFileSync(gradle, "utf8");
