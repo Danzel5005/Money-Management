@@ -362,10 +362,18 @@ class AppViewModel(
     // Navigation
 
     fun setView(view: View) {
-        if (_ui.value.view == view) return
-        _ui.update { it.copy(view = view) }
+        if (_ui.value.view == view && _ui.value.openWallet == null) return
+        _ui.update { it.copy(view = view, openWallet = null) }
         refreshTodayIfNeeded()
     }
+
+    /** A wallet card on Beranda opens the page of that wallet. */
+    fun openWallet(id: String) {
+        _ui.update { it.copy(openWallet = id).keepWallet() }
+        refreshTodayIfNeeded()
+    }
+
+    fun closeWallet() = _ui.update { it.copy(openWallet = null) }
 
     fun setSidebarCollapsed(collapsed: Boolean) {
         repository.setSidebarCollapsed(collapsed)
@@ -571,6 +579,7 @@ class AppViewModel(
                 prefillAmount = row?.amount?.takeIf { it > 0 },
                 prefillCategory = row?.suggestedCategory,
                 prefillNote = row?.merchant,
+                prefillWalletId = _ui.value.openWallet,
                 captureId = captureId ?: row?.id,
             ),
         )
@@ -593,7 +602,7 @@ class AppViewModel(
         ),
     )
 
-    fun openIncome() = openSheet(Sheet.TransactionEntry(entryType = TYPE_INCOME))
+    fun openIncome() = openSheet(Sheet.TransactionEntry(entryType = TYPE_INCOME, prefillWalletId = _ui.value.openWallet))
 
     /** Every row on every page edits through here; a transfer has its own form. */
     fun openEditEntry(id: String) {
@@ -603,7 +612,7 @@ class AppViewModel(
         if (entry.kind == KIND_ADJUSTMENT || orphan) confirmDelete(id) else openOnTop(editSheet(entry))
     }
 
-    fun openTransfer(editingId: String? = null) = openSheet(Sheet.Transfer(editingId))
+    fun openTransfer() = openSheet(Sheet.Transfer(fromWalletId = _ui.value.openWallet))
 
     fun openSettings() {
         _ui.update { it.copy(settingsCategory = null) }
@@ -782,7 +791,7 @@ class AppViewModel(
                 budget = budgetOf(state),
                 // After the last one the first-wallet screen takes over; it leads back to Beranda.
                 view = if (state.wallets.isEmpty()) View.Home else it.view,
-            ).withTopClosed()
+            ).keepWallet().withTopClosed()
         }
         publishWidget()
         syncNotifications()
@@ -803,7 +812,7 @@ class AppViewModel(
         )
     }
 
-    /** A wallet card on Beranda opens Laporan, already narrowed to that wallet. */
+    /** From the page of a wallet to Laporan, already narrowed to that wallet. */
     fun openWalletReport(id: String) {
         setReportWallet(id)
         setView(View.Reports)
@@ -1505,6 +1514,7 @@ class AppViewModel(
             it.copy(
                 state = state,
                 epoch = it.epoch + 1,
+                openWallet = null,
                 budget = budgetOf(state),
                 selectedDate = state.selectedDate ?: Dates.key(Dates.now()),
                 sheet = null,
@@ -1742,7 +1752,7 @@ class AppViewModel(
 
     internal fun publishState() {
         val current = repository.current()
-        _ui.update { it.copy(state = current, budget = budgetOf(current)) }
+        _ui.update { it.copy(state = current, budget = budgetOf(current)).keepWallet() }
     }
 
     internal fun context(): Context = own

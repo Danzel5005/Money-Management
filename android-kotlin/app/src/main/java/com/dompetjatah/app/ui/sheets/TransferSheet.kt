@@ -102,9 +102,9 @@ fun TransferSheet(
         return
     }
 
-    var fromId by rememberSaveable(sheet) { mutableStateOf(editing?.fromWalletId ?: state.wallets.first { it.id != sheet.toWalletId }.id) }
+    var fromId by rememberSaveable(sheet) { mutableStateOf(editing?.fromWalletId ?: sheet.fromWalletId ?: state.wallets.first { it.id != sheet.toWalletId }.id) }
     var toId by rememberSaveable(sheet) {
-        mutableStateOf(editing?.toWalletId ?: sheet.toWalletId ?: state.wallets.firstOrNull { it.id != state.wallets[0].id }?.id ?: "")
+        mutableStateOf(editing?.toWalletId ?: sheet.toWalletId ?: state.wallets.first { it.id != fromId }.id)
     }
     var amount by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(editing?.amount ?: 0L)) }
     var fee by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(editing?.fee ?: 0L)) }

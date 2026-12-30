@@ -58,6 +58,8 @@ fun ExpenseRow(
     onEdit: (String) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    /** Leaves out the date and the wallet, where the list already says them. */
+    brief: Boolean = false,
 ) {
     val colors = AppTheme.colors
     val typography = AppTheme.typography
@@ -113,8 +115,8 @@ fun ExpenseRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 val meta = buildString {
-                    append(dateLabel)
-                    append(" \u00B7 Transfer")
+                    if (!brief) append("$dateLabel \u00B7 ")
+                    append("Transfer")
                     if (note != null) append(" \u00B7 $note")
                     if ((entry.fee ?: 0L) > 0) append(t(" \u00B7 Biaya {0}", Money.rupiah(entry.fee!!)))
                 }
@@ -145,14 +147,14 @@ fun ExpenseRow(
                 overflow = TextOverflow.Ellipsis,
             )
             if (stacked) amount()
-            Spacer(Modifier.size(Spacing.s1))
-            val meta = buildString {
-                append(dateLabel)
-                if (timeLabel.isNotEmpty()) append(" \u00B7 $timeLabel")
-                append(" \u00B7 ${walletLabel(entry, wallets)}")
-                if (note != null && entry.kind != KIND_ADJUSTMENT) append(" \u00B7 $note")
-            }
-            Text(meta, style = typography.foot, color = colors.text3, maxLines = META_LINES, overflow = TextOverflow.Ellipsis)
+            val meta = listOfNotNull(
+                dateLabel.takeIf { !brief },
+                timeLabel.takeIf { it.isNotEmpty() },
+                walletLabel(entry, wallets).takeIf { !brief },
+                note.takeIf { entry.kind != KIND_ADJUSTMENT },
+            ).joinToString(" \u00B7 ")
+            if (meta.isNotEmpty()) Spacer(Modifier.size(Spacing.s1))
+            if (meta.isNotEmpty()) Text(meta, style = typography.foot, color = colors.text3, maxLines = META_LINES, overflow = TextOverflow.Ellipsis)
         }
         if (!stacked) amount()
         EditAffordance(if (entry.kind != KIND_ADJUSTMENT) t("Ubah transaksi") else t("Hapus penyesuaian saldo")) { onEdit(entry.id) }

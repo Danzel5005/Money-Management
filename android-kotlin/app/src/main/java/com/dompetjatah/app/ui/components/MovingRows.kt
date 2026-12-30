@@ -214,6 +214,8 @@ fun DatedEntries(
     wallets: List<Wallet>,
     onEdit: (String) -> Unit,
     intro: Intro? = null,
+    /** All records are of one wallet, named above the list. */
+    oneWallet: Boolean = false,
 ) {
     val colors = AppTheme.colors
     val signed = type == TYPE_INCOME || type == TYPE_EXPENSE
@@ -258,7 +260,7 @@ fun DatedEntries(
                 }
                 is DatedRow.Record -> {
                     if (!row.first) Hairline(Modifier.padding(start = 48.dp))
-                    ExpenseRow(row.entry, wallets, onEdit)
+                    ExpenseRow(row.entry, wallets, onEdit, brief = oneWallet)
                 }
             }
         }

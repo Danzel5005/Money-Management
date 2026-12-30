@@ -100,7 +100,7 @@ fun RollingAmount(
         }
         snapshotFlow { covered.value }.first { !it }
         roll.started = true
-        animate(0f, 1f, animationSpec = tween(Motion.roll, easing = Motion.easeOut)) { value, _ -> roll.progress = value }
+        animate(0f, 1f, animationSpec = tween(Motion.roll, easing = Motion.sheetEasing)) { value, _ -> roll.progress = value }
     }
     Text(
         text = Money.rupiah(amount),

@@ -81,7 +81,7 @@ private val CardMaxWidth = 400.dp
 
 /**
  * "Dompet saya": the wallets as a row of cards, the current one in the middle and
- * its neighbours smaller at both sides. Tapping the middle card opens its report,
+ * its neighbours smaller at both sides. Tapping the middle card opens its own page,
  * tapping a neighbour brings it to the middle.
  */
 @Composable
@@ -152,7 +152,7 @@ fun WalletSlider(
                     logo = logos[wallet.id],
                     onLeftover = { onLeftover(wallet.id, it) },
                     minHeight = cardWidth / 1.7f,
-                    openLabel = if (page == pager.currentPage) t("Buka laporan") else t("Pilih dompet ini"),
+                    openLabel = if (page == pager.currentPage) t("Buka dompet") else t("Pilih dompet ini"),
                     onClick = {
                         when {
                             page == pager.currentPage -> onOpenWallet(wallet.id)
@@ -249,27 +249,12 @@ private fun WalletCard(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = minHeight)
-                .clearAndSetSemantics { contentDescription = walletCardLabel(wallet, display) }
+                .clearAndSetSemantics { contentDescription = walletLabel(wallet, display, totals = true) }
                 .padding(Spacing.s4),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(Modifier.fillMaxWidth()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-                ) {
-                    WalletLogo(wallet.wallet.icon, logo)
-                    Text(
-                        text = wallet.name,
-                        modifier = Modifier.weight(1f),
-                        style = AppTheme.typography.sub,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    StatusBadgeOnCard(display.status)
-                }
+                CardName(wallet, logo, display.status)
                 Spacer(Modifier.height(Spacing.s1))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RollingAmount(
@@ -302,6 +287,58 @@ private fun WalletCard(
         }
         if (offer != null) LeftoverStrip(offer, ask = wallet.wallet.leftoverMode == null, onLeftover)
         }
+    }
+}
+
+@Composable
+private fun CardName(wallet: WalletBudget, logo: ImageBitmap?, status: String) = Row(
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+) {
+    WalletLogo(wallet.wallet.icon, logo)
+    Text(
+        text = wallet.name,
+        modifier = Modifier.weight(1f),
+        style = AppTheme.typography.sub,
+        fontWeight = FontWeight.SemiBold,
+        color = Color.White,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    StatusBadgeOnCard(status)
+}
+
+/** The card as the head of the wallet's own page: the same face, with the balance as the main figure. */
+@Composable
+fun WalletHead(wallet: WalletBudget, logo: ImageBitmap?, modifier: Modifier = Modifier) {
+    val display = getWalletDisplay(wallet)
+    val face = walletFace(wallet.id, wallet.wallet.color)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.group))
+            .background(Brush.linearGradient(listOf(face.first, face.second)))
+            .clearAndSetSemantics {
+                contentDescription = walletLabel(wallet, display, totals = false)
+                heading()
+            }
+            .padding(Spacing.s5),
+    ) {
+        CardName(wallet, logo, display.status)
+        Spacer(Modifier.height(Spacing.s2))
+        RollingAmount(
+            amount = wallet.balance,
+            style = AppTheme.typography.large,
+            color = if (wallet.balance < 0) CardNegative else Color.White,
+            maxLines = Int.MAX_VALUE,
+        )
+        if (wallet.setAside > 0) {
+            Text(t("{0} disisihkan", Money.rupiah(wallet.setAside)), style = AppTheme.typography.foot, color = CardLabel)
+        }
+        Spacer(Modifier.height(Spacing.s4))
+        CardFigure(allowanceLabel(display), abs(display.amount), labelLines = 2)
+        Spacer(Modifier.height(Spacing.s1))
+        Text(coverage(wallet), style = AppTheme.typography.foot, color = CardLabel)
     }
 }
 
@@ -344,14 +381,14 @@ private fun CardButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CardFigure(label: String, amount: Long) {
+private fun CardFigure(label: String, amount: Long, labelLines: Int = 1) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         Text(
             label,
             modifier = Modifier.weight(1f),
             style = AppTheme.typography.foot,
             color = CardLabel,
-            maxLines = 1,
+            maxLines = labelLines,
             overflow = TextOverflow.Ellipsis,
         )
         RollingAmount(
@@ -395,7 +432,7 @@ private fun coverage(wallet: WalletBudget): String = when {
 private fun allowanceLabel(display: WalletDisplay): String =
     if (display.amount < 0) t("Keluar jatah hari ini") else t("Sisa jatah hari ini")
 
-private fun walletCardLabel(wallet: WalletBudget, display: WalletDisplay): String {
+private fun walletLabel(wallet: WalletBudget, display: WalletDisplay, totals: Boolean): String {
     val status = when (display.status) {
         STATUS_OVER -> t("Keluar jatah")
         STATUS_EMPTY -> t("Habis")
@@ -405,9 +442,8 @@ private fun walletCardLabel(wallet: WalletBudget, display: WalletDisplay): Strin
     return t("{0}, {1}, saldo {2}, ", wallet.name, status, Money.rupiah(wallet.balance)) +
         "${coverage(wallet)}, " +
         (if (wallet.setAside > 0) t("{0} disisihkan", Money.rupiah(wallet.setAside)) + ", " else "") +
-        "${allowanceLabel(display)} ${Money.rupiah(abs(display.amount))}, " +
-        t("pengeluaran {0}, ", Money.rupiah(wallet.totalSpent)) +
-        t("pemasukan {0}", Money.rupiah(wallet.totalIncome))
+        "${allowanceLabel(display)} ${Money.rupiah(abs(display.amount))}" +
+        (if (totals) ", " + t("pengeluaran {0}, ", Money.rupiah(wallet.totalSpent)) + t("pemasukan {0}", Money.rupiah(wallet.totalIncome)) else "")
 }
 
 /** Lets the slider use the page margins, so a neighbour runs off the screen edge. */
