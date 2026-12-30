@@ -2,6 +2,21 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
+## 2.5.0-beta.3 (31 Desember 2026)
+
+Versi percobaan. Berisi semua yang ada di 2.5.0-beta.2.
+
+### Baru
+
+- **Total tagihan dan cicilan** di Kalender, untuk bulan yang sedang kamu lihat. Yang sudah lunas ikut
+  dihitung, piutang tidak. Barisnya tidak tampil kalau bulan itu tidak punya tagihan.
+- **Tahun ini** di pilihan rentang **Ekspor laporan**, dari 1 Januari sampai hari ini.
+
+### Berubah
+
+- Dialog pendek, seperti konfirmasi dan menu tombol **+**, tampil sedikit lebih rendah supaya
+  tombolnya lebih dekat ke jempol.
+
 ## 2.5.0-beta.2 (30 Desember 2026)
 
 Versi percobaan. Berisi semua yang ada di 2.5.0-beta.1, ditambah perbaikan Kalender.
