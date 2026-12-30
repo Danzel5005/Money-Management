@@ -13,7 +13,7 @@ Ditulis untuk 2.3.1 dari tampilan yang sudah ada, bukan dari panduan merek terpi
 | --- | --- |
 | Hijau sebagai satu aksen | Warna "Aman". Tombol utama dan status baik memakai hijau yang sama |
 | Merah, kuning, biru | Hanya untuk status dan peringatan, selalu bersama simbol atau kata |
-| 12 warna kartu | Supaya dompet mudah dibedakan. Hanya di kartu dompet, dipilih pengguna |
+| 12 warna kartu | Supaya dompet mudah dibedakan. Hanya di kartu dompet dan kepala halaman dompet, dipilih pengguna |
 | Inter | Angkanya bisa dibuat sama lebar, jadi nominal rata saat berjajar |
 | Satu angka besar tiap layar | Pertanyaan utamanya "berapa yang masih bisa dipakai" |
 | Kartu bersudut 20dp, tombol 12dp | Kelompok dan tindakan terlihat beda tanpa garis tebal |
