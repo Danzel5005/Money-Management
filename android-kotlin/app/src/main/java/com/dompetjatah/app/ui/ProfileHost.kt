@@ -29,6 +29,11 @@ class ProfileHost(application: Application) : AndroidViewModel(application) {
     var model by mutableStateOf(start())
         private set
 
+    private var opened = false
+
+    /** True only the first time, so Beranda comes in once each time the app is opened. */
+    fun takeIntro(): Boolean = !opened.also { opened = true }
+
     private fun start(): AppViewModel {
         val own = Profiles.activeContext(getApplication())
         Language.english = AppearancePrefs(own).language == "en"

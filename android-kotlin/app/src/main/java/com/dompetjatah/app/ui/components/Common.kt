@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,7 +64,9 @@ import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Motion
 import com.dompetjatah.app.ui.theme.Radius
 import com.dompetjatah.app.ui.theme.Spacing
+import com.dompetjatah.app.ui.theme.bounceSpec
 import com.dompetjatah.app.ui.theme.motionDuration
+import com.dompetjatah.app.ui.theme.pressSpec
 
 /**
  * Shared components.
@@ -101,14 +102,14 @@ fun Card(
     )
 }
 
-/** 100ms press feedback at 0.97, the one gesture every control in the app has. */
+/** 100ms press feedback at 0.97 that springs back, the one gesture every control in the app has. */
 @Composable
 fun pressableScale(interaction: MutableInteractionSource): Float {
     val pressed = interaction.collectIsPressedAsState().value
     val reduce = LocalReduceMotion.current
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reduce) 0.97f else 1f,
-        animationSpec = tween(motionDuration(Motion.press, reduce), easing = Motion.easeOut),
+        animationSpec = pressSpec(pressed, reduce),
         label = "press",
     )
     return scale
@@ -145,7 +146,7 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Flo
     val reduce = LocalReduceMotion.current
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reduce) pressedScale else 1f,
-        animationSpec = tween(motionDuration(Motion.press, reduce), easing = Motion.easeOut),
+        animationSpec = pressSpec(pressed, reduce),
         label = "pressScale",
     )
     return this.graphicsLayer {
@@ -172,7 +173,7 @@ fun Modifier.pressClickable(
     val reduce = LocalReduceMotion.current
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled && !reduce) pressedScale else 1f,
-        animationSpec = tween(motionDuration(Motion.press, reduce), easing = Motion.easeOut),
+        animationSpec = pressSpec(pressed, reduce),
         label = "pressClickable",
     )
     val highlight by animateFloatAsState(
@@ -197,25 +198,6 @@ fun Modifier.pressClickable(
             onClick()
         }
         .background(Color.Black.copy(alpha = highlight))
-}
-
-/** Short count from the previous value to a new one, used for saldo. */
-@Composable
-fun rememberCounted(amount: Long): Long {
-    val reduce = LocalReduceMotion.current
-    var from by remember { mutableStateOf(amount) }
-    var to by remember { mutableStateOf(amount) }
-    val progress = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(amount) {
-        if (amount != to) {
-            from = (from + (to - from) * progress.value).toLong()
-            to = amount
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(motionDuration(Motion.base, reduce), easing = Motion.easeOut))
-            from = amount
-        }
-    }
-    return (from + (to - from) * progress.value).toLong()
 }
 
 /** The mark that goes with a status, so it never depends on colour alone. */
@@ -495,9 +477,9 @@ fun SettingsActionButton(
 private fun SwitchTrack(checked: Boolean) {
     val colors = AppTheme.colors
     val reduce = LocalReduceMotion.current
-    val thumbFraction by animateFloatAsState(
+    val thumb = animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = tween(motionDuration(180, reduce), easing = Motion.easeOut),
+        animationSpec = bounceSpec(reduce),
         label = "switch",
     )
     val track by androidx.compose.animation.animateColorAsState(
@@ -516,7 +498,8 @@ private fun SwitchTrack(checked: Boolean) {
     ) {
         Box(
             Modifier
-                .offset(x = 22.dp * thumbFraction)
+                // The bounce may use the padding, never more.
+                .graphicsLayer { translationX = (22.dp * thumb.value).coerceIn((-2).dp, 24.dp).toPx() }
                 .size(24.dp)
                 .clip(CircleShape)
                 .background(if (checked) colors.field else colors.muted),

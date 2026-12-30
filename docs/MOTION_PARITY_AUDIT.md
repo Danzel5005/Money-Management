@@ -65,10 +65,35 @@ Phases 0-4 completed on branch `rewrite/kotlin`:
 - **0**: undo toast wired (transfer, capture accept/ignore); in-tree bottom sheet with BackHandler and header + scroll-top drag; Inter weights via FontVariation; double-tap accept guard.
 - **1**: Motion tokens + easing + spring in `ui/theme/Motion.kt`; directional page `AnimatedContent` (26dp, alpha .35, 260ms) with per-page scroll state; calendar grid slide 28dp/240ms; select menu + chevron; switch 180ms; toast fade+slide; inbox card fade+6dp + spring swipe + haptic; skeleton pulse 1.4s; backup bar stagger 60ms; saldo count; reduce motion via animator scale.
 - **2**: `WalletStack` scroll stack (pin under top bar, scale 1.00->0.92, 12dp peek, 7% dim, max 3 layers, release after last card, graphicsLayer/draw-only reads, hidden cards not composed).
-  Replaced in December 2026 by `WalletSlider`: a horizontal card slider (centred card, neighbours at a smaller scale, dots, one card per swipe, stops at the ends, tap opens the wallet's report). The scroll-stack notes below are kept as history.
+  Replaced in December 2026 by `WalletSlider`: a horizontal card slider (centred card, neighbours at a smaller scale, dots, one card per swipe, stops at the ends, tap opens the wallet's page, see below). The scroll-stack notes below are kept as history.
 - **3**: collapsing large title into top bar; inset cards with 0.5dp hairline + soft shadow; translucent bottom bar; iOS segmented control with sliding thumb; wheel time picker with snap; destructive confirmation as action sheet; press scale/highlight instead of ripple; predictive back; edge-to-edge.
 - **4**: `haze` 1.7.1 via single `GlassSurface` (blur 26-28dp, tint, gradient hairline, 3% noise; API 31+ real blur, API 24-30 solid tint) on top bar, bottom tab bar, sheets (choice/entry/transfer/confirmation + headers), and select menu. No glass on scrolled list cards.
 
+
+## Motion words (December 2026, after 2.4.0)
+
+The app now goes past the web here. This section wins where it differs from the tables above.
+
+| Element | Before | Now |
+|---|---|---|
+| Switch and segmented thumb | 180ms tween | Spring with a small overshoot |
+| Press | 100ms down and up | 100ms down, springs back on release |
+| Saldo and wallet figures | Short count up/down | Only the digits that change roll (`Rolling.kt`). They start when the sheet starts to close. A new profile or a restored backup shows its figures at once |
+| Save an expense, income or transfer | Sheet closes, toast "tersimpan" | Data is written first, then the button turns into a tick and **Tercatat** (`SaveButton.kt`), at most 650ms, and the sheet closes. Back, drag down and a tap outside close at once. No toast that repeats the button |
+| Rows in lists | Jump to the new place | A row that goes fades out in its own place, then the rest close the gap. New rows fade in after the others have moved (`MovingRows.kt`). Above 60 rows the list changes with one fade |
+| Opening a list | Instant | Rows come in one after the other, up to the eighth: all entries, the wallet page, and Beranda once per app start |
+| Wallet card | Opens the report | Grows into the head of the wallet's page and shrinks back (`WalletGrowth.kt`). A neighbour still only moves to the centre. The report is a link on that page |
+
+- Order of Back: time picker, sheet, wallet page, tab, leave the app.
+- Tapping a tab closes the wallet page and opens that tab; the page slides out sideways.
+- Sheets, the pager and progress bars do not bounce.
+- With `animator_duration_scale=0` rows and figures change at once and the wallet page only fades (100ms).
+
+### Verified
+
+- Emulator API 30, release build, 10 wallets and 500 records: open and close the wallet page, quick actions with the right wallet, double tap on save records once, order of Back, tab change, turning the screen, deleting the open wallet, animations off. API 30 has no blur.
+- Rendered frame by frame on the JVM (Robolectric, SDK 35, debug build): card growth for the first, last and only wallet, with the leftover strip, partly under the bar, Back halfway, glass on and off; the save morph, rolling figures, filtering and deleting rows; light, dark, landscape, 320dp and the largest text.
+- Not verified: smoothness on a real phone, and TalkBack by ear.
 
 ## Verification notes (emulator API 37, SwiftShader software GL)
 

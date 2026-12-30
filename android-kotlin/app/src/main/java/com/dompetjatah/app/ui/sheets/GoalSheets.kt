@@ -81,7 +81,7 @@ fun GoalsSheet(ui: UiState, onDismiss: () -> Unit, onOpen: (String) -> Unit, onA
 
 /** Bar, amounts, and where the money is. */
 @Composable
-private fun GoalProgress(ui: UiState, goal: Goal) {
+internal fun GoalProgress(ui: UiState, goal: Goal) {
     val colors = AppTheme.colors
     val collected = goal.collected(ui.state)
     val share = (collected.toFloat() / maxOf(goal.target, 1L)).coerceIn(0f, 1f)

@@ -77,7 +77,8 @@ sealed class Sheet {
         val bill: BillDetail? = null,
     ) : Sheet()
 
-    data class Transfer(val editingId: String? = null, val toWalletId: String? = null) : Sheet()
+    /** At most one of the wallets is chosen in advance. */
+    data class Transfer(val editingId: String? = null, val toWalletId: String? = null, val fromWalletId: String? = null) : Sheet()
     data object Debts : Sheet()
     data class DebtDetail(val id: String) : Sheet()
     data class DebtForm(val editingId: String? = null) : Sheet()
@@ -155,10 +156,16 @@ sealed class ConfirmAction {
 data class UiState(
     val ready: Boolean = false,
     val state: AppState = AppState(),
+    /** Goes up when a backup replaced everything, so amounts jump instead of roll. */
+    val epoch: Int = 0,
     val budget: WalletsBudget? = null,
     val view: View = View.Home,
+    /** The wallet whose own page is open, over the page of [view]. */
+    val openWallet: String? = null,
     val sheet: Sheet? = null,
     val sheetVisible: Boolean = false,
+    /** The open form has written its record and shows "Tercatat" until it closes. */
+    val saved: Boolean = false,
     /** A modal opened from inside [sheet], drawn on top of it; closing it returns to [sheet]. */
     val overSheet: Sheet? = null,
     val overVisible: Boolean = false,
@@ -248,7 +255,12 @@ data class LockUi(
 
 /** Closes the modal on top: the stacked one if there is one, else the sheet. */
 fun UiState.withTopClosed(): UiState =
-    if (overSheet != null) copy(overSheet = null, overVisible = false) else copy(sheet = null, sheetVisible = false)
+    if (overSheet != null) copy(overSheet = null, overVisible = false, saved = false)
+    else copy(sheet = null, sheetVisible = false, saved = false)
+
+/** Closes the wallet page once its wallet is gone. */
+fun UiState.keepWallet(): UiState =
+    if (openWallet == null || state.wallets.any { it.id == openWallet }) this else copy(openWallet = null)
 
 /** Undo target attached to a toast; mirrors the web's `ui.undoAction`. */
 sealed class UndoAction {

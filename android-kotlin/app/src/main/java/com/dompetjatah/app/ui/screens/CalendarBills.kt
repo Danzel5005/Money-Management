@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.dompetjatah.app.domain.Bill
 import com.dompetjatah.app.domain.Dates
 import com.dompetjatah.app.domain.Money
+import com.dompetjatah.app.domain.byUrgency
 import com.dompetjatah.app.domain.daysUntil
 import com.dompetjatah.app.domain.dueLabel
 import com.dompetjatah.app.ui.AppIcon
@@ -47,7 +48,7 @@ fun BillsCard(bills: List<Bill>, todayKey: String, onOpen: (id: String, due: Str
             EmptyInline(AppIcon.Bell, t("Belum ada tagihan"), t("Tambahkan supaya jatuh temponya tampil di kalender dan diingatkan."))
         } else {
             Spacer(Modifier.height(Spacing.s2))
-            BillList(bills.sortedWith(compareBy({ it.nextDue() == null }, { it.shownDue() })).map { it to it.shownDue() }, todayKey, onOpen)
+            BillList(bills.byUrgency().map { it to it.shownDue() }, todayKey, onOpen)
         }
         Spacer(Modifier.height(Spacing.s2))
         OutlineButton(t("Tambah tagihan"), onAdd)

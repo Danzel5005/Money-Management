@@ -7,20 +7,20 @@ Ditulis untuk 2.3.1 dari tampilan yang sudah ada, bukan dari panduan merek terpi
 
 **Pembaca:** orang yang mencatat uang harian di HP, sering sambil berdiri dan dengan satu tangan.
 **Karakter:** tenang dan jelas. Angka berbicara, hiasan tidak.
-**Dial:** ENERGY 1 / RHYTHM 2 / MOTION 1.
+**Dial:** ENERGY 1 / RHYTHM 2 / MOTION 2.
 
 | Pilihan | Alasan |
 | --- | --- |
 | Hijau sebagai satu aksen | Warna "Aman". Tombol utama dan status baik memakai hijau yang sama |
 | Merah, kuning, biru | Hanya untuk status dan peringatan, selalu bersama simbol atau kata |
-| 12 warna kartu | Supaya dompet mudah dibedakan. Hanya di kartu dompet, dipilih pengguna |
+| 12 warna kartu | Supaya dompet mudah dibedakan. Hanya di kartu dompet dan kepala halaman dompet, dipilih pengguna |
 | Inter | Angkanya bisa dibuat sama lebar, jadi nominal rata saat berjajar |
 | Satu angka besar tiap layar | Pertanyaan utamanya "berapa yang masih bisa dipakai" |
 | Kartu bersudut 20dp, tombol 12dp | Kelompok dan tindakan terlihat beda tanpa garis tebal |
 | Barang di catatan berupa baris, bukan pil | Terbaca seperti struk dan harganya sejajar. Pil hanya untuk memilih, seperti kategori |
 | Dialog pendek di tengah, sisanya dari bawah | Satu keputusan kecil dibaca di tengah. Formulir panjang dan daftar butuh ruang dan dekat jempol |
 | Efek kaca di bilah dan jendela | Menunjukkan layar di belakangnya masih ada. Bisa dimatikan di Pengaturan |
-| Gerak singkat | Hanya menjelaskan perubahan. Berhenti kalau animasi dimatikan di HP |
+| Gerak hidup tapi singkat | Menjawab dari mana sesuatu datang, apa yang berubah, atau apakah sudah tersimpan. Hanya benda kecil seperti sakelar dan tombol yang memantul. Berhenti kalau animasi dimatikan di HP |
 
 ## Batas yang dijaga
 

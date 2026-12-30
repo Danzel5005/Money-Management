@@ -5,10 +5,13 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -17,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -38,12 +42,27 @@ object Motion {
     const val sheetOut = 220
     /** What every sheet does instead of sliding when reduce motion is on. */
     const val reducedFade = 100
+    /** One row after another when a list first appears; later rows come with the last of [staggerRows]. */
+    const val stagger = 40
+    const val staggerRows = 8
+    /** A row whose record is gone fades out, then the others close the gap in [base]. */
+    const val rowOut = 150
+    /** A balance rolling to its new value. */
+    const val roll = 350
+    /** "Simpan" becoming "Tercatat", until the sheet starts to close. */
+    const val morph = 650
 
     val easeOut = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)
 
     val sheetEasing = FastOutSlowInEasing
 
     val pageSettle = spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)
+
+    /** For small things only: a switch thumb, a chosen segment, a button let go. */
+    val bounce = spring<Float>(dampingRatio = 0.7f, stiffness = 400f)
+
+    /** A wallet card growing into the head of its page: about [slow], and never past its place. */
+    val grow = spring<Rect>(dampingRatio = 1f, stiffness = 400f)
 
     val sheetSpring = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
 }
@@ -87,3 +106,15 @@ object UnscaledMotion : MotionDurationScale {
 
 /** Duration that collapses to 0 when reduce motion is on. */
 fun motionDuration(ms: Int, reduce: Boolean): Int = if (reduce) 0 else ms
+
+/** Pressing down is immediate; letting go springs back. */
+fun pressSpec(pressed: Boolean, reduce: Boolean): AnimationSpec<Float> = when {
+    reduce -> snap()
+    pressed -> tween(Motion.press, easing = Motion.easeOut)
+    else -> Motion.bounce
+}
+
+fun bounceSpec(reduce: Boolean): AnimationSpec<Float> = if (reduce) snap() else Motion.bounce
+
+/** How long row [index] waits when its list first appears. */
+fun staggerDelay(index: Int): Int = index.coerceIn(0, Motion.staggerRows - 1) * Motion.stagger

@@ -47,6 +47,7 @@ import com.dompetjatah.app.ui.components.FormError
 import com.dompetjatah.app.ui.components.MoneyField
 import com.dompetjatah.app.ui.components.AppTextField
 import com.dompetjatah.app.ui.components.PrimaryButton
+import com.dompetjatah.app.ui.components.SaveButton
 import com.dompetjatah.app.ui.components.SelectField
 import com.dompetjatah.app.ui.components.SelectOption
 import com.dompetjatah.app.ui.theme.AppTheme
@@ -166,6 +167,7 @@ private fun ChoiceRow(
 @Composable
 fun TransactionEntrySheet(
     ui: UiState,
+    saved: Boolean,
     sheet: Sheet.TransactionEntry,
     onDismiss: () -> Unit,
     onIgnoreItem: (key: String, on: Boolean) -> Unit,
@@ -307,20 +309,20 @@ fun TransactionEntrySheet(
             )
         }
         Spacer(Modifier.height(Spacing.s2))
-        FormError(error.ifEmpty { if (exceeds) exceedsMessage(available, wallet?.name ?: t("Dompet")) else "" })
+        FormError(if (saved) "" else error.ifEmpty { if (exceeds) exceedsMessage(available, wallet?.name ?: t("Dompet")) else "" })
         Spacer(Modifier.height(Spacing.s3))
 
         SheetActions {
             if (editing != null) {
                 DangerButton(
                     t("Hapus"),
-                    onClick = { onDelete(editing.id) },
+                    onClick = { if (!saved) onDelete(editing.id) },
                     modifier = Modifier.weight(1f),
                     leading = { Icon(AppIcon.Trash, size = 17.dp, color = colors.red) },
                 )
             }
-            PrimaryButton(
-                t("Simpan"),
+            SaveButton(
+                saved = saved,
                 modifier = Modifier.weight(1f),
                 enabled = !exceeds,
                 onClick = {

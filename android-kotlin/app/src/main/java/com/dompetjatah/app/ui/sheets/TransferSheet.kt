@@ -52,6 +52,7 @@ import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.FormError
 import com.dompetjatah.app.ui.components.MoneyField
 import com.dompetjatah.app.ui.components.PrimaryButton
+import com.dompetjatah.app.ui.components.SaveButton
 import com.dompetjatah.app.ui.components.SelectField
 import com.dompetjatah.app.ui.components.SelectOption
 import com.dompetjatah.app.ui.theme.AppTheme
@@ -69,6 +70,7 @@ import com.dompetjatah.app.ui.components.pressClickable
 @Composable
 fun TransferSheet(
     ui: UiState,
+    saved: Boolean,
     sheet: Sheet.Transfer,
     onDismiss: () -> Unit,
     onSubmit: (from: String, to: String, amount: Long, fee: Long, date: String, note: String) -> String?,
@@ -100,9 +102,9 @@ fun TransferSheet(
         return
     }
 
-    var fromId by rememberSaveable(sheet) { mutableStateOf(editing?.fromWalletId ?: state.wallets.first { it.id != sheet.toWalletId }.id) }
+    var fromId by rememberSaveable(sheet) { mutableStateOf(editing?.fromWalletId ?: sheet.fromWalletId ?: state.wallets.first { it.id != sheet.toWalletId }.id) }
     var toId by rememberSaveable(sheet) {
-        mutableStateOf(editing?.toWalletId ?: sheet.toWalletId ?: state.wallets.firstOrNull { it.id != state.wallets[0].id }?.id ?: "")
+        mutableStateOf(editing?.toWalletId ?: sheet.toWalletId ?: state.wallets.first { it.id != fromId }.id)
     }
     var amount by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(editing?.amount ?: 0L)) }
     var fee by rememberSaveable(sheet) { mutableStateOf(Money.formatInput(editing?.fee ?: 0L)) }
@@ -268,20 +270,20 @@ fun TransferSheet(
             }
         }
         Spacer(Modifier.height(Spacing.s2))
-        FormError(error.ifEmpty { if (validation.isNotEmpty() && parsedAmount > 0) validation else balanceError })
+        FormError(if (saved) "" else error.ifEmpty { if (validation.isNotEmpty() && parsedAmount > 0) validation else balanceError })
         Spacer(Modifier.height(Spacing.s3))
 
         SheetActions {
             if (editing != null) {
                 DangerButton(
                     t("Hapus"),
-                    onClick = { onDelete(editing.id) },
+                    onClick = { if (!saved) onDelete(editing.id) },
                     modifier = Modifier.weight(1f),
                     leading = { Icon(AppIcon.Trash, size = 17.dp, color = colors.red) },
                 )
             }
-            PrimaryButton(
-                t("Simpan"),
+            SaveButton(
+                saved = saved,
                 modifier = Modifier.weight(1f),
                 enabled = parsedAmount > 0 && validation.isEmpty() && balances.sufficient,
                 onClick = {
