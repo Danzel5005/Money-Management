@@ -161,6 +161,8 @@ class AppViewModel(
 
     fun openProfile(id: Int) = host.open(id)
 
+    fun takeIntro(): Boolean = host.takeIntro()
+
     /** Returns what is wrong, or null when it was saved. A new profile opens at once. */
     fun saveProfile(rename: Boolean, name: String): String? {
         Profiles.problem(Profiles.list(own), name, if (rename) profileId else null)?.let { return it }

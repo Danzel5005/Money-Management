@@ -168,6 +168,7 @@ import com.dompetjatah.app.ui.components.LocalCovered
 import com.dompetjatah.app.ui.components.LocalDataEpoch
 import com.dompetjatah.app.ui.components.LocalOverlay
 import com.dompetjatah.app.ui.components.PagePager
+import com.dompetjatah.app.ui.components.rememberIntro
 import com.dompetjatah.app.ui.components.Sidebar
 import com.dompetjatah.app.ui.sheets.LocalSheetProgress
 import com.dompetjatah.app.ui.theme.UnscaledMotion
@@ -535,6 +536,7 @@ private fun PageHost(
                     onEditExpense = viewModel::openEditEntry,
                     onOpenWallet = onOpenWallet,
                     onLeftover = viewModel::answerLeftover,
+                    intro = rememberIntro(Unit, play = remember { viewModel.takeIntro() }, whenUncovered = true),
                 )
                 View.Calendar -> CalendarScreen(
                     ui = ui,

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -258,9 +259,14 @@ fun ExpenseList(
     onEdit: (String) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    intro: Intro? = null,
+    /** Where these rows come in the order of [intro]. */
+    introFrom: Int = 0,
 ) {
-    Column(modifier.fillMaxWidth()) {
-        entries.forEachIndexed { index, entry ->
+    val places = remember(entries) { entries.withIndex().associate { (index, entry) -> entry.id to index } }
+    MovingRows(entries, Entry::id, modifier) { entry ->
+        val index = places[entry.id] ?: 0
+        Column(Modifier.comesIn(intro, introFrom + index)) {
             if (index > 0) Hairline(Modifier.padding(start = 48.dp))
             ExpenseRow(entry, wallets, onEdit, compact = compact)
         }
