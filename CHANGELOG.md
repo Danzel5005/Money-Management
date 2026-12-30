@@ -2,11 +2,10 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
-## 2.4.0-beta.1 (30 Desember 2026)
+## 2.5.0-beta.1 (30 Desember 2026)
 
-Versi percobaan yang dibuat setelah 2.4.0. Isinya semua yang ada di 2.4.0 ditambah perubahan di
-bawah ini. Unduh APK-nya dari halaman rilis ini dan pasang sendiri, karena aplikasi versi 2.4.0
-tidak menawarkannya otomatis.
+Versi percobaan. Ditawarkan otomatis ke HP yang menyalakan **Ikut versi beta** di
+**Pengaturan > Pembaruan dan bantuan**.
 
 ### Baru
 
