@@ -65,7 +65,7 @@ async function main() {
   if (!changelogSection(version)) stop(`CHANGELOG.md belum punya bagian "## ${version} (tanggal)". Tambahkan dulu di paling atas.`);
 
   // Berkas baru di folder aplikasi yang lupa di-add membuat build GitHub berbeda dari yang diuji di sini.
-  const untracked = git("ls-files", "--others", "--exclude-standard", "--directory").split("\n").filter(Boolean);
+  const untracked = git("ls-files", "--others", "--exclude-standard", "--directory", "--no-empty-directory").split("\n").filter(Boolean);
   const forgotten = untracked.filter((path) => /^"?(android-kotlin|tools|\.github)\//.test(path));
   if (forgotten.length) stop(`Berkas baru ini belum masuk Git:\n${forgotten.join("\n")}\nJalankan git add untuk berkas itu, lalu ulangi.`);
 
