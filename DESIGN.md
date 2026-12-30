@@ -7,7 +7,7 @@ Ditulis untuk 2.3.1 dari tampilan yang sudah ada, bukan dari panduan merek terpi
 
 **Pembaca:** orang yang mencatat uang harian di HP, sering sambil berdiri dan dengan satu tangan.
 **Karakter:** tenang dan jelas. Angka berbicara, hiasan tidak.
-**Dial:** ENERGY 1 / RHYTHM 2 / MOTION 1.
+**Dial:** ENERGY 1 / RHYTHM 2 / MOTION 2.
 
 | Pilihan | Alasan |
 | --- | --- |
@@ -20,7 +20,7 @@ Ditulis untuk 2.3.1 dari tampilan yang sudah ada, bukan dari panduan merek terpi
 | Barang di catatan berupa baris, bukan pil | Terbaca seperti struk dan harganya sejajar. Pil hanya untuk memilih, seperti kategori |
 | Dialog pendek di tengah, sisanya dari bawah | Satu keputusan kecil dibaca di tengah. Formulir panjang dan daftar butuh ruang dan dekat jempol |
 | Efek kaca di bilah dan jendela | Menunjukkan layar di belakangnya masih ada. Bisa dimatikan di Pengaturan |
-| Gerak singkat | Hanya menjelaskan perubahan. Berhenti kalau animasi dimatikan di HP |
+| Gerak hidup tapi singkat | Menjawab dari mana sesuatu datang, apa yang berubah, atau apakah sudah tersimpan. Hanya benda kecil seperti sakelar dan tombol yang memantul. Berhenti kalau animasi dimatikan di HP |
 
 ## Batas yang dijaga
 
