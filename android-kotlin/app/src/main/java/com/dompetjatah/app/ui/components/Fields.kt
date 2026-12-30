@@ -55,6 +55,7 @@ import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Motion
 import com.dompetjatah.app.ui.theme.Radius
+import com.dompetjatah.app.ui.theme.bounceSpec
 import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.theme.Spacing
 
@@ -264,9 +265,9 @@ fun SegmentedChoice(
     val reduce = LocalReduceMotion.current
     val haptic = rememberHaptic()
     val index = options.indexOfFirst { it.value == selected }.coerceAtLeast(0)
-    val thumb by animateFloatAsState(
+    val thumb = animateFloatAsState(
         targetValue = index.toFloat(),
-        animationSpec = tween(motionDuration(Motion.base, reduce), easing = Motion.easeOut),
+        animationSpec = bounceSpec(reduce),
         label = "segmentThumb",
     )
     Box(
@@ -282,7 +283,11 @@ fun SegmentedChoice(
                 Modifier
                     .fillMaxWidth(1f / options.size)
                     .heightIn(min = 44.dp)
-                    .graphicsLayer { translationX = thumb * size.width }
+                    // The bounce may use the padding, never more.
+                    .graphicsLayer {
+                        translationX = (thumb.value * size.width)
+                            .coerceIn(-1.dp.toPx(), options.lastIndex * size.width + 1.dp.toPx())
+                    }
                     .clip(RoundedCornerShape(Radius.small))
                     .background(colors.field)
                     .border(0.5.dp, colors.line, RoundedCornerShape(Radius.small)),

@@ -2,16 +2,12 @@ package com.dompetjatah.app.ui.screens
 
 import com.dompetjatah.app.categoryLabel
 import com.dompetjatah.app.t
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -34,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +54,7 @@ import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.InboxRules
 import com.dompetjatah.app.ui.PendingCaptureRow
 import com.dompetjatah.app.ui.components.Card
+import com.dompetjatah.app.ui.components.MovingRows
 import com.dompetjatah.app.ui.components.OutlineButton
 import com.dompetjatah.app.ui.components.PageHeading
 import com.dompetjatah.app.ui.components.PrimaryButton
@@ -71,7 +67,6 @@ import androidx.compose.ui.text.withStyle
 import com.dompetjatah.app.ui.theme.AppTheme
 import com.dompetjatah.app.ui.theme.LocalReduceMotion
 import com.dompetjatah.app.ui.theme.Motion
-import com.dompetjatah.app.ui.theme.motionDuration
 import com.dompetjatah.app.ui.components.Haptic
 import com.dompetjatah.app.ui.components.rememberHaptic
 import kotlinx.coroutines.launch
@@ -154,37 +149,32 @@ fun InboxScreen(
         if (groups.isEmpty()) {
             EmptyInbox(onOpenSettings)
         } else {
-            for (group in groups) {
-                Text(
-                    group.label,
-                    modifier = Modifier.semantics { heading() },
-                    style = AppTheme.typography.sub,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.text2,
-                )
-                Spacer(Modifier.height(Spacing.s2))
-                for (row in group.items) {
-                    key(row.id) {
-                        var appeared by remember(row.id) { mutableStateOf(false) }
-                        LaunchedEffect(row.id) { appeared = true }
-                        val reduce = LocalReduceMotion.current
-                        AnimatedVisibility(
-                            visible = appeared,
-                            enter = fadeIn(tween(motionDuration(Motion.page, reduce))) +
-                                slideInVertically(tween(motionDuration(Motion.page, reduce))) { if (reduce) 0 else it / 8 },
-                        ) {
-                            SwipeableCaptureCard(
-                                row = row,
-                                onAccept = { onAccept(row) },
-                                onEdit = { onEdit(row) },
-                                onIgnore = { onIgnore(row) },
+            val rows = groups.flatMap { group ->
+                listOf(InboxRow.Day(group.key, group.label, first = group === groups.first())) + group.items.map(InboxRow::Capture)
+            }
+            MovingRows(rows, InboxRow::id) { item ->
+                Column(Modifier.fillMaxWidth().padding(bottom = Spacing.s2)) {
+                    when (item) {
+                        is InboxRow.Day -> {
+                            if (!item.first) Spacer(Modifier.height(Spacing.s3))
+                            Text(
+                                item.label,
+                                modifier = Modifier.semantics { heading() },
+                                style = AppTheme.typography.sub,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.text2,
                             )
                         }
+                        is InboxRow.Capture -> SwipeableCaptureCard(
+                            row = item.row,
+                            onAccept = { onAccept(item.row) },
+                            onEdit = { onEdit(item.row) },
+                            onIgnore = { onIgnore(item.row) },
+                        )
                     }
-                    Spacer(Modifier.height(Spacing.s2))
                 }
-                Spacer(Modifier.height(Spacing.s3))
             }
+            Spacer(Modifier.height(Spacing.s3))
         }
         Row(
             modifier = Modifier
@@ -200,6 +190,17 @@ fun InboxScreen(
                 color = colors.green,
             )
         }
+    }
+}
+
+/** A day heading or a card, so both slide together when a card goes. */
+private sealed class InboxRow {
+    data class Day(val key: String, val label: String, val first: Boolean) : InboxRow()
+    data class Capture(val row: PendingCaptureRow) : InboxRow()
+
+    val id: String get() = when (this) {
+        is Day -> "day $key"
+        is Capture -> row.id
     }
 }
 

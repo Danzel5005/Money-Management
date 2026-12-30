@@ -26,6 +26,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -35,6 +36,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +60,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -65,12 +69,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -97,6 +103,13 @@ import com.dompetjatah.app.ui.screens.HomeScreen
 import com.dompetjatah.app.ui.screens.InboxScreen
 import com.dompetjatah.app.ui.screens.ReportsScreen
 import com.dompetjatah.app.ui.screens.SetupScreen
+import com.dompetjatah.app.ui.screens.WalletScreen
+import com.dompetjatah.app.domain.WalletBudget
+import com.dompetjatah.app.ui.components.LocalWalletGrowth
+import com.dompetjatah.app.ui.components.WalletGrowth
+import com.dompetjatah.app.ui.components.grownFromCard
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import com.dompetjatah.app.ui.sheets.AutoCaptureSettingsSheet
 import com.dompetjatah.app.ui.sheets.BackupPasswordSheet
 import com.dompetjatah.app.backup.BACKUP_OFF
@@ -163,8 +176,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import com.dompetjatah.app.ui.components.BrandMark
+import com.dompetjatah.app.ui.components.LocalCovered
+import com.dompetjatah.app.ui.components.LocalDataEpoch
 import com.dompetjatah.app.ui.components.LocalOverlay
 import com.dompetjatah.app.ui.components.PagePager
+import com.dompetjatah.app.ui.components.rememberIntro
 import com.dompetjatah.app.ui.components.Sidebar
 import com.dompetjatah.app.ui.sheets.LocalSheetProgress
 import com.dompetjatah.app.ui.theme.UnscaledMotion
@@ -228,6 +244,7 @@ fun DompetJatahApp(viewModel: AppViewModel) {
                     when {
                         ui.timePicker != null -> viewModel.closeTimePicker()
                         ui.sheet != null -> viewModel.closeSheet()
+                        ui.openWallet != null -> viewModel.closeWallet()
                         ui.view != View.Home -> viewModel.setView(View.Home)
                         else -> viewModel.confirmExit()
                     }
@@ -236,8 +253,7 @@ fun DompetJatahApp(viewModel: AppViewModel) {
                 // Covered, not removed: what was being typed is still there after unlocking.
                 Box(
                     if (pin == null) Modifier.fillMaxSize()
-                    else Modifier.fillMaxSize().clearAndSetSemantics {}.onPreviewKeyEvent { it.key != Key.Back }
-                        .focusProperties { onEnter = { cancelFocusChange() } }.focusGroup(),
+                    else Modifier.fillMaxSize().onPreviewKeyEvent { it.key != Key.Back }.outOfReach(),
                 ) {
                     when {
                         ui.migrationFailed != null -> {
@@ -367,12 +383,17 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
     val scope = rememberCoroutineScope()
     // One scroll position per page, kept through rotation and recreation.
     val scrolls = View.entries.map { rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) } }
+    val walletScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     // Pages skip recomposition while only sheets, toasts or pickers change.
     val candidate = ui.copy(
-        view = View.Home, sheet = null, sheetVisible = false, overSheet = null, overVisible = false, toast = null,
-        timePicker = null, addTimeDraft = "", navIcons = emptyMap(), walletLogos = emptyMap(), lock = LockUi(), backup = BackupUi(), settingsCategory = null, profiles = emptyList(),
+        view = View.Home, openWallet = null, sheet = null, sheetVisible = false, saved = false, overSheet = null, overVisible = false, toast = null,
+        timePicker = null, addTimeDraft = "", navIcons = emptyMap(), lock = LockUi(), backup = BackupUi(), settingsCategory = null, profiles = emptyList(),
     )
     val pageUi = remember(candidate) { candidate }
+    // Only what waits to be seen reads this, so opening a sheet redraws no page.
+    val covered = remember { mutableStateOf(false) }
+    val coveredNow = (ui.sheet != null && ui.sheetVisible) || ui.lock.task != null
+    SideEffect { covered.value = coveredNow }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = AppLayout.of(maxWidth.value, maxHeight.value)
@@ -387,6 +408,8 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
             LocalGlassBackdrop provides if (liquid) backdrop else null,
             LocalAppLayout provides layout,
             LocalOverlay provides overlay,
+            LocalCovered provides covered,
+            LocalDataEpoch provides ui.epoch,
         ) {
             Box(Modifier.fillMaxSize().imePadding()) {
                 val collapsed = ui.state.sidebarCollapsed
@@ -406,33 +429,57 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                         .padding(start = if (layout.sidebar) railWidth + cutoutStart else 0.dp)
                         .graphicsLayer { if (layout.sidebar) translationX = (shownRail - railWidth).toPx() },
                 ) {
-                    PagePager(
-                        current = ui.view.ordinal,
-                        count = View.entries.size,
-                        onSettle = { viewModel.setView(View.entries[it]) },
+                    val room = PageRoom(
+                        top = bars.calculateTopPadding() + AppLayout.topBarHeight,
+                        bottom = bars.calculateBottomPadding() + layout.bottomNavHeight + Spacing.s8,
+                        sides = sides,
+                    )
+                    // The bars blur whatever is in here: the pages and the wallet over them.
+                    WalletGrowthLayout(
+                        openId = ui.openWallet,
+                        onHome = ui.view == View.Home,
                         modifier = Modifier
                             .fillMaxSize()
                             .then(if (liquid) Modifier.liquidGlassSource(backdrop) else Modifier.glassSource(haze)),
-                        edgeGuardStart = if (layout.sidebar) 0.dp else 24.dp,
-                    ) { index ->
-                        PageHost(
-                            view = View.entries[index],
+                    ) {
+                        PagePager(
+                            current = ui.view.ordinal,
+                            count = View.entries.size,
+                            onSettle = { viewModel.setView(View.entries[it]) },
+                            modifier = Modifier.fillMaxSize().then(if (ui.openWallet != null) Modifier.outOfReach() else Modifier),
+                            edgeGuardStart = if (layout.sidebar) 0.dp else 24.dp,
+                        ) { index ->
+                            PageHost(
+                                view = View.entries[index],
+                                ui = pageUi,
+                                viewModel = viewModel,
+                                scroll = scrolls[index],
+                                room = room,
+                                onOpenWallet = { id ->
+                                    scope.launch { walletScroll.scrollTo(0) }
+                                    viewModel.openWallet(id)
+                                },
+                            )
+                        }
+                        WalletHost(
+                            openId = ui.openWallet,
+                            toOtherTab = ui.view != View.Home,
                             ui = pageUi,
                             viewModel = viewModel,
-                            scroll = scrolls[index],
-                            topBar = bars.calculateTopPadding() + AppLayout.topBarHeight,
-                            bottom = bars.calculateBottomPadding() + layout.bottomNavHeight + Spacing.s8,
-                            sides = sides,
-                            onOpenWallet = { id ->
+                            scroll = walletScroll,
+                            room = room,
+                            onReport = { id ->
                                 // The report starts at its top, not where it was left last time.
                                 scope.launch { scrolls[View.Reports.ordinal].scrollTo(0) }
                                 viewModel.openWalletReport(id)
                             },
                         )
                     }
+                    val opened = ui.budget?.wallets?.firstOrNull { it.id == ui.openWallet }
                     TopBar(
                         scroll = scrolls[ui.view.ordinal],
-                        compactTitle = if (ui.view == View.Home) ui.state.greeting.headerOr() else ui.view.title,
+                        compactTitle = opened?.name ?: if (ui.view == View.Home) ui.state.greeting.headerOr() else ui.view.title,
+                        onBack = if (opened == null) null else viewModel::closeWallet,
                         brand = !layout.sidebar,
                         sides = sides,
                         onSettings = viewModel::openSettings,
@@ -484,22 +531,17 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
     }
 }
 
-/** One page: its own scroll, under the top bar and above the bottom bar. */
+/** Still there, but not for a screen reader or a keyboard: something covers it. */
+private fun Modifier.outOfReach(): Modifier =
+    clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
+
+/** What the bars and cutouts leave for a page. */
+private data class PageRoom(val top: Dp, val bottom: Dp, val sides: WindowInsets)
+
 @Composable
-private fun PageHost(
-    view: View,
-    ui: UiState,
-    viewModel: AppViewModel,
-    scroll: ScrollState,
-    topBar: Dp,
-    bottom: Dp,
-    sides: WindowInsets,
-    onOpenWallet: (String) -> Unit,
-) {
-    val context = LocalContext.current
-    val saveFile = rememberFileSaver(viewModel)
+private fun PageFrame(scroll: ScrollState, room: PageRoom, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             // Opaque, because a page slides over its neighbour when a tab is tapped.
             .background(AppTheme.colors.body)
@@ -509,66 +551,138 @@ private fun PageHost(
     ) {
         Column(
             modifier = Modifier
-                .windowInsetsPadding(sides)
+                .windowInsetsPadding(room.sides)
                 .widthIn(max = AppLayout.contentMaxWidth)
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.s4)
-                .padding(top = topBar + Spacing.s5, bottom = bottom),
-        ) {
-            if (view == View.Home) UpdateBanner(onInstall = { Updater.install(context) })
-            when (view) {
-                View.Home -> HomeScreen(
-                    ui = ui,
-                    onEditGreeting = { viewModel.openSheet(Sheet.GreetingEdit) },
-                    onViewAll = viewModel::openAllEntries,
-                    onOpenExpense = { viewModel.openExpense() },
-                    onOpenIncome = viewModel::openIncome,
-                    onEditExpense = viewModel::openEditEntry,
-                    onOpenWallet = onOpenWallet,
-                    onLeftover = viewModel::answerLeftover,
-                )
-                View.Calendar -> CalendarScreen(
-                    ui = ui,
-                    onPrevMonth = { viewModel.shiftCalendarMonth(-1) },
-                    onNextMonth = { viewModel.shiftCalendarMonth(1) },
-                    onSelectDate = viewModel::selectDate,
-                    onAddTransaction = { viewModel.openExpense() },
-                    onEditExpense = viewModel::openEditEntry,
-                    onOpenBill = { id, due ->
-                        viewModel.openSheet(if (ui.state.debts.any { it.id == id }) Sheet.DebtDetail(id) else Sheet.BillDetail(id, due))
-                    },
-                    onAddBill = { viewModel.openBillForm() },
-                )
-                View.Reports -> ReportsScreen(
-                    ui = ui,
-                    onSelectWallet = viewModel::setReportWallet,
-                    onSelectPeriod = viewModel::setReportPeriod,
-                    onSelectType = viewModel::setReportType,
-                    onSearch = viewModel::openSearch,
-                    onLoadMore = viewModel::loadMore,
-                    onExportPdf = { saveFile(viewModel::exportPdf) },
-                    onExportCsv = { saveFile(viewModel::exportCsv) },
-                    onAddTransaction = { viewModel.openExpense() },
-                    onEditExpense = viewModel::openEditEntry,
-                    onItems = { viewModel.openSheet(Sheet.Items) },
-                    onItem = { viewModel.openSheet(Sheet.ItemDetail(it)) },
-                    onSetRange = viewModel::setReportRange,
-                    onFrom = { viewModel.setReportDates(it, ui.reportTo) },
-                    onTo = { viewModel.setReportDates(ui.reportFrom, it) },
-                )
-                View.Inbox -> InboxScreen(
-                    auto = ui.autoCapture,
-                    onOpenPermission = { AutoCaptureActions.openNotificationAccessSettings(context) },
-                    onToggleApp = { AutoCaptureActions.toggleApp(viewModel, it) },
-                    onAccept = { AutoCaptureActions.acceptDirect(viewModel, it) },
-                    onEdit = { viewModel.openExpense(row = it) },
-                    onIgnore = { AutoCaptureActions.ignore(viewModel, it.id) },
-                    onAcceptAll = { AutoCaptureActions.acceptAll(viewModel) },
-                    onRetry = { AutoCaptureActions.load(viewModel) },
-                    onOpenSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
-                    onAddTransaction = { viewModel.openExpense() },
-                )
-            }
+                .padding(top = room.top + Spacing.s5, bottom = room.bottom),
+            content = content,
+        )
+    }
+}
+
+/** Holds the pages and the wallet over them, so a card can grow from the one into the other. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun WalletGrowthLayout(openId: String?, onHome: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+    val open = rememberUpdatedState(openId)
+    val active = rememberUpdatedState(onHome && !LocalReduceMotion.current)
+    SharedTransitionLayout(modifier) {
+        val growth = remember(this) { WalletGrowth(this, open, active) }
+        CompositionLocalProvider(LocalWalletGrowth provides growth, content = content)
+    }
+}
+
+/** The page of one wallet, over the pages of the tabs and outside their sideways swipe. */
+@Composable
+private fun WalletHost(
+    openId: String?,
+    toOtherTab: Boolean,
+    ui: UiState,
+    viewModel: AppViewModel,
+    scroll: ScrollState,
+    room: PageRoom,
+    onReport: (String) -> Unit,
+) {
+    val reduce = LocalReduceMotion.current
+    // Kept for the way out, when the wallet itself can already be deleted.
+    val last = remember { arrayOfNulls<Pair<UiState, WalletBudget>>(1) }
+    ui.budget?.wallets?.firstOrNull { it.id == openId }?.let { last[0] = ui to it }
+    AnimatedVisibility(
+        visible = openId != null,
+        // The head comes from its card, so the page around it only has to fade.
+        enter = fadeIn(tween(if (reduce) Motion.reducedFade else Motion.base)),
+        // To another tab it leaves like Beranda does, pushed out by the page that slides in.
+        exit = if (toOtherTab && !reduce) slideOutHorizontally(tween(Motion.page, easing = Motion.easeOut)) { -it }
+        else fadeOut(tween(if (reduce) Motion.reducedFade else Motion.fast)),
+    ) {
+        val (shown, wallet) = last[0] ?: return@AnimatedVisibility
+        val id = wallet.id
+        PageFrame(scroll, room, Modifier.semantics { paneTitle = wallet.name }) {
+            WalletScreen(
+                ui = shown,
+                wallet = wallet,
+                onRecord = { viewModel.openExpense() },
+                onTransfer = viewModel::openTransfer,
+                onReconcile = { viewModel.openSheet(Sheet.Reconcile(id)) },
+                onEditWallet = { viewModel.openSheet(Sheet.WalletForm(id)) },
+                onOpenGoal = { viewModel.openSheet(Sheet.GoalDetail(it)) },
+                onOpenBill = { bill, due -> viewModel.openSheet(Sheet.BillDetail(bill, due)) },
+                onEditEntry = viewModel::openEditEntry,
+                onReport = { onReport(id) },
+                headModifier = Modifier.grownFromCard(id, page = this@AnimatedVisibility),
+            )
+        }
+    }
+}
+
+/** One page: its own scroll, under the top bar and above the bottom bar. */
+@Composable
+private fun PageHost(
+    view: View,
+    ui: UiState,
+    viewModel: AppViewModel,
+    scroll: ScrollState,
+    room: PageRoom,
+    onOpenWallet: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val saveFile = rememberFileSaver(viewModel)
+    PageFrame(scroll, room) {
+        if (view == View.Home) UpdateBanner(onInstall = { Updater.install(context) })
+        when (view) {
+            View.Home -> HomeScreen(
+                ui = ui,
+                onEditGreeting = { viewModel.openSheet(Sheet.GreetingEdit) },
+                onViewAll = viewModel::openAllEntries,
+                onOpenExpense = { viewModel.openExpense() },
+                onOpenIncome = viewModel::openIncome,
+                onEditExpense = viewModel::openEditEntry,
+                onOpenWallet = onOpenWallet,
+                onLeftover = viewModel::answerLeftover,
+                intro = rememberIntro(Unit, play = remember { viewModel.takeIntro() }, whenUncovered = true),
+            )
+            View.Calendar -> CalendarScreen(
+                ui = ui,
+                onPrevMonth = { viewModel.shiftCalendarMonth(-1) },
+                onNextMonth = { viewModel.shiftCalendarMonth(1) },
+                onSelectDate = viewModel::selectDate,
+                onAddTransaction = { viewModel.openExpense() },
+                onEditExpense = viewModel::openEditEntry,
+                onOpenBill = { id, due ->
+                    viewModel.openSheet(if (ui.state.debts.any { it.id == id }) Sheet.DebtDetail(id) else Sheet.BillDetail(id, due))
+                },
+                onAddBill = { viewModel.openBillForm() },
+            )
+            View.Reports -> ReportsScreen(
+                ui = ui,
+                onSelectWallet = viewModel::setReportWallet,
+                onSelectPeriod = viewModel::setReportPeriod,
+                onSelectType = viewModel::setReportType,
+                onSearch = viewModel::openSearch,
+                onLoadMore = viewModel::loadMore,
+                onExportPdf = { saveFile(viewModel::exportPdf) },
+                onExportCsv = { saveFile(viewModel::exportCsv) },
+                onAddTransaction = { viewModel.openExpense() },
+                onEditExpense = viewModel::openEditEntry,
+                onItems = { viewModel.openSheet(Sheet.Items) },
+                onItem = { viewModel.openSheet(Sheet.ItemDetail(it)) },
+                onSetRange = viewModel::setReportRange,
+                onFrom = { viewModel.setReportDates(it, ui.reportTo) },
+                onTo = { viewModel.setReportDates(ui.reportFrom, it) },
+            )
+            View.Inbox -> InboxScreen(
+                auto = ui.autoCapture,
+                onOpenPermission = { AutoCaptureActions.openNotificationAccessSettings(context) },
+                onToggleApp = { AutoCaptureActions.toggleApp(viewModel, it) },
+                onAccept = { AutoCaptureActions.acceptDirect(viewModel, it) },
+                onEdit = { viewModel.openExpense(row = it) },
+                onIgnore = { AutoCaptureActions.ignore(viewModel, it.id) },
+                onAcceptAll = { AutoCaptureActions.acceptAll(viewModel) },
+                onRetry = { AutoCaptureActions.load(viewModel) },
+                onOpenSettings = { viewModel.openSheet(Sheet.AutoCaptureSettings) },
+                onAddTransaction = { viewModel.openExpense() },
+            )
         }
     }
 }
@@ -585,13 +699,15 @@ private fun TopBar(
     brand: Boolean,
     sides: WindowInsets,
     onSettings: () -> Unit,
+    /** Set on the page of a wallet: a way back in place of the brand, and the title always there. */
+    onBack: (() -> Unit)?,
 ) {
     val haze = LocalHazeState.current
     val bar: @Composable () -> Unit = {
         val colors = AppTheme.colors
         val reduce = LocalReduceMotion.current
         val collapse = {
-            val raw = (scroll.value / 96f).coerceIn(0f, 1f)
+            val raw = if (onBack != null) 1f else (scroll.value / 96f).coerceIn(0f, 1f)
             if (reduce) (if (raw > 0.5f) 1f else 0f) else raw
         }
         val today = Dates.weekdayDayMonth(Dates.now())
@@ -622,12 +738,25 @@ private fun TopBar(
                 modifier = Modifier.fillMaxWidth().height(AppLayout.topBarHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (brand) {
+                if (onBack != null) {
+                    Box(
+                        modifier = Modifier
+                            // The arrow, not its touch area, lines up with the page.
+                            .offset(x = (-14).dp)
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(Radius.control))
+                            .pressClickable(onClick = onBack)
+                            .semantics { contentDescription = t("Kembali") },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(AppIcon.Left, size = 20.dp, color = colors.ink)
+                    }
+                } else if (brand) {
                     BrandMark(showName = fit.showBrand)
                     Spacer(Modifier.width(Spacing.s2))
                 }
                 Box(Modifier.weight(1f)) {
-                    if (fit.showDate) {
+                    if (fit.showDate && onBack == null) {
                         Text(
                             text = today,
                             modifier = Modifier
@@ -802,6 +931,21 @@ private fun SheetLayer(current: Sheet?, visible: Boolean, content: @Composable (
     }
 }
 
+/** What a form shows: frozen once it has saved, or its own new record would count against the balance. */
+private class FormView(var ui: UiState, var saved: Boolean = false)
+
+@Composable
+private fun rememberFormView(sheet: Sheet, ui: UiState): FormView {
+    val visible = com.dompetjatah.app.ui.sheets.LocalSheetVisible.current
+    val form = remember(sheet) { FormView(ui) }
+    // Kept as it was while the sheet slides away, too.
+    if (visible) {
+        form.saved = ui.saved
+        if (!ui.saved) form.ui = ui
+    }
+    return form
+}
+
 @Composable
 private fun SheetContent(
     viewModel: AppViewModel,
@@ -821,36 +965,41 @@ private fun SheetContent(
             onGoals = { viewModel.openSheet(Sheet.Goals) },
             onDebts = { viewModel.openSheet(Sheet.Debts) },
         )
-        is Sheet.TransactionEntry -> TransactionEntrySheet(
-            ui = ui,
-            sheet = sheet,
-            onDismiss = viewModel::closeSheet,
-            otherState = viewModel::otherState,
-            onMove = { target ->
-                sheet.captureId?.let { AutoCaptureActions.move(viewModel, it, target) }
-                viewModel.closeSheet()
-            },
-            onSubmit = { amount, walletId, category, note, date, profileId ->
-                viewModel.saveExpense(
-                    AppViewModel.ExpenseInput(
-                        amount = amount,
-                        walletId = walletId,
-                        category = category,
-                        note = note,
-                        entryType = ui.expenses.firstOrNull { it.id == sheet.editingId }?.type ?: sheet.entryType,
-                        editingId = sheet.editingId,
-                        captureId = sheet.captureId,
-                        date = date,
-                        bill = sheet.bill,
-                        profileId = profileId,
-                    ),
-                )
-            },
-            onDelete = { id ->
-                viewModel.confirmDelete(id)
-            },
-            onIgnoreItem = viewModel::ignoreItem,
-        )
+        is Sheet.TransactionEntry -> {
+            val form = rememberFormView(sheet, ui)
+            TransactionEntrySheet(
+                ui = form.ui,
+                saved = form.saved,
+                sheet = sheet,
+                onDismiss = viewModel::closeSheet,
+                otherState = viewModel::otherState,
+                onMove = { target ->
+                    sheet.captureId?.let { AutoCaptureActions.move(viewModel, it, target) }
+                    viewModel.closeSheet()
+                },
+                onSubmit = { amount, walletId, category, note, date, profileId ->
+                    viewModel.saveExpense(
+                        AppViewModel.ExpenseInput(
+                            amount = amount,
+                            walletId = walletId,
+                            category = category,
+                            note = note,
+                            entryType = ui.expenses.firstOrNull { it.id == sheet.editingId }?.type ?: sheet.entryType,
+                            editingId = sheet.editingId,
+                            captureId = sheet.captureId,
+                            date = date,
+                            bill = sheet.bill,
+                            profileId = profileId,
+                        ),
+                        fromForm = true,
+                    )
+                },
+                onDelete = { id ->
+                    viewModel.confirmDelete(id)
+                },
+                onIgnoreItem = viewModel::ignoreItem,
+            )
+        }
         is Sheet.Items -> ItemsSheet(
             ui = ui,
             onDismiss = viewModel::closeSheet,
@@ -913,7 +1062,8 @@ private fun SheetContent(
         is Sheet.GoalDetail -> GoalDetailSheet(
             ui = ui,
             sheet = sheet,
-            onDismiss = { viewModel.openSheet(Sheet.Goals) },
+            // From the page of a wallet it goes back there, not to the list it did not come from.
+            onDismiss = { if (ui.openWallet != null) viewModel.closeSheet() else viewModel.openSheet(Sheet.Goals) },
             onMove = { goal, delta -> viewModel.saveGoal(goal.copy(saved = goal.saved + delta)) },
             onTransfer = { viewModel.openSheet(Sheet.Transfer(toWalletId = it)) },
             onEdit = { viewModel.openSheet(Sheet.GoalForm(sheet.id)) },
@@ -949,28 +1099,32 @@ private fun SheetContent(
             onMark = { viewModel.markBill(sheet.id, sheet.due, it) },
             onEdit = { viewModel.openBillForm(sheet.id) },
         )
-        is Sheet.Transfer -> TransferSheet(
-            ui = ui,
-            sheet = sheet,
-            onDismiss = viewModel::closeSheet,
-            onSubmit = { from, to, amount, fee, date, note ->
-                viewModel.saveTransfer(
-                    AppViewModel.TransferInput(
-                        fromWalletId = from,
-                        toWalletId = to,
-                        amount = amount,
-                        fee = fee,
-                        date = date,
-                        note = note,
-                        editingId = sheet.editingId,
-                    ),
-                )
-            },
-            onDelete = { id ->
-                viewModel.confirmDelete(id)
-            },
-            onAddWallet = { viewModel.openSheet(Sheet.WalletForm()) },
-        )
+        is Sheet.Transfer -> {
+            val form = rememberFormView(sheet, ui)
+            TransferSheet(
+                ui = form.ui,
+                saved = form.saved,
+                sheet = sheet,
+                onDismiss = viewModel::closeSheet,
+                onSubmit = { from, to, amount, fee, date, note ->
+                    viewModel.saveTransfer(
+                        AppViewModel.TransferInput(
+                            fromWalletId = from,
+                            toWalletId = to,
+                            amount = amount,
+                            fee = fee,
+                            date = date,
+                            note = note,
+                            editingId = sheet.editingId,
+                        ),
+                    )
+                },
+                onDelete = { id ->
+                    viewModel.confirmDelete(id)
+                },
+                onAddWallet = { viewModel.openSheet(Sheet.WalletForm()) },
+            )
+        }
         is Sheet.ProfileForm -> ProfileFormSheet(
             ui = ui,
             rename = sheet.rename,

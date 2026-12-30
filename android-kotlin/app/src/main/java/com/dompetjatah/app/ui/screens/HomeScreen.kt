@@ -42,7 +42,8 @@ import com.dompetjatah.app.ui.AppIcon
 import com.dompetjatah.app.ui.Icon
 import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.components.Card
-import com.dompetjatah.app.ui.components.rememberCounted
+import com.dompetjatah.app.ui.components.Intro
+import com.dompetjatah.app.ui.components.RollingAmount
 import com.dompetjatah.app.ui.components.EmptyInline
 import com.dompetjatah.app.ui.components.ExpenseList
 import com.dompetjatah.app.ui.components.PageHeading
@@ -72,6 +73,7 @@ fun HomeScreen(
     onEditExpense: (String) -> Unit,
     onOpenWallet: (String) -> Unit,
     onLeftover: (walletId: String, add: Boolean) -> Unit,
+    intro: Intro,
     modifier: Modifier = Modifier,
 ) {
     val state = ui.state
@@ -136,6 +138,8 @@ fun HomeScreen(
                 RecentCard(
                     title = t("Pengeluaran terbaru"),
                     entries = recentExpenses,
+                    intro = intro,
+                    introFrom = 0,
                     ui = ui,
                     emptyIcon = AppIcon.Out,
                     emptyTitle = t("Belum ada pengeluaran"),
@@ -151,6 +155,8 @@ fun HomeScreen(
                 RecentCard(
                     title = t("Pemasukan terbaru"),
                     entries = recentIncome,
+                    intro = intro,
+                    introFrom = recentExpenses.size,
                     ui = ui,
                     emptyIcon = AppIcon.In,
                     emptyTitle = t("Belum ada pemasukan"),
@@ -235,10 +241,11 @@ private fun BalanceCard(
     ) {
         Text(t("Total saldo"), style = AppTheme.typography.sub, fontWeight = FontWeight.Medium, color = dim)
         Spacer(Modifier.height(Spacing.s1))
-        Text(
-            text = Money.rupiah(rememberCounted(totalBalance)),
-            style = AppTheme.typography.large.copy(fontFeatureSettings = "tnum"),
+        RollingAmount(
+            amount = totalBalance,
+            style = AppTheme.typography.large,
             color = Color.White,
+            maxLines = Int.MAX_VALUE,
         )
         Spacer(Modifier.height(Spacing.s1))
         Text(
@@ -283,6 +290,8 @@ private fun BalanceCard(
 private fun RecentCard(
     title: String,
     entries: List<com.dompetjatah.app.domain.Entry>,
+    intro: Intro,
+    introFrom: Int,
     ui: UiState,
     emptyIcon: AppIcon,
     emptyTitle: String,
@@ -325,7 +334,7 @@ private fun RecentCard(
                 Text(emptyAction, style = AppTheme.typography.foot, fontWeight = FontWeight.SemiBold, color = colors.green)
             }
         } else {
-            ExpenseList(entries, ui.wallets, onEdit, compact = true)
+            ExpenseList(entries, ui.wallets, onEdit, compact = true, intro = intro, introFrom = introFrom)
         }
     }
 }

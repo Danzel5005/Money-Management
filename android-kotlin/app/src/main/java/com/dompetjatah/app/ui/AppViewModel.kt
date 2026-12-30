@@ -81,7 +81,9 @@ import com.dompetjatah.app.native.Fingerprint
 import com.dompetjatah.app.native.RecordReminder
 import com.dompetjatah.app.native.Reminders
 import com.dompetjatah.app.ui.components.CustomNavIcon
+import com.dompetjatah.app.ui.theme.Motion
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -144,6 +146,9 @@ class AppViewModel(
     private var toastCounter = 0L
     private var lastDayKey = Dates.key(Dates.now())
     private val hiddenSheets = mutableSetOf<String>()
+    private var savedJob: Job? = null
+    /** A toast that came while the form still showed "Tercatat", in front of it. */
+    private var waitingToast: (() -> Unit)? = null
 
     init {
         viewModelScope.launch { start() }
@@ -155,6 +160,8 @@ class AppViewModel(
     private fun profileRows() = Profiles.list(own).map { ProfileRow(it.id, it.name, Profiles.locked(own, it.id)) }
 
     fun openProfile(id: Int) = host.open(id)
+
+    fun takeIntro(): Boolean = host.takeIntro()
 
     /** Returns what is wrong, or null when it was saved. A new profile opens at once. */
     fun saveProfile(rename: Boolean, name: String): String? {
@@ -355,10 +362,18 @@ class AppViewModel(
     // Navigation
 
     fun setView(view: View) {
-        if (_ui.value.view == view) return
-        _ui.update { it.copy(view = view) }
+        if (_ui.value.view == view && _ui.value.openWallet == null) return
+        _ui.update { it.copy(view = view, openWallet = null) }
         refreshTodayIfNeeded()
     }
+
+    /** A wallet card on Beranda opens the page of that wallet. */
+    fun openWallet(id: String) {
+        _ui.update { it.copy(openWallet = id).keepWallet() }
+        refreshTodayIfNeeded()
+    }
+
+    fun closeWallet() = _ui.update { it.copy(openWallet = null) }
 
     fun setSidebarCollapsed(collapsed: Boolean) {
         repository.setSidebarCollapsed(collapsed)
@@ -444,9 +459,10 @@ class AppViewModel(
         hiddenSheets.clear()
         // Inside a stacked modal (an edit card, its delete confirmation) the next one replaces it.
         _ui.update {
-            if (it.overSheet != null) it.copy(overSheet = sheet, overVisible = true)
-            else it.copy(sheet = sheet, sheetVisible = true)
+            if (it.overSheet != null) it.copy(overSheet = sheet, overVisible = true, saved = false)
+            else it.copy(sheet = sheet, sheetVisible = true, saved = false)
         }
+        endSaved()
     }
 
     /** Opens [sheet] on top of the visible one, or on its own when none is open. */
@@ -511,6 +527,32 @@ class AppViewModel(
         if (_ui.value.sheet == null && _ui.value.overSheet == null) return
         hiddenSheets.clear()
         _ui.update { it.withTopClosed() }
+        endSaved()
+    }
+
+    /**
+     * Shows the new records at once. A form stays up for "Tercatat" and closes by
+     * itself; Back, a swipe or a tap outside close it sooner.
+     */
+    private fun publishSaved(fromForm: Boolean) {
+        _ui.update {
+            val next = it.copy(state = repository.current(), budget = budgetOf(repository.current()))
+            if (fromForm) next.copy(saved = true) else next.withTopClosed()
+        }
+        if (!fromForm) return
+        savedJob = viewModelScope.launch {
+            delay(Motion.morph.toLong())
+            closeSheet()
+        }
+    }
+
+    private fun endSaved() {
+        savedJob?.cancel()
+        savedJob = null
+        waitingToast?.let { show ->
+            waitingToast = null
+            show()
+        }
     }
 
     fun hideSheetTemporarily() {
@@ -537,6 +579,7 @@ class AppViewModel(
                 prefillAmount = row?.amount?.takeIf { it > 0 },
                 prefillCategory = row?.suggestedCategory,
                 prefillNote = row?.merchant,
+                prefillWalletId = _ui.value.openWallet,
                 captureId = captureId ?: row?.id,
             ),
         )
@@ -559,7 +602,7 @@ class AppViewModel(
         ),
     )
 
-    fun openIncome() = openSheet(Sheet.TransactionEntry(entryType = TYPE_INCOME))
+    fun openIncome() = openSheet(Sheet.TransactionEntry(entryType = TYPE_INCOME, prefillWalletId = _ui.value.openWallet))
 
     /** Every row on every page edits through here; a transfer has its own form. */
     fun openEditEntry(id: String) {
@@ -569,7 +612,7 @@ class AppViewModel(
         if (entry.kind == KIND_ADJUSTMENT || orphan) confirmDelete(id) else openOnTop(editSheet(entry))
     }
 
-    fun openTransfer(editingId: String? = null) = openSheet(Sheet.Transfer(editingId))
+    fun openTransfer() = openSheet(Sheet.Transfer(fromWalletId = _ui.value.openWallet))
 
     fun openSettings() {
         _ui.update { it.copy(settingsCategory = null) }
@@ -676,6 +719,10 @@ class AppViewModel(
     // Toasts
 
     fun toast(message: String, undo: UndoAction? = null, long: Boolean = undo != null) {
+        if (_ui.value.saved) {
+            waitingToast = { toast(message, undo, long) }
+            return
+        }
         toastCounter += 1
         val id = toastCounter
         _ui.update { it.copy(toast = Toast(message, undo, id)) }
@@ -744,7 +791,7 @@ class AppViewModel(
                 budget = budgetOf(state),
                 // After the last one the first-wallet screen takes over; it leads back to Beranda.
                 view = if (state.wallets.isEmpty()) View.Home else it.view,
-            ).withTopClosed()
+            ).keepWallet().withTopClosed()
         }
         publishWidget()
         syncNotifications()
@@ -765,7 +812,7 @@ class AppViewModel(
         )
     }
 
-    /** A wallet card on Beranda opens Laporan, already narrowed to that wallet. */
+    /** From the page of a wallet to Laporan, already narrowed to that wallet. */
     fun openWalletReport(id: String) {
         setReportWallet(id)
         setView(View.Reports)
@@ -791,7 +838,9 @@ class AppViewModel(
     )
 
     /** Returns an error message, or null when the record was written. */
-    fun saveExpense(input: ExpenseInput): String? {
+    fun saveExpense(input: ExpenseInput, fromForm: Boolean = false): String? {
+        // A second tap on "Simpan" must not record it twice.
+        if (fromForm && _ui.value.saved) return null
         val otherId = input.profileId?.takeIf { it != profileId }
         val target = if (otherId == null) repository
         else otherRepository(otherId) ?: return t("Profil itu tidak bisa dibuka.")
@@ -851,12 +900,7 @@ class AppViewModel(
             toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
             return t("Penyimpanan gagal. Periksa ruang penyimpanan.")
         }
-        _ui.update {
-            it.copy(
-                state = repository.current(),
-                budget = budgetOf(repository.current()),
-            ).withTopClosed()
-        }
+        publishSaved(fromForm)
         syncNotifications()
         if (otherId != null) syncReminders(Profiles.context(own, otherId), target.current())
         if (input.captureId != null) {
@@ -866,14 +910,9 @@ class AppViewModel(
             viewModelScope.launch {
                 AutoCaptureActions.claimAfterSave(this@AppViewModel, input.captureId, entry, otherId)
             }
-        } else {
-            toast(
-                when {
-                    input.bill != null -> t("Tagihan lunas dan pengeluaran tersimpan.")
-                    input.entryType == TYPE_INCOME -> t("Pemasukan tersimpan dan menambah saldo.")
-                    else -> t("Pengeluaran tersimpan.")
-                },
-            )
+        } else if (input.bill != null) {
+            // The button already says a plain record was saved; that the bill is paid it does not.
+            toast(t("Tagihan lunas dan pengeluaran tersimpan."))
         }
         return null
     }
@@ -890,6 +929,7 @@ class AppViewModel(
 
     /** Returns an error message, or null when both records were written. */
     fun saveTransfer(input: TransferInput): String? {
+        if (_ui.value.saved) return null
         val state = _ui.value.state
         val validation = com.dompetjatah.app.domain.transferValidation(
             input.fromWalletId, input.toWalletId, input.amount, input.fee,
@@ -926,15 +966,10 @@ class AppViewModel(
             toast(t("Penyimpanan gagal. Periksa ruang penyimpanan."))
             return t("Penyimpanan gagal. Periksa ruang penyimpanan.")
         }
-        _ui.update {
-            it.copy(
-                state = repository.current(),
-                budget = budgetOf(repository.current()),
-            ).withTopClosed()
-        }
+        publishSaved(fromForm = true)
         syncNotifications()
         // Undo removes the transfer, which is only right for one that was just made.
-        toast(t("Transfer tersimpan"), if (previous == null) UndoAction.Transfer(transfer.id) else null)
+        if (previous == null) toast(t("Transfer tersimpan"), UndoAction.Transfer(transfer.id))
         return null
     }
 
@@ -1478,6 +1513,8 @@ class AppViewModel(
         _ui.update {
             it.copy(
                 state = state,
+                epoch = it.epoch + 1,
+                openWallet = null,
                 budget = budgetOf(state),
                 selectedDate = state.selectedDate ?: Dates.key(Dates.now()),
                 sheet = null,
@@ -1715,7 +1752,7 @@ class AppViewModel(
 
     internal fun publishState() {
         val current = repository.current()
-        _ui.update { it.copy(state = current, budget = budgetOf(current)) }
+        _ui.update { it.copy(state = current, budget = budgetOf(current)).keepWallet() }
     }
 
     internal fun context(): Context = own
