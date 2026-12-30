@@ -88,9 +88,8 @@ jobs:
               echo "::error::versionCode $NEW harus lebih besar dari $OLD ($CHANNEL), kalau tidak aplikasi mengabaikan rilis ini."; exit 1; }
           done
 
-      # GitHub tidak punya alamat tetap untuk prerelease terbaru, jadi latest.json beta
-      # disalin ke satu rilis bertag tetap. Dibuat sebelum terbit: kalau gagal, belum ada
-      # yang sampai ke pengguna dan workflow masih bisa diulang.
+      # GitHub tidak punya alamat tetap untuk prerelease terbaru, jadi latest.json beta disalin ke sini.
+      # Dibuat sebelum terbit, supaya workflow yang gagal masih bisa diulang.
       - name: Siapkan rilis jalur-beta
         if: contains(github.ref_name, '-beta.')
         run: |

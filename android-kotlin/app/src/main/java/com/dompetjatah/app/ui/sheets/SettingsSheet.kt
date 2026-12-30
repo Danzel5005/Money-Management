@@ -61,6 +61,7 @@ import com.dompetjatah.app.ui.UiState
 import com.dompetjatah.app.ui.View
 import com.dompetjatah.app.ui.components.CardLookFields
 import com.dompetjatah.app.ui.components.CustomNavIcon
+import com.dompetjatah.app.ui.components.DateField
 import com.dompetjatah.app.ui.components.FieldLabel
 import com.dompetjatah.app.ui.components.FormError
 import com.dompetjatah.app.ui.components.MoneyField
@@ -466,17 +467,20 @@ fun SettingsSheet(
 
 @Composable
 private fun PercentResetSection(reset: PercentReset, onChange: (PercentReset) -> Unit) {
-    val now = Dates.now()
-    val start = reset.start(now)
-    val since = Dates.short(Dates.parseKey(start) ?: now)
+    val today = Dates.now()
+    val start = reset.start(today)
+    val next = Dates.short(generateSequence(today) { Dates.addDays(it, 1) }.first { reset.start(it) != start })
     SheetSection(t("Persentase sisa uang")) {
-        FieldLabel(t("Kembali ke 100% setiap bulan"))
+        FieldLabel(t("Dihitung sejak"))
         Spacer(Modifier.height(Spacing.s1))
-        SelectField(
-            value = reset.day.toString(),
-            options = (1..31).map { SelectOption(it.toString(), t("Tanggal {0}", it)) },
-            onSelect = { onChange(PercentReset(it.toInt())) },
-            ariaLabel = t("Kembali ke 100% setiap bulan"),
+        // One month back holds each day once, so the date picked is the date the count starts
+        // (on the last day of a short month, the 29th to 31st mean that day).
+        DateField(
+            start.take(10),
+            { onChange(PercentReset(it.takeLast(2).toInt())) },
+            label = t("Dihitung sejak"),
+            min = Dates.key(Dates.addDays(Dates.addMonthsClamped(today, -1), 1)),
+            max = Dates.key(today),
         )
         Spacer(Modifier.height(Spacing.s2))
         SettingsActionButton(
@@ -486,8 +490,8 @@ private fun PercentResetSection(reset: PercentReset, onChange: (PercentReset) ->
         )
         Spacer(Modifier.height(Spacing.s1))
         SheetNote(
-            if (start == reset.restarted) t("Dihitung sejak {0}, {1}. Pilih lagi tanggalnya untuk membatalkan.", since, Dates.timeLabel(start.substringAfter('T')))
-            else t("Dihitung sejak {0}. Ketuk Mulai ulang sekarang kalau gajian datang di tanggal lain.", since),
+            if (start == reset.restarted) t("Dimulai ulang jam {0}. Kembali ke 100% lagi pada {1}. Pilih tanggal untuk membatalkan.", Dates.timeLabel(start.substringAfter('T')), next)
+            else t("Kembali ke 100% pada {0}, lalu setiap bulan. Ketuk Mulai ulang sekarang kalau gajian datang di tanggal lain.", next),
         )
     }
 }

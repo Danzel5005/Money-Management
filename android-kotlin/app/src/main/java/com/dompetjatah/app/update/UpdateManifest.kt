@@ -63,11 +63,8 @@ internal fun compareVersions(a: String, b: String): Int {
 }
 
 /**
- * The release to offer, or null when this phone is up to date.
- *
- * Android only looks at the version code, so whoever left the beta gets the first stable
- * release with a higher one. Whoever is still in it must not: a fix such as 2.4.1, released
- * after 2.5.0 beta 1, would take the beta's features away again.
+ * The release to offer, or null when this phone is up to date. Whoever is still in the beta
+ * must not get 2.4.1 after 2.5.0 beta 1, although Android would accept its version code.
  */
 internal fun pickUpdate(
     stable: UpdateManifest,

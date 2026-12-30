@@ -371,4 +371,17 @@ class BudgetTest {
         assertEquals("2026-12-25", PercentReset(25, "2026-12-10T08:10").start(date(2026, 12, 25)))
         assertEquals("2026-12-28T09:00", PercentReset(25, "2026-12-28T09:00").start(date(2026, 12, 30)))
     }
+
+    @Test
+    fun `any date of the past month becomes the start of the percentage period`() {
+        for (today in listOf(date(2026, 12, 30), date(2027, 3, 1), date(2027, 3, 31), date(2028, 2, 28))) {
+            var picked = Dates.addDays(Dates.addMonthsClamped(today, -1), 1)
+            while (picked <= today) {
+                assertEquals(Dates.key(picked), PercentReset(picked.get(java.util.Calendar.DAY_OF_MONTH)).start(today))
+                picked = Dates.addDays(picked, 1)
+            }
+        }
+        // The last day of a short month stands in for the days it does not have.
+        assertEquals("2028-02-29", PercentReset(30).start(date(2028, 2, 29)))
+    }
 }

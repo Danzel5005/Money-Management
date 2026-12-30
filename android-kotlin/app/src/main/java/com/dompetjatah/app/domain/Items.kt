@@ -6,11 +6,8 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The things bought, read from the notes of ordinary spending.
- *
- * Nothing here is stored with a record: the note stays the only source, so editing it, or
- * telling the app that a word is not an item, corrects every total at once. Only what the
- * person decided about names is kept, in [ItemRules].
+ * The things bought, read from the notes each time, so editing a note corrects every total.
+ * Only what the person decided about names is stored, in [ItemRules].
  */
 data class ItemRules(
     /** Names that are not items, such as "bayar budi". */
