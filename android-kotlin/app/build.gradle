@@ -13,8 +13,8 @@ android {
         minSdk 24
         targetSdk 36
         // Must be greater than the Capacitor build (1) so this installs over it.
-        versionCode 8
-        versionName "2.4.0"
+        versionCode 9
+        versionName "2.4.0-beta.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 

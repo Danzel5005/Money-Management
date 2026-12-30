@@ -2,6 +2,36 @@
 
 Catatan perubahan aplikasi Android (Kotlin) di folder `android-kotlin`.
 
+## 2.4.0-beta.1 (30 Desember 2026)
+
+Versi percobaan yang dibuat setelah 2.4.0. Isinya semua yang ada di 2.4.0 ditambah perubahan di
+bawah ini. Unduh APK-nya dari halaman rilis ini dan pasang sendiri, karena aplikasi versi 2.4.0
+tidak menawarkannya otomatis.
+
+### Baru
+
+- **Halaman dompet.** Ketuk kartu dompet di Beranda untuk membukanya. Di sana ada saldo dan sisa
+  jatah hari ini, tombol **Catat**, **Transfer**, **Cocokkan saldo**, dan **Ubah dompet**, tabungan
+  dan tagihan dompet itu, serta riwayatnya. Riwayat bisa disaring: semua, pengeluaran, pemasukan,
+  atau transfer.
+- Dari halaman dompet, tombol **+** dan **Catat** langsung memilih dompet itu, dan **Transfer**
+  memakainya sebagai dompet asal.
+
+### Berubah
+
+- Mengetuk kartu dompet sekarang membuka halaman dompet, bukan Laporan. Laporannya ada di tautan
+  **Lihat laporan** pada halaman itu.
+- Kartu dompet membesar menjadi bagian atas halamannya, lalu mengecil kembali saat ditutup.
+- Saldo bergulir ke angka baru setelah kamu mencatat, dan hanya angka yang berubah yang bergerak.
+- Tombol simpan berubah menjadi centang dan tulisan **Tercatat**, menggantikan pesan di bawah layar.
+- Baris di daftar bergeser ke tempat barunya saat ada yang dihapus, ditambah, atau disaring.
+- Sakelar, pilihan, dan tombol sedikit memantul saat disentuh.
+- Kalau animasi dimatikan di pengaturan HP, gerakan ini juga ikut mati.
+
+### Diperbaiki
+
+- Logo dompet yang dipilih dari galeri sekarang tampil di kartu dompet di Beranda.
+
 ## 2.4.0 (30 Desember 2026)
 
 ### Baru
