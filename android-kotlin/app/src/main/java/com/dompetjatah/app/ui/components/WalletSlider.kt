@@ -160,6 +160,7 @@ fun WalletSlider(
                             else -> scope.launch { pager.animateScrollToPage(page) }
                         }
                     },
+                    middle = page == pager.currentPage,
                     // Read in the layer only, so sliding never recomposes a card.
                     modifier = Modifier.graphicsLayer {
                         val distance = page - (pager.currentPage + pager.currentPageOffsetFraction)
@@ -221,6 +222,7 @@ private fun WalletCard(
     onLeftover: (add: Boolean) -> Unit,
     minHeight: Dp,
     openLabel: String,
+    middle: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -229,8 +231,10 @@ private fun WalletCard(
     val shape = RoundedCornerShape(Radius.group)
     val interaction = rememberPress()
     val focused by interaction.collectIsFocusedAsState()
+    val growth = cardGrowth(wallet.id, middle)
     Box(
         modifier
+            .then(growth.face)
             .fillMaxWidth()
             .pressScale(interaction, 0.98f)
             .clip(shape)
@@ -244,7 +248,7 @@ private fun WalletCard(
                 onClick = onClick,
             ),
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(growth.inside.fillMaxWidth()) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -322,6 +326,7 @@ fun WalletHead(wallet: WalletBudget, logo: ImageBitmap?, modifier: Modifier = Mo
                 contentDescription = walletLabel(wallet, display, totals = false)
                 heading()
             }
+            .steadyWhileGrowing()
             .padding(Spacing.s5),
     ) {
         CardName(wallet, logo, display.status)

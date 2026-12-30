@@ -34,6 +34,11 @@ class MotionTest {
         assertEquals(400f, Motion.bounce.stiffness)
     }
 
+    @Test fun aGrowingCardNeverPassesItsPlace() {
+        assertEquals(1f, Motion.grow.dampingRatio)
+        assertEquals(400f, Motion.grow.stiffness)
+    }
+
     @Test fun onlyLettingGoBounces() {
         assertEquals(Motion.press, (pressSpec(pressed = true, reduce = false) as TweenSpec).durationMillis)
         assertEquals(Motion.bounce, pressSpec(pressed = false, reduce = false))

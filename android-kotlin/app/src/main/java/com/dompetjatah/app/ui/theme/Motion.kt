@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -59,6 +60,9 @@ object Motion {
 
     /** For small things only: a switch thumb, a chosen segment, a button let go. */
     val bounce = spring<Float>(dampingRatio = 0.7f, stiffness = 400f)
+
+    /** A wallet card growing into the head of its page: about [slow], and never past its place. */
+    val grow = spring<Rect>(dampingRatio = 1f, stiffness = 400f)
 
     val sheetSpring = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
 }

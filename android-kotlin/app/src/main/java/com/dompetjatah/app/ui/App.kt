@@ -26,6 +26,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -68,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -103,6 +105,11 @@ import com.dompetjatah.app.ui.screens.ReportsScreen
 import com.dompetjatah.app.ui.screens.SetupScreen
 import com.dompetjatah.app.ui.screens.WalletScreen
 import com.dompetjatah.app.domain.WalletBudget
+import com.dompetjatah.app.ui.components.LocalWalletGrowth
+import com.dompetjatah.app.ui.components.WalletGrowth
+import com.dompetjatah.app.ui.components.grownFromCard
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import com.dompetjatah.app.ui.sheets.AutoCaptureSettingsSheet
 import com.dompetjatah.app.ui.sheets.BackupPasswordSheet
 import com.dompetjatah.app.backup.BACKUP_OFF
@@ -428,8 +435,10 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                         sides = sides,
                     )
                     // The bars blur whatever is in here: the pages and the wallet over them.
-                    Box(
-                        Modifier
+                    WalletGrowthLayout(
+                        openId = ui.openWallet,
+                        onHome = ui.view == View.Home,
+                        modifier = Modifier
                             .fillMaxSize()
                             .then(if (liquid) Modifier.liquidGlassSource(backdrop) else Modifier.glassSource(haze)),
                     ) {
@@ -454,6 +463,7 @@ private fun MainShell(viewModel: AppViewModel, ui: UiState, reduceMotion: Boolea
                         }
                         WalletHost(
                             openId = ui.openWallet,
+                            toOtherTab = ui.view != View.Home,
                             ui = pageUi,
                             viewModel = viewModel,
                             scroll = walletScroll,
@@ -551,10 +561,23 @@ private fun PageFrame(scroll: ScrollState, room: PageRoom, modifier: Modifier = 
     }
 }
 
+/** Holds the pages and the wallet over them, so a card can grow from the one into the other. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun WalletGrowthLayout(openId: String?, onHome: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+    val open = rememberUpdatedState(openId)
+    val active = rememberUpdatedState(onHome && !LocalReduceMotion.current)
+    SharedTransitionLayout(modifier) {
+        val growth = remember(this) { WalletGrowth(this, open, active) }
+        CompositionLocalProvider(LocalWalletGrowth provides growth, content = content)
+    }
+}
+
 /** The page of one wallet, over the pages of the tabs and outside their sideways swipe. */
 @Composable
 private fun WalletHost(
     openId: String?,
+    toOtherTab: Boolean,
     ui: UiState,
     viewModel: AppViewModel,
     scroll: ScrollState,
@@ -567,10 +590,11 @@ private fun WalletHost(
     ui.budget?.wallets?.firstOrNull { it.id == openId }?.let { last[0] = ui to it }
     AnimatedVisibility(
         visible = openId != null,
-        enter = fadeIn(tween(motionDuration(Motion.base, reduce))) +
-            slideInVertically(tween(motionDuration(Motion.base, reduce), easing = Motion.easeOut)) { if (reduce) 0 else it / 12 },
-        exit = fadeOut(tween(motionDuration(Motion.fast, reduce))) +
-            slideOutVertically(tween(motionDuration(Motion.fast, reduce))) { if (reduce) 0 else it / 12 },
+        // The head comes from its card, so the page around it only has to fade.
+        enter = fadeIn(tween(if (reduce) Motion.reducedFade else Motion.base)),
+        // To another tab it leaves like Beranda does, pushed out by the page that slides in.
+        exit = if (toOtherTab && !reduce) slideOutHorizontally(tween(Motion.page, easing = Motion.easeOut)) { -it }
+        else fadeOut(tween(if (reduce) Motion.reducedFade else Motion.fast)),
     ) {
         val (shown, wallet) = last[0] ?: return@AnimatedVisibility
         val id = wallet.id
@@ -586,6 +610,7 @@ private fun WalletHost(
                 onOpenBill = { bill, due -> viewModel.openSheet(Sheet.BillDetail(bill, due)) },
                 onEditEntry = viewModel::openEditEntry,
                 onReport = { onReport(id) },
+                headModifier = Modifier.grownFromCard(id, page = this@AnimatedVisibility),
             )
         }
     }
